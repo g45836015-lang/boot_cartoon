@@ -1,0 +1,224 @@
+export interface WordTiming {
+  word: string;
+  start: number;
+  end: number;
+}
+
+export type ExpressionName =
+  | 'neutral'
+  | 'happy'
+  | 'excited'
+  | 'smile_closed'
+  | 'smug'
+  | 'thinking'
+  | 'curious'
+  | 'suspicious'
+  | 'confused'
+  | 'shocked'
+  | 'mindblown'
+  | 'worried'
+  | 'sad'
+  | 'crying'
+  | 'angry'
+  | 'furious'
+  | 'tired'
+  | 'money_eyes'
+  | 'star_eyes'
+  | 'determined'
+  | 'wink'
+  | 'oops';
+
+export type FaceExtra =
+  | 'none'
+  | 'sweat_drop'
+  | 'tear_drop'
+  | 'anger_vein'
+  | 'blush'
+  | 'sparkle';
+
+export type GestureName =
+  | 'idle'
+  | 'talk'
+  | 'point_up'
+  | 'point_command'
+  | 'present_object'
+  | 'give_item'
+  | 'receive_item'
+  | 'push_wheel'
+  | 'hammer_tap'
+  | 'smash_attack'
+  | 'duck_cover'
+  | 'celebrate'
+  | 'shocked_hands'
+  | 'facepalm'
+  | 'carry_box'
+  | 'walk'
+  | 'cry_hands'
+  | 'nod'
+  | 'inspect_lean';
+
+export type AccessoryName =
+  | 'beret'
+  | 'scarf'
+  | 'suit_tie'
+  | 'glasses'
+  | 'crown'
+  | 'chef_hat'
+  | 'hard_hat'
+  | 'cap';
+
+export type EnvironmentType =
+  | 'bank_counter'
+  | 'vault_room'
+  | 'street_plaza'
+  | 'factory_floor'
+  | 'office_desk'
+  | 'stage_spotlight'
+  | 'city_rooftop'
+  | 'bakery_shop'
+  | 'ocean_harbor'
+  | 'palace_throne'
+  | 'battlefield'
+  | 'space_launch'
+  | 'mansion_exterior'
+  | 'market_square'
+  | 'underground_mine'
+  | 'government_hall';
+
+export type CameraMoveType =
+  | 'dolly_in'
+  | 'dolly_out'
+  | 'orbit_left'
+  | 'orbit_right'
+  | 'pan_left'
+  | 'pan_right'
+  | 'low_angle_push'
+  | 'over_shoulder'
+  | 'vault_reveal';
+
+export type OutfitStyle = 'casual' | 'suit' | 'overalls' | 'guard' | 'prisoner' | 'king';
+
+export interface CharacterSpec {
+  id: string;
+  role: string;
+  shirtColor: string;
+  pantsColor?: string;
+  skinColor?: string;
+  outfitStyle?: OutfitStyle;
+  accessories?: AccessoryName[];
+  scale?: number;
+}
+
+export interface CharacterPoseInShot {
+  characterId: string;
+  position: [number, number, number];
+  rotationY?: number;
+  gesture: GestureName;
+  gestureTriggerSec?: number; // disparado ~0.18s antes da palavra-alvo
+  expression: ExpressionName;
+  expressionAlt?: ExpressionName;
+  expressionAltSec?: number;
+  extra?: FaceExtra;
+  heldProp?: ScenePropSpec['type'];
+  heldHand?: 'right' | 'left' | 'both';
+  walkEndPosition?: [number, number, number];
+}
+
+export interface ScenePropSpec {
+  type:
+    | 'cheese_wheel'
+    | 'mallet'
+    | 'vault_door'
+    | 'vault_shelves'
+    | 'coin_stack'
+    | 'cash_bundle'
+    | 'wooden_crate'
+    | 'gold_bar'
+    | 'briefcase'
+    | 'bread_loaf'
+    | 'pastry_cake'
+    | 'trophy'
+    | 'hourglass'
+    | 'contract_paper'
+    | 'newspaper'
+    | 'stamp_seal'
+    | 'globe'
+    | 'crown_pedestal'
+    | 'soda_can'
+    | 'submarine'
+    | 'ship'
+    | 'warship_fleet'
+    | 'cannon_3d'
+    | 'explosion_smoke'
+    | 'sword_shield'
+    | 'treasure_chest'
+    | 'document_scroll'
+  | 'car_3d'
+  | 'rocket'
+  | 'computer_3d'
+  | 'red_button'
+  | 'bottle_3d'
+  | 'flag_3d'
+  | 'flower_3d'
+  | 'bulb_3d'
+  | 'mansion_3d'
+  | 'chart_up'
+  | 'chart_down'
+  | 'crate_stack'
+  | 'cheese_pile'
+  | 'butter_block'
+  | 'earth_layers'
+  | 'mine_cart';
+  position: [number, number, number];
+  endPosition?: [number, number, number];
+  rotationY?: number;
+  scale?: number;
+  animate?: 'none' | 'spin' | 'roll_x' | 'hammer_hit' | 'door_open' | 'bounce_in' | 'float' | 'hand_off' | 'bob_waves' | 'recoil' | 'launch_fly';
+  triggerSec?: number;
+  color?: string;
+  label?: string;
+}
+
+export interface InfoPropSpec {
+  style: 'sign_board' | 'calendar_3d' | 'counter_3d' | 'stamp_banner';
+  title: string;
+  subtitle?: string;
+  position: [number, number, number];
+  rotationY?: number;
+  triggerSec: number; // aparece exatamente na palavra correspondente (Regra 3)
+  accentColor?: string;
+}
+
+export interface ShotSpec {
+  id: number;
+  startSec: number;
+  endSec: number;
+  narrationText: string;
+  environment: EnvironmentType;
+  lightingMood?: 'warm_studio' | 'dramatic_vault' | 'sunny_plaza' | 'cool_night';
+  cameraMove: CameraMoveType;
+  cameraTarget: [number, number, number];
+  cameraStartPos?: [number, number, number];
+  cameraEndPos?: [number, number, number];
+  characters: CharacterPoseInShot[];
+  props: ScenePropSpec[];
+  infoProps?: InfoPropSpec[];
+  sfxEvents?: Array<{
+    type: 'thud' | 'hammer_tap' | 'pop' | 'vault_open' | 'whoosh' | 'cash_ding';
+    timeSec: number;
+  }>;
+}
+
+export interface ScenePlan {
+  title: string;
+  language: 'pt' | 'en';
+  fps: number;
+  width: number;
+  height: number;
+  durationSec: number;
+  audioFile: string; // relativo a public/ ou URL servido pelo Remotion
+  bgmFile?: string;
+  wordTimings: WordTiming[];
+  charactersCatalog: CharacterSpec[];
+  shots: ShotSpec[];
+}

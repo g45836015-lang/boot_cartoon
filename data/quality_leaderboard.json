@@ -1,0 +1,88 @@
+[
+  {
+    "video_path": "/home/user/cartoon-3d-factory/output/2026-11-30/pt/2026-11-30_pt_short_3d.mp4",
+    "title": "A guerra causada por um simples doce! 🥐🇲🇽",
+    "channel_code": "pt",
+    "total_score": 95.87,
+    "approved_to_publish": true,
+    "threshold": 95.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.12,
+      "safe_zones": 13.5,
+      "audio": 14.25,
+      "story_props": 20.0
+    },
+    "fatal_issues": [],
+    "deductions": [],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 34.3,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 50.5,
+      "mean_volume_db": -17.1,
+      "max_volume_db": -3.6,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.0,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 10.0,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-11-30T22:48:35.569887+00:00",
+    "label": "2026-11-30_pt_3d"
+  },
+  {
+    "video_path": "/home/user/cartoon-3d-factory/output/2026-12-01/pt/2026-12-01_pt_short_3d.mp4",
+    "title": "O segredo do governo: Uma caverna cheia de queijo! 🧀",
+    "channel_code": "pt",
+    "total_score": 95.37,
+    "approved_to_publish": true,
+    "threshold": 95.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.12,
+      "safe_zones": 15.0,
+      "audio": 14.25,
+      "story_props": 18.0
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "The transition at 10.9s (Shot 7) to 12.9s (Shot 8) shows the character holding a cheese wheel, but the narration mentions 'cheese and butter' while the visual only displays the cheese wheel prop.",
+      "The transition at 21.4s (Shot 12) shows the character with dollar signs in their eyes, which is a nice touch, but the narration mentions a graph that is not visually present in the scene."
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 35.35,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 48.6,
+      "mean_volume_db": -17.2,
+      "max_volume_db": -2.9,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 10.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 9.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "The transition at 10.9s (Shot 7) to 12.9s (Shot 8) shows the character holding a cheese wheel, but the narration mentions 'cheese and butter' while the visual only displays the cheese wheel prop.",
+          "The transition at 21.4s (Shot 12) shows the character with dollar signs in their eyes, which is a nice touch, but the narration mentions a graph that is not visually present in the scene."
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-01T03:17:49.272786+00:00",
+    "label": "2026-12-01_pt_3d"
+  }
+]

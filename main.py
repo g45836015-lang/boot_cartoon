@@ -1,0 +1,205 @@
+import argparse
+import json
+import os
+import shutil
+import subprocess
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
+
+from dotenv import load_dotenv
+
+from config import (
+    CHANNELS,
+    ENGINE_DIR,
+    MIN_PUBLISH_QUALITY_SCORE,
+    OUTPUT_DIR,
+    POSTED_HISTORY_FILE,
+    TMP_DIR,
+    Channel3DConfig,
+)
+from src.llm_client import LLMClient
+from src.quality_gate_3d import evaluate_3d_short, record_leaderboard
+from src.script_writer import generate_3d_script
+from src.sfx_mixer import mix_voice_and_sfx
+from src.storyboard_director import VALID_CAMERAS, build_scene_plan
+from src.topic_engine import pick_verified_3d_topic
+from src.voice_engine import synthesize_and_align_narration
+from src.warmup import should_post_today
+from src.youtube_uploader import upload_3d_short
+from src.social_publishers import publish_to_social
+
+load_dotenv()
+
+
+def _render_with_remotion(scene_plan: Dict[str, Any], out_mp4: Path) -> None:
+    pub_dir = ENGINE_DIR / "public"
+    pub_dir.mkdir(parents=True, exist_ok=True)
+    (pub_dir / "scene_plan.json").write_text(
+        json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    remotion_bin = ENGINE_DIR / "node_modules" / ".bin" / "remotion"
+    # v10 perf: runner do Actions tem 4 vCPU -> concurrency=3 (deixa 1 núcleo p/ encode);
+    # JPEG no framebuffer acelera o screenshot ~20-30% com diferença visual imperceptível.
+    cmd = [
+        str(remotion_bin), "render",
+        "src/index.ts", "Cartoon3DShort", str(out_mp4.resolve()),
+        "--gl=swiftshader",
+        "--concurrency=3",
+        "--image-format=jpeg",
+        "--jpeg-quality=95",
+        "--timeout=90000",
+        "--log=error",
+    ]
+    subprocess.run(cmd, cwd=str(ENGINE_DIR), check=True)
+
+
+def _patch_bad_shots(scene_plan: Dict[str, Any], bad_shot_ids: List[int]) -> bool:
+    """Corrige automaticamente ângulos de câmera de tomadas reprovadas (como a cena do cofre!)."""
+    if not bad_shot_ids:
+        return False
+    changed = False
+    for sh in scene_plan.get("shots", []):
+        if int(sh.get("id", -1)) in bad_shot_ids:
+            cur_cam = sh.get("cameraMove", "dolly_in")
+            idx = VALID_CAMERAS.index(cur_cam) if cur_cam in VALID_CAMERAS else 0
+            sh["cameraMove"] = VALID_CAMERAS[(idx + 3) % len(VALID_CAMERAS)]
+            # Afasta um pouco e sobe alvo para evitar bloqueio de personagem/parede
+            tgt = list(sh.get("cameraTarget") or [0.0, 1.25, 0.0])
+            sh["cameraTarget"] = [round(tgt[0], 2), round(max(1.2, tgt[1]), 2), round(tgt[2] - 0.35, 2)]
+            changed = True
+    return changed
+
+
+def _record_history(entry: dict) -> None:
+    rows = []
+    if POSTED_HISTORY_FILE.exists():
+        try:
+            d = json.loads(POSTED_HISTORY_FILE.read_text(encoding="utf-8"))
+            if isinstance(d, list):
+                rows = d
+        except Exception:
+            pass
+    rows.append(entry)
+    POSTED_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    POSTED_HISTORY_FILE.write_text(json.dumps(rows[-500:], indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
+    ok, msg = should_post_today(channel.code, force=force)
+    print(f"\n=== WARM-UP === {msg}")
+    if not ok:
+        return
+
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    job_id = f"{today}_{channel.code}"
+    work_dir = TMP_DIR / job_id
+    out_dir = OUTPUT_DIR / today / channel.code
+    work_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    llm = LLMClient()
+    print(f"[{job_id}] 1/6 Buscando curiosidade verificada com potencial 3D...")
+    topic = pick_verified_3d_topic(channel, llm)
+    print(f"[{job_id}] Tema: {topic.get('title_en')} ({topic.get('topic_key')})")
+
+    print(f"[{job_id}] 2/6 Escrevendo roteiro visual (Regras 1-3: gancho, 2ª pessoa, 1 cena/frase)...")
+    script = generate_3d_script(channel, topic, llm)
+
+    print(f"[{job_id}] 3/6 Sintetizando voz + extraindo timestamps exatos palavra por palavra...")
+    voice_mp3, total_dur, word_timings, sent_windows = synthesize_and_align_narration(
+        channel, script["sentences"], work_dir
+    )
+
+    print(f"[{job_id}] 4/6 Coreografando cenas 3D, expressões e gestos antecipados...")
+    audio_rel = f"audio_{job_id}.mp3"
+    scene_plan = build_scene_plan(
+        channel=channel,
+        script=script,
+        audio_rel_path=audio_rel,
+        total_duration=total_dur,
+        word_timings=word_timings,
+        sentence_windows=sent_windows,
+        llm=llm,
+    )
+
+    mix_mp3 = ENGINE_DIR / "public" / audio_rel
+    mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
+
+    out_mp4 = out_dir / f"{job_id}_short_3d.mp4"
+    print(f"[{job_id}] 5/6 Renderizando 3D em Three.js + Remotion ({total_dur:.1f}s @ 30fps)...")
+    _render_with_remotion(scene_plan, out_mp4)
+
+    print(f"[{job_id}] 6/6 Executando Quality Gate 3D (> {MIN_PUBLISH_QUALITY_SCORE:.0f})...")
+    report = evaluate_3d_short(out_mp4, scene_plan, channel.code, threshold=MIN_PUBLISH_QUALITY_SCORE)
+
+    # Auto-reparo de câmera se reprovou por tomada obstruída
+    if not report.approved_to_publish and report.bad_shot_ids:
+        print(f"[{job_id}] Auto-reparando ângulo de câmera das tomadas {report.bad_shot_ids}...")
+        if _patch_bad_shots(scene_plan, report.bad_shot_ids):
+            _render_with_remotion(scene_plan, out_mp4)
+            report = evaluate_3d_short(out_mp4, scene_plan, channel.code, threshold=MIN_PUBLISH_QUALITY_SCORE)
+
+    (out_dir / "scene_plan.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "quality_report.json").write_text(json.dumps(asdict(report), indent=2, ensure_ascii=False), encoding="utf-8")
+    record_leaderboard(report, label=f"{job_id}_3d")
+
+    print(
+        f"[{job_id}] QUALITY GATE 3D: {report.total_score:.2f}/100 "
+        f"(Aprovado > {MIN_PUBLISH_QUALITY_SCORE:.0f}? {'SIM' if report.approved_to_publish else 'NÃO'}) | Pilares={report.pillar_scores}"
+    )
+    if report.fatal_issues:
+        print(f"[{job_id}] FALHAS FATAIS: {report.fatal_issues}")
+    if report.deductions:
+        print(f"[{job_id}] DESCONTOS: {report.deductions}")
+
+    yt_id = ""
+    social_ids: Dict[str, str] = {}
+    if report.approved_to_publish:
+        yt_id = upload_3d_short(
+            channel=channel,
+            video_path=out_mp4,
+            title=script.get("youtube_title", topic.get("title_en", "3D Story")),
+            description=script.get("youtube_description", ""),
+            tags=channel.default_hashtags,
+        ) or ""
+        social_ids = {k: (v or "") for k, v in publish_to_social(
+            channel.code,
+            out_mp4,
+            script.get("youtube_title", topic.get("title_en", "3D Story")),
+            script.get("youtube_description", ""),
+            channel.default_hashtags,
+        ).items()}
+        _record_history({
+            "published_at": datetime.now(timezone.utc).isoformat(),
+            "channel": channel.code,
+            "topic_key": topic.get("topic_key", ""),
+            "title": script.get("youtube_title", ""),
+            "score": report.total_score,
+            "yt_video_id": yt_id,
+            "tiktok_publish_id": social_ids.get("tiktok", ""),
+            "instagram_post_id": social_ids.get("instagram", ""),
+        })
+    else:
+        print(f"[{job_id}] PUBLICAÇÃO BLOQUEADA! Nota {report.total_score:.2f} <= {MIN_PUBLISH_QUALITY_SCORE:.0f}.")
+
+    mix_mp3.unlink(missing_ok=True)
+    shutil.rmtree(work_dir, ignore_errors=True)
+    print(f"[{job_id}] CONCLUÍDO -> {out_mp4}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Cartoon 3D Auto Factory (Three.js + Remotion)")
+    parser.add_argument("--channel", default="all", choices=["en", "pt", "all"])
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args()
+
+    targets = list(CHANNELS.keys()) if args.channel == "all" else [args.channel]
+    for code in targets:
+        produce_channel(CHANNELS[code], force=args.force)
+
+
+if __name__ == "__main__":
+    main()

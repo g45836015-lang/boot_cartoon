@@ -1,0 +1,829 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { InfoPropSpec, ScenePropSpec } from './types';
+
+let cachedGlobeTex: THREE.CanvasTexture | null = null;
+function getGlobeTexture(): THREE.CanvasTexture {
+  if (cachedGlobeTex) return cachedGlobeTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#0284c7');
+  grad.addColorStop(0.5, '#0369a1');
+  grad.addColorStop(1, '#0284c7');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Calotas polares
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillRect(0, 0, 512, 22);
+  ctx.fillRect(0, 234, 512, 22);
+
+  // Continentes estilizados
+  ctx.fillStyle = '#22c55e';
+  const blobs = [
+    [95, 82, 42, 34, 0.2],
+    [130, 152, 24, 42, 0.15],
+    [255, 76, 48, 28, -0.1],
+    [262, 134, 34, 44, 0.1],
+    [355, 86, 62, 38, -0.15],
+    [412, 168, 30, 22, 0.2],
+  ];
+  for (const [x, y, rx, ry, rot] of blobs) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedGlobeTex = tex;
+  return tex;
+}
+
+let cachedBillTex: THREE.CanvasTexture | null = null;
+function getBillTexture(): THREE.CanvasTexture {
+  if (cachedBillTex) return cachedBillTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = '#14532d';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, 236, 108);
+  ctx.fillStyle = '#bbf7d0';
+  ctx.beginPath();
+  ctx.ellipse(128, 64, 34, 24, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#14532d';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('$', 128, 65);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedBillTex = tex;
+  return tex;
+}
+
+let cachedContractTex: THREE.CanvasTexture | null = null;
+function getContractTexture(): THREE.CanvasTexture {
+  if (cachedContractTex) return cachedContractTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 320;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#fefcf5';
+  ctx.fillRect(0, 0, 256, 320);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 240, 304);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 26px serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('CONTRATO', 128, 50);
+  ctx.fillStyle = '#64748b';
+  for (let y = 84; y <= 216; y += 22) {
+    ctx.fillRect(30, y, y === 216 ? 130 : 196, 8);
+  }
+  // Selo de cera vermelho + assinatura
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(185, 258, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#1e3a8a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(32, 265);
+  ctx.bezierCurveTo(65, 242, 95, 282, 130, 255);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedContractTex = tex;
+  return tex;
+}
+
+function easeOutBack(t: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+function makeTextCanvasTexture(
+  title: string,
+  subtitle: string | undefined,
+  bgColor: string,
+  accentColor: string,
+  textColor = '#111827',
+  isCalendar = false
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 360;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Borda estilizada
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 18;
+  ctx.strokeRect(9, 9, c.width - 18, c.height - 18);
+
+  if (isCalendar) {
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(0, 0, c.width, 98);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(subtitle || '★', c.width / 2, 52);
+
+    ctx.fillStyle = textColor;
+    ctx.font = 'bold 94px sans-serif';
+    ctx.fillText(title, c.width / 2, 228);
+  } else {
+    ctx.fillStyle = textColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fontSize = title.length >= 10 ? 54 : title.length > 6 ? 72 : 94;
+    ctx.font = `900 ${fontSize}px sans-serif`;
+    ctx.fillText(title, c.width / 2, subtitle ? 148 : 180, 444);
+
+    if (subtitle) {
+      ctx.fillStyle = accentColor;
+      ctx.font = 'bold 40px sans-serif';
+      ctx.fillText(subtitle, c.width / 2, 258);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function buildSceneProp(
+  spec: ScenePropSpec,
+  shotTimeSec: number,
+  fps: number,
+  skipPlacement = false
+): THREE.Group {
+  const g = new THREE.Group();
+  const trig = spec.triggerSec ?? 0;
+  const dt = shotTimeSec - trig;
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.18, metalness: 0.88 });
+  const cheeseMat = new THREE.MeshStandardMaterial({ color: spec.color || '#f59e0b', roughness: 0.45 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#8b5a2b', roughness: 0.58 });
+
+  switch (spec.type) {
+    case 'cheese_wheel': {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.34, 28), cheeseMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.y = 0.55;
+      wheel.castShadow = true;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.35, 24), new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.6 }));
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.55;
+      g.add(wheel, rim);
+      if (spec.animate === 'roll_x') {
+        wheel.rotation.y = shotTimeSec * 4.5;
+      }
+      break;
+    }
+    case 'mallet': {
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.55, 12), woodMat);
+      handle.position.y = 0.28;
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.32, 16), new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.35 }));
+      head.rotation.z = Math.PI / 2;
+      head.position.y = 0.55;
+      g.add(handle, head);
+      if (spec.animate === 'hammer_hit') {
+        g.rotation.x = Math.max(0, Math.sin(shotTimeSec * 9.5)) * 0.75;
+      }
+      break;
+    }
+    case 'vault_door': {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.35), new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.35 }));
+      frame.position.set(0, 1.6, 0);
+      g.add(frame);
+
+      const pivot = new THREE.Group();
+      pivot.position.set(-1.1, 1.55, 0.15);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.85, 0.25), new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.75, roughness: 0.28 }));
+      door.position.set(1.075, 0, 0);
+      door.castShadow = true;
+      pivot.add(door);
+
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 10, 24), goldMat);
+      wheel.position.set(1.5, 0, 0.18);
+      pivot.add(wheel);
+
+      if (spec.animate === 'door_open') {
+        const openP = THREE.MathUtils.clamp((shotTimeSec - trig) / 1.1, 0, 1);
+        wheel.rotation.z = openP * Math.PI * 1.5;
+        pivot.rotation.y = -openP * 1.35;
+      }
+      g.add(pivot);
+      break;
+    }
+    case 'coin_stack': {
+      for (let i = 0; i < 6; i++) {
+        const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.075, 22), goldMat);
+        coin.position.y = 0.04 + i * 0.08;
+        coin.castShadow = true;
+        g.add(coin);
+      }
+      break;
+    }
+    case 'cash_bundle': {
+      const billTex = getBillTexture();
+      const greenSide = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.45 });
+      const greenTop = new THREE.MeshStandardMaterial({ map: billTex, roughness: 0.45 });
+      const billMats = [greenSide, greenSide, greenTop, greenSide, greenSide, greenSide];
+      const strap = new THREE.MeshStandardMaterial({ color: '#fef08a', roughness: 0.35 });
+      for (let i = 0; i < 3; i++) {
+        const bill = new THREE.Mesh(new RoundedBoxGeometry(0.55, 0.12, 0.28, 3, 0.025), billMats);
+        bill.position.y = 0.06 + i * 0.13;
+        bill.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.08;
+        bill.castShadow = true;
+        const band = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.128, 0.29, 2, 0.015), strap);
+        band.position.copy(bill.position);
+        band.rotation.copy(bill.rotation);
+        g.add(bill, band);
+      }
+      break;
+    }
+    case 'gold_bar': {
+      const bar = new THREE.Mesh(new RoundedBoxGeometry(0.55, 0.22, 0.28, 3, 0.035), goldMat);
+      bar.position.y = 0.11;
+      bar.castShadow = true;
+      g.add(bar);
+      break;
+    }
+    case 'briefcase': {
+      const body = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.48, 0.2, 3, 0.035), new THREE.MeshStandardMaterial({ color: '#3b2416', roughness: 0.42 }));
+      body.position.y = 0.24;
+      body.castShadow = true;
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 10, 18, Math.PI), goldMat);
+      handle.position.set(0, 0.49, 0);
+      g.add(body, handle);
+      break;
+    }
+    case 'bread_loaf': {
+      const loaf = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.38, 10, 16), new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.7 }));
+      loaf.rotation.z = Math.PI / 2;
+      loaf.position.y = 0.24;
+      loaf.castShadow = true;
+      g.add(loaf);
+      break;
+    }
+    case 'trophy': {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.32), new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4 }));
+      base.position.y = 0.07;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.24, 14), goldMat);
+      stem.position.y = 0.24;
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.1, 0.32, 18), goldMat);
+      cup.position.y = 0.5;
+      g.add(base, stem, cup);
+      break;
+    }
+    case 'hourglass': {
+      const glassMat = new THREE.MeshStandardMaterial({ color: '#bae6fd', roughness: 0.15, transparent: true, opacity: 0.75 });
+      const topC = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 16), glassMat);
+      topC.rotation.x = Math.PI;
+      topC.position.y = 0.52;
+      const botC = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 16), glassMat);
+      botC.position.y = 0.18;
+      g.add(topC, botC);
+      break;
+    }
+    case 'globe': {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.12, 18), woodMat);
+      stand.position.y = 0.06;
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.024, 10, 24, Math.PI), goldMat);
+      arc.rotation.z = -Math.PI / 2;
+      arc.position.y = 0.52;
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 26, 22),
+        new THREE.MeshStandardMaterial({ map: getGlobeTexture(), roughness: 0.32 })
+      );
+      sphere.position.y = 0.52;
+      sphere.rotation.z = 0.22;
+      sphere.rotation.y = shotTimeSec * 0.8;
+      sphere.castShadow = true;
+      g.add(stand, arc, sphere);
+      break;
+    }
+    case 'contract_paper': {
+      const sideMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.8 });
+      const topMat = new THREE.MeshStandardMaterial({ map: getContractTexture(), roughness: 0.72 });
+      const paper = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.03, 0.72),
+        [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+      );
+      paper.position.y = 0.02;
+      paper.castShadow = true;
+      g.add(paper);
+      break;
+    }
+    case 'stamp_seal': {
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.28, 16), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.45 }));
+      knob.position.y = 0.2;
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.24), new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 }));
+      pad.position.y = 0.04;
+      g.add(knob, pad);
+      break;
+    }
+    case 'soda_can': {
+      const canMat = new THREE.MeshStandardMaterial({ color: spec.color || '#1d4ed8', metalness: 0.45, roughness: 0.28 });
+      const silver = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.8, roughness: 0.2 });
+      const stripe = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 22), canMat);
+      body.position.y = 0.23;
+      body.castShadow = true;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.164, 0.164, 0.12, 22), stripe);
+      band.position.y = 0.25;
+      const topRim = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.04, 22), silver);
+      topRim.position.y = 0.45;
+      const botRim = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.03, 22), silver);
+      botRim.position.y = 0.015;
+      g.add(body, band, topRim, botRim);
+      break;
+    }
+    case 'submarine': {
+      const hullMat = new THREE.MeshStandardMaterial({ color: spec.color || '#334155', metalness: 0.45, roughness: 0.4 });
+      const accent = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 });
+      const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.78, 12, 20), hullMat);
+      hull.rotation.z = Math.PI / 2;
+      hull.position.y = 0.28;
+      hull.castShadow = true;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.16), hullMat);
+      tower.position.set(0.05, 0.54, 0);
+      const periscope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 10), accent);
+      periscope.position.set(0.08, 0.72, 0);
+      const prop = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.05), accent);
+      prop.position.set(-0.66, 0.28, 0);
+      prop.rotation.x = shotTimeSec * 8;
+      g.add(hull, tower, periscope, prop);
+      break;
+    }
+    case 'ship': {
+      const navyMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.35, roughness: 0.5 });
+      const deckMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.28, 0.42), navyMat);
+      hull.position.y = 0.16;
+      hull.castShadow = true;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.36), deckMat);
+      deck.position.y = 0.32;
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.34, 0.26), navyMat);
+      bridge.position.set(-0.15, 0.5, 0);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.35, 10), goldMat);
+      mast.position.set(-0.15, 0.82, 0);
+      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.28, 10), deckMat);
+      cannon.rotation.z = -1.25;
+      cannon.position.set(0.38, 0.4, 0);
+      g.add(hull, deck, bridge, mast, cannon);
+      break;
+    }
+    case 'treasure_chest': {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.44), woodMat);
+      box.position.y = 0.18;
+      box.castShadow = true;
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.68, 16, 1, false, 0, Math.PI), woodMat);
+      lid.rotation.z = Math.PI / 2;
+      lid.position.y = 0.36;
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.06), goldMat);
+      lock.position.set(0, 0.32, 0.23);
+      g.add(box, lid, lock);
+      break;
+    }
+    case 'document_scroll': {
+      const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 16), new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.75 }));
+      paper.rotation.z = Math.PI / 2;
+      paper.position.y = 0.09;
+      paper.castShadow = true;
+      const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.08, 16), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.5 }));
+      ribbon.rotation.z = Math.PI / 2;
+      ribbon.position.y = 0.09;
+      g.add(paper, ribbon);
+      break;
+    }
+    case 'car_3d': {
+      const bodyMat = new THREE.MeshStandardMaterial({ color: spec.color || '#ef4444', roughness: 0.3, metalness: 0.25 });
+      const wheelMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.8 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.26, 0.48), bodyMat);
+      body.position.y = 0.24;
+      body.castShadow = true;
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.42), new THREE.MeshStandardMaterial({ color: '#bae6fd', roughness: 0.2 }));
+      cabin.position.set(-0.05, 0.46, 0);
+      g.add(body, cabin);
+      for (const wx of [-0.3, 0.3]) {
+        for (const wz of [-0.24, 0.24]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 14), wheelMat);
+          w.rotation.x = Math.PI / 2;
+          w.position.set(wx, 0.11, wz);
+          g.add(w);
+        }
+      }
+      break;
+    }
+    case 'rocket': {
+      const white = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 });
+      const red = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.38 });
+      const dark = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45 });
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.65, 20), white);
+      cyl.position.y = 1.05;
+      cyl.castShadow = true;
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.22, 20), red);
+      stripe.position.y = 1.55;
+      const windowGlass = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+      windowGlass.position.set(0, 1.25, 0.26);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.58, 20), red);
+      nose.position.y = 2.16;
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.22, 16), dark);
+      nozzle.position.y = 0.14;
+      for (const ang of [0, Math.PI * 0.66, Math.PI * 1.33]) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.34), red);
+        fin.position.set(Math.sin(ang) * 0.34, 0.36, Math.cos(ang) * 0.34);
+        fin.rotation.y = ang;
+        g.add(fin);
+      }
+      // Chama animada de lançamento!
+      const flScale = 0.8 + Math.abs(Math.sin(shotTimeSec * 14)) * 0.5;
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65 * flScale, 12), new THREE.MeshBasicMaterial({ color: '#f97316' }));
+      flame.rotation.x = Math.PI;
+      flame.position.y = -0.18;
+      g.add(cyl, stripe, windowGlass, nose, nozzle, flame);
+      break;
+    }
+    case 'computer_3d': {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.15, 10), new THREE.MeshStandardMaterial({ color: '#334155' }));
+      stand.position.y = 0.08;
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.56, 0.07), new THREE.MeshStandardMaterial({ color: '#0f172a' }));
+      screen.position.y = 0.42;
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.08), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+      glow.position.y = 0.42;
+      g.add(stand, screen, glow);
+      break;
+    }
+    case 'red_button': {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.45), new THREE.MeshStandardMaterial({ color: '#334155' }));
+      base.position.y = 0.06;
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.12, 18), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.25 }));
+      btn.position.y = 0.16;
+      g.add(base, btn);
+      break;
+    }
+    case 'bottle_3d': {
+      const glass = new THREE.MeshStandardMaterial({
+        color: spec.color || '#15803d',
+        roughness: 0.08,
+        metalness: 0.05,
+      });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.42, 20), glass);
+      body.position.y = 0.21;
+      body.castShadow = true;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.08, 0.2, 16), glass);
+      neck.position.y = 0.50;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.06, 14), goldMat);
+      cap.position.y = 0.62;
+      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.18, 20), new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.55 }));
+      label.position.y = 0.23;
+      g.add(body, neck, cap, label);
+      break;
+    }
+    case 'flag_3d': {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.35, 10), goldMat);
+      pole.position.y = 0.675;
+      pole.castShadow = true;
+      const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.38, 0.03), new THREE.MeshStandardMaterial({ color: spec.color || '#dc2626', roughness: 0.65 }));
+      cloth.position.set(0.32, 1.12, 0);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.63, 0.09, 0.035), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.65 }));
+      stripe.position.set(0.32, 1.12, 0);
+      g.add(pole, cloth, stripe);
+      break;
+    }
+    case 'flower_3d': {
+      // Tulipa / flor 3D vibrante (caule verde + folhas + cálice colorido!)
+      const stemMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.6 });
+      const petalMat = new THREE.MeshStandardMaterial({ color: spec.color || '#ef4444', roughness: 0.4 });
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.62, 12), stemMat);
+      stem.position.y = 0.31;
+      stem.castShadow = true;
+      for (const side of [-1, 1]) {
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.12), stemMat);
+        leaf.position.set(side * 0.12, 0.24, 0);
+        leaf.rotation.z = side * 0.45;
+        g.add(leaf);
+      }
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.11, 0.28, 16), petalMat);
+      cup.position.y = 0.68;
+      cup.castShadow = true;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.35 }));
+      tip.position.y = 0.78;
+      g.add(stem, cup, tip);
+      break;
+    }
+    case 'bulb_3d': {
+      // Bulbo / cebola 3D murcha ou raiz rara
+      const skinMat = new THREE.MeshStandardMaterial({ color: spec.color || '#d97706', roughness: 0.85 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 14), skinMat);
+      body.scale.set(1.0, 0.85, 1.0);
+      body.position.y = 0.18;
+      body.castShadow = true;
+      const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 10), new THREE.MeshStandardMaterial({ color: '#65a30d', roughness: 0.75 }));
+      sprout.position.y = 0.42;
+      g.add(body, sprout);
+      break;
+    }
+    case 'mansion_3d': {
+      // Mansão clássica em miniatura / palco (fachada branca, telhado vermelho, porta dourada, janelas!)
+      const wall = new THREE.Mesh(new RoundedBoxGeometry(1.75, 1.05, 1.15, 3, 0.05), new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.62 }));
+      wall.position.y = 0.525;
+      wall.castShadow = true;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.38, 0.62, 4), new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.5 }));
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 1.36;
+      roof.castShadow = true;
+      const door = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.52, 0.06, 2, 0.02), goldMat);
+      door.position.set(0, 0.26, 0.58);
+      for (const wx of [-0.52, 0.52]) {
+        for (const wy of [0.35, 0.78]) {
+          const win = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.22, 0.06, 2, 0.02), new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.08,
+ }));
+          win.position.set(wx, wy, 0.58);
+          g.add(win);
+        }
+      }
+      g.add(wall, roof, door);
+      break;
+    }
+    case 'chart_up':
+    case 'chart_down': {
+      const isUp = spec.type === 'chart_up';
+      const board = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.85, 0.08, 3, 0.03), new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35 }));
+      board.position.y = 0.55;
+      board.castShadow = true;
+      const col = isUp ? '#22c55e' : '#ef4444';
+      const arrowMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.3 });
+      const shaft = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.11, 0.1, 2, 0.02), arrowMat);
+      shaft.position.set(-0.04, 0.54, 0.02);
+      shaft.rotation.z = isUp ? 0.52 : -0.52;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.24, 14), arrowMat);
+      head.position.set(0.26, isUp ? 0.72 : 0.36, 0.02);
+      head.rotation.z = isUp ? -1.05 : -2.1;
+      g.add(board, shaft, head);
+      break;
+    }
+    case 'pastry_cake': {
+      const sponge = new THREE.MeshStandardMaterial({ color: '#f472b6', roughness: 0.55 });
+      const cream = new THREE.MeshStandardMaterial({ color: '#fffbeb', roughness: 0.35 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.18, 20), sponge);
+      base.position.y = 0.1;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 20), cream);
+      top.position.y = 0.21;
+      const berry = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3 }));
+      berry.position.y = 0.28;
+      g.add(base, top, berry);
+      break;
+    }
+    case 'newspaper': {
+      const page = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.03), new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.85 }));
+      page.position.y = 0.26;
+      const headline = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.036), new THREE.MeshBasicMaterial({ color: '#111827' }));
+      headline.position.set(0, 0.41, 0);
+      g.add(page, headline);
+      break;
+    }
+    case 'sword_shield': {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.65, 0.03), new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.75, roughness: 0.25 }));
+      blade.position.set(0, 0.42, 0);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.06), goldMat);
+      guard.position.set(0, 0.12, 0);
+      g.add(blade, guard);
+      break;
+    }
+    case 'cannon_3d': {
+      const iron = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.7, roughness: 0.35 });
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.21, 0.95, 16), iron);
+      barrel.rotation.z = Math.PI / 2 - 0.18;
+      barrel.position.set(0.1, 0.44, 0);
+      barrel.castShadow = true;
+      for (const wz of [-0.24, 0.24]) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.07, 16), woodMat);
+        wh.rotation.x = Math.PI / 2;
+        wh.position.set(-0.08, 0.22, wz);
+        g.add(wh);
+      }
+      // Clarão do tiro pulsante
+      const flashScale = Math.max(0.01, Math.sin(shotTimeSec * 9.0));
+      const flash = new THREE.Mesh(new THREE.SphereGeometry(0.18 * flashScale, 10, 10), new THREE.MeshBasicMaterial({ color: '#fb923c' }));
+      flash.position.set(0.62, 0.54, 0);
+      g.add(barrel, flash);
+      break;
+    }
+    case 'explosion_smoke': {
+      const smokeMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.9 });
+      const fireMat = new THREE.MeshBasicMaterial({ color: '#f97316' });
+      const pulse = 0.88 + Math.sin(shotTimeSec * 8) * 0.18;
+      for (const [px, py, pz, r, isFire] of [
+        [0, 0.45, 0, 0.38, true],
+        [-0.32, 0.65, 0.1, 0.32, false],
+        [0.32, 0.62, -0.08, 0.34, false],
+        [0.05, 0.88, 0.05, 0.29, false],
+      ] as [number, number, number, number, boolean][]) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r * pulse, 12, 10), isFire ? fireMat : smokeMat);
+        puff.position.set(px, py, pz);
+        g.add(puff);
+      }
+      break;
+    }
+    case 'warship_fleet': {
+      const hullMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6 });
+      const sailMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.85 });
+      for (const [sx, sz, scShip] of [[-0.95, -1.6, 0.9], [0.0, -2.4, 1.05], [1.05, -1.8, 0.85]]) {
+        const ship = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 0.36), hullMat);
+        hull.position.y = 0.14;
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 8), woodMat);
+        mast.position.y = 0.56;
+        const sail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.34), sailMat);
+        sail.position.set(0.03, 0.58, 0);
+        ship.add(hull, mast, sail);
+        ship.position.set(sx, Math.sin(shotTimeSec * 3.5 + sx) * 0.06, sz);
+        ship.scale.setScalar(scShip);
+        g.add(ship);
+      }
+      break;
+    }
+    case 'crate_stack': {
+      const darkCrate = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.65 });
+      for (const [cx, cy, cz, sx, sy, sz] of [
+        [-0.24, 0.3, 0, 0.56, 0.6, 0.56],
+        [0.34, 0.3, 0.05, 0.54, 0.6, 0.54],
+        [-0.22, 0.9, 0.02, 0.54, 0.6, 0.54],
+        [0.32, 0.88, -0.02, 0.52, 0.56, 0.52],
+        [0.04, 1.48, 0, 0.58, 0.6, 0.58],
+        [0.06, 2.06, 0.02, 0.5, 0.54, 0.5],
+      ] as [number, number, number, number, number, number][]) {
+        const box = new THREE.Mesh(new RoundedBoxGeometry(sx, sy, sz, 3, 0.035), (cy > 1.2 ? darkCrate : woodMat));
+        box.position.set(cx, cy, cz);
+        box.castShadow = true;
+        g.add(box);
+      }
+      break;
+    }
+    case 'cheese_pile': {
+      const rimMat = new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.55 });
+      for (const [wx, wy, wz, r] of [
+        [-0.36, 0.34, 0, 0.36],
+        [0.36, 0.34, 0.04, 0.36],
+        [0.0, 0.34, -0.32, 0.36],
+        [-0.18, 0.96, -0.1, 0.34],
+        [0.24, 0.96, -0.08, 0.34],
+        [0.02, 1.56, -0.08, 0.32],
+      ] as [number, number, number, number][]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.24, 20), cheeseMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(wx, wy, wz);
+        w.castShadow = true;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.25, 18), rimMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.copy(w.position);
+        g.add(w, rim);
+      }
+      break;
+    }
+    case 'butter_block': {
+      const butterMat = new THREE.MeshStandardMaterial({ color: '#fef08a', roughness: 0.35 });
+      const wrapMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 });
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, 0.36), butterMat);
+      block.position.y = 0.14;
+      block.castShadow = true;
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.29, 0.37), wrapMat);
+      band.position.y = 0.14;
+      g.add(block, band);
+      break;
+    }
+    case 'earth_layers': {
+      // Corte geológico 3D mostrando grama/superfície em cima e rocha subterrânea embaixo
+      const rockL = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.45), new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 }));
+      rockL.position.y = 0.36;
+      const dirtL = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.32, 0.45), new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.85 }));
+      dirtL.position.y = 0.88;
+      const grassL = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 0.48), new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.7 }));
+      grassL.position.y = 1.12;
+      const arrowDown = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 10), new THREE.MeshBasicMaterial({ color: '#facc15' }));
+      arrowDown.rotation.x = Math.PI;
+      arrowDown.position.set(0, 0.42, 0.28);
+      g.add(rockL, dirtL, grassL, arrowDown);
+      break;
+    }
+    case 'mine_cart': {
+      const iron = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.4 });
+      const tub = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 0.62), iron);
+      tub.position.y = 0.42;
+      tub.castShadow = true;
+      for (const [wx, wz] of [[-0.32, -0.34], [0.32, -0.34], [-0.32, 0.34], [0.32, 0.34]]) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 12), goldMat);
+        wh.rotation.x = Math.PI / 2;
+        wh.position.set(wx, 0.14, wz);
+        g.add(wh);
+      }
+      const cargo = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 16), cheeseMat);
+      cargo.position.y = 0.72;
+      g.add(tub, cargo);
+      break;
+    }
+    default: {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.62), woodMat);
+      box.position.y = 0.28;
+      box.castShadow = true;
+      g.add(box);
+      break;
+    }
+  }
+
+  if (skipPlacement) {
+    if (spec.scale && spec.scale !== 1) {
+      g.scale.setScalar(spec.scale);
+    }
+    return g;
+  }
+
+  g.position.set(...spec.position);
+  if (spec.animate === 'hand_off' && spec.endPosition) {
+    const p = THREE.MathUtils.clamp(dt / 0.85, 0, 1);
+    const e = 1 - Math.pow(1 - p, 2);
+    g.position.set(
+      THREE.MathUtils.lerp(spec.position[0], spec.endPosition[0], e),
+      THREE.MathUtils.lerp(spec.position[1], spec.endPosition[1], e) + Math.sin(e * Math.PI) * 0.28,
+      THREE.MathUtils.lerp(spec.position[2], spec.endPosition[2], e)
+    );
+  }
+  g.rotation.y = spec.rotationY ?? 0;
+  let sc = spec.scale ?? 1;
+  if (spec.animate === 'bounce_in') {
+    const p = THREE.MathUtils.clamp(dt / (6 / fps), 0, 1);
+    sc *= dt < 0 ? 0.001 : easeOutBack(p);
+  } else if (spec.animate === 'spin') {
+    g.rotation.y += shotTimeSec * 1.4;
+  } else if (spec.animate === 'float') {
+    g.position.y += Math.sin(shotTimeSec * 3) * 0.08;
+  } else if (spec.animate === 'launch_fly') {
+    g.position.y += Math.min(2.6, Math.max(0, dt) * 1.45);
+    g.rotation.z = Math.sin(shotTimeSec * 4) * 0.12;
+  }
+  g.scale.setScalar(sc);
+  return g;
+}
+
+export function buildInfoProp3D(
+  info: InfoPropSpec,
+  shotTimeSec: number,
+  fps: number
+): THREE.Group {
+  const g = new THREE.Group();
+  const dt = shotTimeSec - info.triggerSec;
+  if (dt < -0.05) {
+    g.visible = false;
+    return g;
+  }
+
+  const popProg = THREE.MathUtils.clamp(dt / (6 / fps), 0, 1);
+  const s = easeOutBack(popProg);
+  const accent = info.accentColor || '#dc2626';
+  const isCal = info.style === 'calendar_3d';
+  const safeTitle = String(info.title ?? '').trim() || '!';
+  const tex = makeTextCanvasTexture(
+    safeTitle,
+    info.subtitle || '',
+    info.style === 'counter_3d' ? '#0f172a' : '#fffbeb',
+    accent,
+    info.style === 'counter_3d' ? '#facc15' : '#111827',
+    isCal
+  );
+
+  const boardMat = [
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }),
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 }),
+  ];
+
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.08, 0.12), boardMat);
+  board.castShadow = true;
+  g.add(board);
+
+  g.position.set(...info.position);
+  g.position.y += Math.sin(shotTimeSec * 2.5) * 0.03;
+  g.rotation.y = info.rotationY ?? 0;
+  g.scale.setScalar(Math.max(0.001, s * 0.85));
+  return g;
+}

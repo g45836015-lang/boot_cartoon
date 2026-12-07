@@ -1,0 +1,56 @@
+name: Weekly 3D Channel Optimizer
+
+on:
+  schedule:
+    # Domingo 12:00 UTC = 9h em Brasília — análise de performance da semana
+    - cron: "0 12 * * 0"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Channel (en, pt, or all)"
+        required: true
+        default: "all"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-optimizer
+  cancel-in-progress: false
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Run Weekly 3D Optimizer (YT Analytics + IG Insights + veredito)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN_EN: ${{ secrets.YOUTUBE_REFRESH_TOKEN_EN }}
+          YOUTUBE_REFRESH_TOKEN_PT: ${{ secrets.YOUTUBE_REFRESH_TOKEN_PT }}
+          IG_ACCESS_TOKEN_EN: ${{ secrets.IG_ACCESS_TOKEN_EN }}
+          IG_ACCESS_TOKEN_PT: ${{ secrets.IG_ACCESS_TOKEN_PT }}
+          IG_USER_ID_EN: ${{ secrets.IG_USER_ID_EN }}
+          IG_USER_ID_PT: ${{ secrets.IG_USER_ID_PT }}
+        run: python3 -m src.weekly_optimizer --channel ${{ github.event.inputs.channel || 'all' }}
+      - name: Vigia tokens do Instagram (alerta se perto de expirar)
+        env:
+          IG_ACCESS_TOKEN_EN: ${{ secrets.IG_ACCESS_TOKEN_EN }}
+          IG_ACCESS_TOKEN_PT: ${{ secrets.IG_ACCESS_TOKEN_PT }}
+        run: python3 scripts/refresh_ig_tokens.py --check-only
+        continue-on-error: true
+      - name: Commit strategy, relatório e fila TikTok
+        run: |
+          git config user.name "cartoon-3d-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || (git commit -m "chore: relatório semanal + estratégia atualizada" && git push)

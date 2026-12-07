@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+tmp/
+output/
+dist/
+engine_3d/node_modules/
+engine_3d/public/*.mp3
+engine_3d/public/scene_plan.json
+engine_3d/node_modules/.remotion/
+.venv/

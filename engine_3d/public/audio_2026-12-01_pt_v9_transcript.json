@@ -1,0 +1,993 @@
+{
+  "language": "pt",
+  "language_prob": 1,
+  "duration_sec": 42.67,
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 4.94,
+      "text": "Imagina abrir um cofre e alugar um país inteiro por uma noite.",
+      "words": [
+        {
+          "word": " Imagina",
+          "start": 0.0,
+          "end": 0.84
+        },
+        {
+          "word": " abrir",
+          "start": 0.84,
+          "end": 1.2
+        },
+        {
+          "word": " um",
+          "start": 1.2,
+          "end": 1.42
+        },
+        {
+          "word": " cofre",
+          "start": 1.42,
+          "end": 1.94
+        },
+        {
+          "word": " e",
+          "start": 1.94,
+          "end": 2.32
+        },
+        {
+          "word": " alugar",
+          "start": 2.32,
+          "end": 2.74
+        },
+        {
+          "word": " um",
+          "start": 2.74,
+          "end": 3.0
+        },
+        {
+          "word": " país",
+          "start": 3.0,
+          "end": 3.22
+        },
+        {
+          "word": " inteiro",
+          "start": 3.22,
+          "end": 3.92
+        },
+        {
+          "word": " por",
+          "start": 3.92,
+          "end": 4.26
+        },
+        {
+          "word": " uma",
+          "start": 4.26,
+          "end": 4.52
+        },
+        {
+          "word": " noite.",
+          "start": 4.52,
+          "end": 4.94
+        }
+      ]
+    },
+    {
+      "start": 5.5,
+      "end": 10.02,
+      "text": "Em 2011, o governo de Lichtenstein lançou um plano maluco.",
+      "words": [
+        {
+          "word": " Em",
+          "start": 5.5,
+          "end": 5.68
+        },
+        {
+          "word": " 2011,",
+          "start": 5.68,
+          "end": 6.34
+        },
+        {
+          "word": " o",
+          "start": 6.82,
+          "end": 6.9
+        },
+        {
+          "word": " governo",
+          "start": 6.9,
+          "end": 7.24
+        },
+        {
+          "word": " de",
+          "start": 7.24,
+          "end": 7.54
+        },
+        {
+          "word": " Lichtenstein",
+          "start": 7.54,
+          "end": 8.28
+        },
+        {
+          "word": " lançou",
+          "start": 8.28,
+          "end": 8.76
+        },
+        {
+          "word": " um",
+          "start": 8.76,
+          "end": 8.94
+        },
+        {
+          "word": " plano",
+          "start": 8.94,
+          "end": 9.16
+        },
+        {
+          "word": " maluco.",
+          "start": 9.16,
+          "end": 10.02
+        }
+      ]
+    },
+    {
+      "start": 10.48,
+      "end": 16.8,
+      "text": "O pequeno país europeu, de 160 quilômetros quadrados, ficou disponível para reservas.",
+      "words": [
+        {
+          "word": " O",
+          "start": 10.48,
+          "end": 10.68
+        },
+        {
+          "word": " pequeno",
+          "start": 10.68,
+          "end": 11.1
+        },
+        {
+          "word": " país",
+          "start": 11.1,
+          "end": 11.38
+        },
+        {
+          "word": " europeu,",
+          "start": 11.38,
+          "end": 11.98
+        },
+        {
+          "word": " de",
+          "start": 12.16,
+          "end": 12.22
+        },
+        {
+          "word": " 160",
+          "start": 12.22,
+          "end": 12.98
+        },
+        {
+          "word": " quilômetros",
+          "start": 12.98,
+          "end": 13.6
+        },
+        {
+          "word": " quadrados,",
+          "start": 13.6,
+          "end": 14.36
+        },
+        {
+          "word": " ficou",
+          "start": 14.76,
+          "end": 14.94
+        },
+        {
+          "word": " disponível",
+          "start": 14.94,
+          "end": 15.86
+        },
+        {
+          "word": " para",
+          "start": 15.86,
+          "end": 16.06
+        },
+        {
+          "word": " reservas.",
+          "start": 16.06,
+          "end": 16.8
+        }
+      ]
+    },
+    {
+      "start": 17.34,
+      "end": 21.9,
+      "text": "Bastavam 70 mil dólares por noite para mandar na cidade inteira.",
+      "words": [
+        {
+          "word": " Bastavam",
+          "start": 17.34,
+          "end": 17.84
+        },
+        {
+          "word": " 70",
+          "start": 17.84,
+          "end": 18.4
+        },
+        {
+          "word": " mil",
+          "start": 18.4,
+          "end": 18.86
+        },
+        {
+          "word": " dólares",
+          "start": 18.86,
+          "end": 19.28
+        },
+        {
+          "word": " por",
+          "start": 19.28,
+          "end": 19.54
+        },
+        {
+          "word": " noite",
+          "start": 19.54,
+          "end": 19.88
+        },
+        {
+          "word": " para",
+          "start": 19.88,
+          "end": 20.16
+        },
+        {
+          "word": " mandar",
+          "start": 20.16,
+          "end": 20.6
+        },
+        {
+          "word": " na",
+          "start": 20.6,
+          "end": 20.82
+        },
+        {
+          "word": " cidade",
+          "start": 20.82,
+          "end": 21.16
+        },
+        {
+          "word": " inteira.",
+          "start": 21.16,
+          "end": 21.9
+        }
+      ]
+    },
+    {
+      "start": 22.44,
+      "end": 26.62,
+      "text": "Você ganhava a Temueda Temporária, placas personalizadas na rua",
+      "words": [
+        {
+          "word": " Você",
+          "start": 22.44,
+          "end": 22.64
+        },
+        {
+          "word": " ganhava",
+          "start": 22.64,
+          "end": 23.08
+        },
+        {
+          "word": " a",
+          "start": 23.08,
+          "end": 23.26
+        },
+        {
+          "word": " Temueda",
+          "start": 23.26,
+          "end": 23.74
+        },
+        {
+          "word": " Temporária,",
+          "start": 23.74,
+          "end": 24.5
+        },
+        {
+          "word": " placas",
+          "start": 24.9,
+          "end": 25.24
+        },
+        {
+          "word": " personalizadas",
+          "start": 25.24,
+          "end": 26.02
+        },
+        {
+          "word": " na",
+          "start": 26.02,
+          "end": 26.3
+        },
+        {
+          "word": " rua",
+          "start": 26.3,
+          "end": 26.62
+        }
+      ]
+    },
+    {
+      "start": 26.62,
+      "end": 29.72,
+      "text": "e brindava com vinho no castelo do príncipe.",
+      "words": [
+        {
+          "word": " e",
+          "start": 26.62,
+          "end": 26.98
+        },
+        {
+          "word": " brindava",
+          "start": 26.98,
+          "end": 27.64
+        },
+        {
+          "word": " com",
+          "start": 27.64,
+          "end": 27.84
+        },
+        {
+          "word": " vinho",
+          "start": 27.84,
+          "end": 28.28
+        },
+        {
+          "word": " no",
+          "start": 28.28,
+          "end": 28.4
+        },
+        {
+          "word": " castelo",
+          "start": 28.4,
+          "end": 28.94
+        },
+        {
+          "word": " do",
+          "start": 28.94,
+          "end": 29.1
+        },
+        {
+          "word": " príncipe.",
+          "start": 29.1,
+          "end": 29.72
+        }
+      ]
+    },
+    {
+      "start": 30.34,
+      "end": 33.72,
+      "text": "Até o Réperes Nup Dog tentou alugar o país em 2010,",
+      "words": [
+        {
+          "word": " Até",
+          "start": 30.34,
+          "end": 30.58
+        },
+        {
+          "word": " o",
+          "start": 30.58,
+          "end": 30.76
+        },
+        {
+          "word": " Réperes",
+          "start": 30.76,
+          "end": 31.18
+        },
+        {
+          "word": " Nup",
+          "start": 31.18,
+          "end": 31.46
+        },
+        {
+          "word": " Dog",
+          "start": 31.46,
+          "end": 31.78
+        },
+        {
+          "word": " tentou",
+          "start": 31.78,
+          "end": 32.26
+        },
+        {
+          "word": " alugar",
+          "start": 32.26,
+          "end": 32.5
+        },
+        {
+          "word": " o",
+          "start": 32.5,
+          "end": 32.7
+        },
+        {
+          "word": " país",
+          "start": 32.7,
+          "end": 32.9
+        },
+        {
+          "word": " em",
+          "start": 32.9,
+          "end": 33.1
+        },
+        {
+          "word": " 2010,",
+          "start": 33.1,
+          "end": 33.72
+        }
+      ]
+    },
+    {
+      "start": 34.24,
+      "end": 36.62,
+      "text": "mas o governo recusou por falta de tempo.",
+      "words": [
+        {
+          "word": " mas",
+          "start": 34.24,
+          "end": 34.36
+        },
+        {
+          "word": " o",
+          "start": 34.36,
+          "end": 34.5
+        },
+        {
+          "word": " governo",
+          "start": 34.5,
+          "end": 34.8
+        },
+        {
+          "word": " recusou",
+          "start": 34.8,
+          "end": 35.44
+        },
+        {
+          "word": " por",
+          "start": 35.44,
+          "end": 35.66
+        },
+        {
+          "word": " falta",
+          "start": 35.66,
+          "end": 35.9
+        },
+        {
+          "word": " de",
+          "start": 35.9,
+          "end": 36.18
+        },
+        {
+          "word": " tempo.",
+          "start": 36.18,
+          "end": 36.62
+        }
+      ]
+    },
+    {
+      "start": 37.12,
+      "end": 42.12,
+      "text": "Resultado, o turismo disparou com o aluguel mais bizarro da história.",
+      "words": [
+        {
+          "word": " Resultado,",
+          "start": 37.12,
+          "end": 37.76
+        },
+        {
+          "word": " o",
+          "start": 38.14,
+          "end": 38.26
+        },
+        {
+          "word": " turismo",
+          "start": 38.26,
+          "end": 38.8
+        },
+        {
+          "word": " disparou",
+          "start": 38.8,
+          "end": 39.58
+        },
+        {
+          "word": " com",
+          "start": 39.58,
+          "end": 39.82
+        },
+        {
+          "word": " o",
+          "start": 39.82,
+          "end": 39.98
+        },
+        {
+          "word": " aluguel",
+          "start": 39.98,
+          "end": 40.32
+        },
+        {
+          "word": " mais",
+          "start": 40.32,
+          "end": 40.62
+        },
+        {
+          "word": " bizarro",
+          "start": 40.62,
+          "end": 41.42
+        },
+        {
+          "word": " da",
+          "start": 41.42,
+          "end": 41.56
+        },
+        {
+          "word": " história.",
+          "start": 41.56,
+          "end": 42.12
+        }
+      ]
+    }
+  ],
+  "words": [
+    {
+      "word": " Imagina",
+      "start": 0.0,
+      "end": 0.84
+    },
+    {
+      "word": " abrir",
+      "start": 0.84,
+      "end": 1.2
+    },
+    {
+      "word": " um",
+      "start": 1.2,
+      "end": 1.42
+    },
+    {
+      "word": " cofre",
+      "start": 1.42,
+      "end": 1.94
+    },
+    {
+      "word": " e",
+      "start": 1.94,
+      "end": 2.32
+    },
+    {
+      "word": " alugar",
+      "start": 2.32,
+      "end": 2.74
+    },
+    {
+      "word": " um",
+      "start": 2.74,
+      "end": 3.0
+    },
+    {
+      "word": " país",
+      "start": 3.0,
+      "end": 3.22
+    },
+    {
+      "word": " inteiro",
+      "start": 3.22,
+      "end": 3.92
+    },
+    {
+      "word": " por",
+      "start": 3.92,
+      "end": 4.26
+    },
+    {
+      "word": " uma",
+      "start": 4.26,
+      "end": 4.52
+    },
+    {
+      "word": " noite.",
+      "start": 4.52,
+      "end": 4.94
+    },
+    {
+      "word": " Em",
+      "start": 5.5,
+      "end": 5.68
+    },
+    {
+      "word": " 2011,",
+      "start": 5.68,
+      "end": 6.34
+    },
+    {
+      "word": " o",
+      "start": 6.82,
+      "end": 6.9
+    },
+    {
+      "word": " governo",
+      "start": 6.9,
+      "end": 7.24
+    },
+    {
+      "word": " de",
+      "start": 7.24,
+      "end": 7.54
+    },
+    {
+      "word": " Lichtenstein",
+      "start": 7.54,
+      "end": 8.28
+    },
+    {
+      "word": " lançou",
+      "start": 8.28,
+      "end": 8.76
+    },
+    {
+      "word": " um",
+      "start": 8.76,
+      "end": 8.94
+    },
+    {
+      "word": " plano",
+      "start": 8.94,
+      "end": 9.16
+    },
+    {
+      "word": " maluco.",
+      "start": 9.16,
+      "end": 10.02
+    },
+    {
+      "word": " O",
+      "start": 10.48,
+      "end": 10.68
+    },
+    {
+      "word": " pequeno",
+      "start": 10.68,
+      "end": 11.1
+    },
+    {
+      "word": " país",
+      "start": 11.1,
+      "end": 11.38
+    },
+    {
+      "word": " europeu,",
+      "start": 11.38,
+      "end": 11.98
+    },
+    {
+      "word": " de",
+      "start": 12.16,
+      "end": 12.22
+    },
+    {
+      "word": " 160",
+      "start": 12.22,
+      "end": 12.98
+    },
+    {
+      "word": " quilômetros",
+      "start": 12.98,
+      "end": 13.6
+    },
+    {
+      "word": " quadrados,",
+      "start": 13.6,
+      "end": 14.36
+    },
+    {
+      "word": " ficou",
+      "start": 14.76,
+      "end": 14.94
+    },
+    {
+      "word": " disponível",
+      "start": 14.94,
+      "end": 15.86
+    },
+    {
+      "word": " para",
+      "start": 15.86,
+      "end": 16.06
+    },
+    {
+      "word": " reservas.",
+      "start": 16.06,
+      "end": 16.8
+    },
+    {
+      "word": " Bastavam",
+      "start": 17.34,
+      "end": 17.84
+    },
+    {
+      "word": " 70",
+      "start": 17.84,
+      "end": 18.4
+    },
+    {
+      "word": " mil",
+      "start": 18.4,
+      "end": 18.86
+    },
+    {
+      "word": " dólares",
+      "start": 18.86,
+      "end": 19.28
+    },
+    {
+      "word": " por",
+      "start": 19.28,
+      "end": 19.54
+    },
+    {
+      "word": " noite",
+      "start": 19.54,
+      "end": 19.88
+    },
+    {
+      "word": " para",
+      "start": 19.88,
+      "end": 20.16
+    },
+    {
+      "word": " mandar",
+      "start": 20.16,
+      "end": 20.6
+    },
+    {
+      "word": " na",
+      "start": 20.6,
+      "end": 20.82
+    },
+    {
+      "word": " cidade",
+      "start": 20.82,
+      "end": 21.16
+    },
+    {
+      "word": " inteira.",
+      "start": 21.16,
+      "end": 21.9
+    },
+    {
+      "word": " Você",
+      "start": 22.44,
+      "end": 22.64
+    },
+    {
+      "word": " ganhava",
+      "start": 22.64,
+      "end": 23.08
+    },
+    {
+      "word": " a",
+      "start": 23.08,
+      "end": 23.26
+    },
+    {
+      "word": " Temueda",
+      "start": 23.26,
+      "end": 23.74
+    },
+    {
+      "word": " Temporária,",
+      "start": 23.74,
+      "end": 24.5
+    },
+    {
+      "word": " placas",
+      "start": 24.9,
+      "end": 25.24
+    },
+    {
+      "word": " personalizadas",
+      "start": 25.24,
+      "end": 26.02
+    },
+    {
+      "word": " na",
+      "start": 26.02,
+      "end": 26.3
+    },
+    {
+      "word": " rua",
+      "start": 26.3,
+      "end": 26.62
+    },
+    {
+      "word": " e",
+      "start": 26.62,
+      "end": 26.98
+    },
+    {
+      "word": " brindava",
+      "start": 26.98,
+      "end": 27.64
+    },
+    {
+      "word": " com",
+      "start": 27.64,
+      "end": 27.84
+    },
+    {
+      "word": " vinho",
+      "start": 27.84,
+      "end": 28.28
+    },
+    {
+      "word": " no",
+      "start": 28.28,
+      "end": 28.4
+    },
+    {
+      "word": " castelo",
+      "start": 28.4,
+      "end": 28.94
+    },
+    {
+      "word": " do",
+      "start": 28.94,
+      "end": 29.1
+    },
+    {
+      "word": " príncipe.",
+      "start": 29.1,
+      "end": 29.72
+    },
+    {
+      "word": " Até",
+      "start": 30.34,
+      "end": 30.58
+    },
+    {
+      "word": " o",
+      "start": 30.58,
+      "end": 30.76
+    },
+    {
+      "word": " Réperes",
+      "start": 30.76,
+      "end": 31.18
+    },
+    {
+      "word": " Nup",
+      "start": 31.18,
+      "end": 31.46
+    },
+    {
+      "word": " Dog",
+      "start": 31.46,
+      "end": 31.78
+    },
+    {
+      "word": " tentou",
+      "start": 31.78,
+      "end": 32.26
+    },
+    {
+      "word": " alugar",
+      "start": 32.26,
+      "end": 32.5
+    },
+    {
+      "word": " o",
+      "start": 32.5,
+      "end": 32.7
+    },
+    {
+      "word": " país",
+      "start": 32.7,
+      "end": 32.9
+    },
+    {
+      "word": " em",
+      "start": 32.9,
+      "end": 33.1
+    },
+    {
+      "word": " 2010,",
+      "start": 33.1,
+      "end": 33.72
+    },
+    {
+      "word": " mas",
+      "start": 34.24,
+      "end": 34.36
+    },
+    {
+      "word": " o",
+      "start": 34.36,
+      "end": 34.5
+    },
+    {
+      "word": " governo",
+      "start": 34.5,
+      "end": 34.8
+    },
+    {
+      "word": " recusou",
+      "start": 34.8,
+      "end": 35.44
+    },
+    {
+      "word": " por",
+      "start": 35.44,
+      "end": 35.66
+    },
+    {
+      "word": " falta",
+      "start": 35.66,
+      "end": 35.9
+    },
+    {
+      "word": " de",
+      "start": 35.9,
+      "end": 36.18
+    },
+    {
+      "word": " tempo.",
+      "start": 36.18,
+      "end": 36.62
+    },
+    {
+      "word": " Resultado,",
+      "start": 37.12,
+      "end": 37.76
+    },
+    {
+      "word": " o",
+      "start": 38.14,
+      "end": 38.26
+    },
+    {
+      "word": " turismo",
+      "start": 38.26,
+      "end": 38.8
+    },
+    {
+      "word": " disparou",
+      "start": 38.8,
+      "end": 39.58
+    },
+    {
+      "word": " com",
+      "start": 39.58,
+      "end": 39.82
+    },
+    {
+      "word": " o",
+      "start": 39.82,
+      "end": 39.98
+    },
+    {
+      "word": " aluguel",
+      "start": 39.98,
+      "end": 40.32
+    },
+    {
+      "word": " mais",
+      "start": 40.32,
+      "end": 40.62
+    },
+    {
+      "word": " bizarro",
+      "start": 40.62,
+      "end": 41.42
+    },
+    {
+      "word": " da",
+      "start": 41.42,
+      "end": 41.56
+    },
+    {
+      "word": " história.",
+      "start": 41.56,
+      "end": 42.12
+    }
+  ],
+  "full_text": "Imagina abrir um cofre e alugar um país inteiro por uma noite. Em 2011, o governo de Lichtenstein lançou um plano maluco. O pequeno país europeu, de 160 quilômetros quadrados, ficou disponível para reservas. Bastavam 70 mil dólares por noite para mandar na cidade inteira. Você ganhava a Temueda Temporária, placas personalizadas na rua e brindava com vinho no castelo do príncipe. Até o Réperes Nup Dog tentou alugar o país em 2010, mas o governo recusou por falta de tempo. Resultado, o turismo disparou com o aluguel mais bizarro da história."
+}

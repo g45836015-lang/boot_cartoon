@@ -1,0 +1,101 @@
+import re
+from typing import Any, Dict
+
+from config import Channel3DConfig
+from src.llm_client import LLMClient
+
+
+def generate_3d_script(
+    channel: Channel3DConfig,
+    topic: Dict[str, Any],
+    llm: LLMClient,
+) -> Dict[str, Any]:
+    """
+    Gera roteiro seguindo estritamente as 3 regras do tutorial:
+    1) A primeira frase já é o gancho (zero introdução).
+    2) Contado em 2ª pessoa ("Imagine que você..." / "Imagine you...").
+    3) Cada frase = 1 ideia visual desenhável em 3D (13 a 16 frases curtas = ~45-54s).
+    """
+    system_prompt = (
+        "You are an elite YouTube Shorts scriptwriter for viral 3D stickman-cartoon curiosity stories (style: Ricks Clips). "
+        "Every sentence must be vivid, concrete, spoken naturally, and 100% drawable as a 3D scene with characters and physical props. "
+        "Return valid JSON only."
+    )
+
+    if channel.language == "pt":
+        lang_notes = (
+            "Write in punchy, natural Brazilian Portuguese with strictly correct spelling. "
+            "Use 2nd person ('Imagine que você...', 'você pega...', 'você descobre...'). "
+            "For foreign drinks like Danish schnapps/akvavit, write 'aguardente' or 'licor' (NEVER 'sinapse' or 'sinap')."
+        )
+    else:
+        lang_notes = (
+            "Write in punchy, conversational American English (like Ricks Clips). "
+            "Use 2nd person ('Imagine you...', 'you carry...', 'you realize...')."
+        )
+
+    user_prompt = f"""
+Topic: {topic.get('title_en')}
+Verified facts: {topic.get('core_facts')}
+Extra context: {topic.get('web_context', '')[:700]}
+Language: {channel.language_name}
+{lang_notes}
+
+STRICT SCRIPT RULES:
+1) HOOK FIRST: Sentence #1 MUST be an instant bizarre hook or astonishing fact (ZERO "Hey guys", ZERO "Did you know", ZERO preamble).
+2) SECOND PERSON: Put the viewer inside the story ("Imagine you..." / "Imagine que você...").
+3) EVERY SENTENCE = 1 VISUAL IMAGE: Create 10 to 12 short, punchy sentences (STRICTLY 85 to 110 words TOTAL -> ~38 to 50 seconds spoken, NEVER over 55s!). Each sentence max 10-12 words.
+4) VARIED ENVIRONMENTS & OBJECTS (NO LAZY REPETITION): Match each sentence's `environment` literally to where that sentence happens and switch locations across the story — NEVER repeat the same `environment` on more than 2 consecutive sentences! Use:
+   - `underground_mine` for caves, limestone mines, tunnels, subterranean depth;
+   - `government_hall` for government decisions, laws, officials, presidents;
+   - `vault_room` for bank vaults, safes, vault doors opening;
+   - `market_square` for markets, prices, crowds, public squares;
+   - `mansion_exterior` for mansions, houses, luxury estates;
+   - `bank_counter` for payments, trades, contracts, currency exchanges;
+   - `ocean_harbor` for islands, seas, navies; `battlefield` for battles; `space_launch` for rockets; `bakery_shop` for bakeries; `factory_floor` ONLY for factories/warehouses; `office_desk` ONLY for modern >=1950 offices/computers!
+   NEVER put modern offices/computers in pre-1950 stories. Include at least 3 concrete numbers/dates/money values across the story!
+5) ONLY DRAWABLE 3D OBJECTS: Every physical object you name in the script must map to our 3D prop catalog below so the viewer literally sees every object you speak about!
+
+Available 3D environments:
+["bank_counter", "vault_room", "street_plaza", "factory_floor", "office_desk", "stage_spotlight", "city_rooftop", "bakery_shop", "ocean_harbor", "palace_throne", "battlefield", "space_launch", "mansion_exterior", "market_square", "underground_mine", "government_hall"]
+
+Available 3D props:
+["cheese_wheel", "cheese_pile", "butter_block", "mallet", "vault_door", "coin_stack", "cash_bundle", "wooden_crate", "crate_stack", "earth_layers", "mine_cart", "gold_bar", "briefcase", "bread_loaf", "pastry_cake", "trophy", "hourglass", "contract_paper", "newspaper", "stamp_seal", "globe", "crown_pedestal", "soda_can", "submarine", "ship", "warship_fleet", "cannon_3d", "explosion_smoke", "sword_shield", "treasure_chest", "document_scroll", "car_3d", "rocket", "computer_3d", "red_button", "bottle_3d", "flag_3d", "flower_3d", "bulb_3d", "mansion_3d", "chart_up", "chart_down"]
+
+Return ONLY this JSON:
+{{
+  "youtube_title": "High-CTR curiosity Short title in {channel.language_name} (max 65 chars, include 1 strong emoji optional)",
+  "youtube_description": "2-line engaging summary in {channel.language_name}",
+  "protagonist": {{
+    "role": "e.g. cheese_maker or citizen or entrepreneur",
+    "shirtColor": "#16a34a",
+    "accessories": ["beret", "scarf"]
+  }},
+  "counterpart": {{
+    "role": "e.g. banker or official or buyer",
+    "shirtColor": "#334155",
+    "accessories": ["suit_tie", "glasses"]
+  }},
+  "sentences": [
+    {{
+      "id": 1,
+      "text": "Spoken sentence #1 (hook)",
+      "environment": "vault_room",
+      "characters_in_scene": ["hero"],
+      "primary_props": ["vault_door", "cheese_pile"],
+      "visual_action": "hero pushes open huge vault door revealing glowing cheese pile inside",
+      "number_callout": "optional short label like 400.000 or $70K or 1 ANO or empty string",
+      "callout_style": "sign_board | calendar_3d | counter_3d",
+      "sfx": "none | thud | hammer_tap | pop | vault_open | whoosh | cash_ding"
+    }}
+  ]
+}}
+"""
+    data = llm.chat_json(system_prompt, user_prompt, temperature=0.6)
+    sents = data.get("sentences") or []
+    for s in sents:
+        if isinstance(s, dict) and s.get("text"):
+            s["text"] = re.sub(r"\bsinapse\b|\bsinap\b", "aguardente", s["text"], flags=re.I)
+    if len(sents) < 8:
+        raise RuntimeError(f"Roteiro curto demais ({len(sents)} frases)")
+    return data

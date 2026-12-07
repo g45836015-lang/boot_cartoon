@@ -1,0 +1,358 @@
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
+import {
+  applyCharacterPose,
+  attachPropToHand,
+  buildCharacter3D,
+  clearHeldProps,
+  RiggedCharacter,
+} from './Character3D';
+import { buildEnvironment } from './Environments3D';
+import {
+  resolveCharacterPositions,
+  ShotPhysicsBake,
+  simulateShotPhysics,
+} from './PhysicsWorld';
+import { buildInfoProp3D, buildSceneProp } from './Props3D';
+import { CameraMoveType, ScenePlan, ShotSpec } from './types';
+
+function computeCameraPosition(
+  move: CameraMoveType,
+  target: [number, number, number],
+  p: number,
+  startOverride?: [number, number, number],
+  endOverride?: [number, number, number]
+): [number, number, number] {
+  if (startOverride && endOverride) {
+    return [
+      THREE.MathUtils.lerp(startOverride[0], endOverride[0], p),
+      THREE.MathUtils.lerp(startOverride[1], endOverride[1], p),
+      THREE.MathUtils.lerp(startOverride[2], endOverride[2], p),
+    ];
+  }
+  const tx = target[0];
+  const ty = target[1];
+  const tz = target[2];
+
+  // Enquadramento amplo/médio estilo Ricks Clips: deixa o cenário 3D respirar e nunca corta cabeças!
+  switch (move) {
+    case 'dolly_in':
+      return [tx + 0.18 * (1 - p), ty + 0.65 - 0.12 * p, tz + 7.9 - 1.0 * p];
+    case 'dolly_out':
+      return [tx - 0.15 * p, ty + 0.52 + 0.25 * p, tz + 6.6 + 1.4 * p];
+    case 'orbit_left': {
+      const ang = THREE.MathUtils.lerp(0.24, -0.24, p);
+      const r = 7.4;
+      return [tx + Math.sin(ang) * r, ty + 0.72, tz + Math.cos(ang) * r];
+    }
+    case 'orbit_right': {
+      const ang = THREE.MathUtils.lerp(-0.24, 0.24, p);
+      const r = 7.4;
+      return [tx + Math.sin(ang) * r, ty + 0.72, tz + Math.cos(ang) * r];
+    }
+    case 'pan_left':
+      return [tx + 0.35 - 0.7 * p, ty + 0.65, tz + 7.4];
+    case 'pan_right':
+      return [tx - 0.35 + 0.7 * p, ty + 0.65, tz + 7.4];
+    case 'low_angle_push':
+      return [tx + 0.1 * p, Math.max(0.75, ty - 0.2), tz + 7.2 - 0.8 * p];
+    case 'over_shoulder':
+      return [tx + 0.95 - 0.25 * p, ty + 0.85, tz + 6.9 - 0.4 * p];
+    case 'vault_reveal':
+      return [tx + 0.08 * (1 - p), ty + 0.65, tz + 8.1 - 1.8 * p];
+    default:
+      return [tx, ty + 0.65, tz + 7.4 - 0.6 * p];
+  }
+}
+
+export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const timeSec = frame / fps;
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const envMapRef = useRef<THREE.Texture | null>(null);
+
+  const activeShot: ShotSpec = useMemo(() => {
+    const found = plan.shots.find((s) => timeSec >= s.startSec && timeSec < s.endSec);
+    return found || plan.shots[plan.shots.length - 1];
+  }, [plan.shots, timeSec]);
+
+  const charMap = useMemo(() => {
+    const m = new Map<string, RiggedCharacter>();
+    for (const spec of plan.charactersCatalog) {
+      m.set(spec.id, buildCharacter3D(spec));
+    }
+    return m;
+  }, [plan.charactersCatalog]);
+
+  const envCache = useMemo(() => {
+    const cache = new Map<string, ReturnType<typeof buildEnvironment>>();
+    for (const s of plan.shots) {
+      const key = `${s.environment}_${s.lightingMood || 'warm_studio'}`;
+      if (!cache.has(key)) {
+        cache.set(key, buildEnvironment(s.environment, s.lightingMood || 'warm_studio'));
+      }
+    }
+    return cache;
+  }, [plan.shots]);
+
+  // Pré-simula física 3D determinística (cannon-es) para todas as tomadas
+  const physicsCache = useMemo(() => {
+    const map = new Map<number, ShotPhysicsBake>();
+    for (const s of plan.shots) {
+      map.set(s.id, simulateShotPhysics(s, fps));
+    }
+    return map;
+  }, [plan.shots, fps]);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (!rendererRef.current) {
+      const renderScale = 0.72; // 778x1382 nítido mantendo performance ágil em SwiftShader
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: false,
+        preserveDrawingBuffer: true,
+        powerPreference: 'default',
+      });
+      renderer.setSize(Math.round(width * renderScale), Math.round(height * renderScale), false);
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.BasicShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.04;
+      rendererRef.current = renderer;
+
+      // Gera IBL (Image-Based Lighting) gratuito de estúdio para reflexos PBR em ouro, olhos, vidro e vinil
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      envMapRef.current = pmrem.fromScene(roomEnv, 0.04).texture;
+      roomEnv.dispose();
+      pmrem.dispose();
+    }
+    return () => {
+      // mantém renderer durante renderizações de frames
+    };
+  }, [width, height]);
+
+  // Render síncrono em useLayoutEffect antes da captura de tela do Remotion
+  useLayoutEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+
+    const scene = new THREE.Scene();
+    const envKey = `${activeShot.environment}_${activeShot.lightingMood || 'warm_studio'}`;
+    const env = envCache.get(envKey) || buildEnvironment(activeShot.environment, activeShot.lightingMood || 'warm_studio');
+
+    scene.background = new THREE.Color(env.bgColor);
+    scene.fog = new THREE.FogExp2(env.fogColor, env.fogDensity);
+    if (envMapRef.current) {
+      scene.environment = envMapRef.current;
+      scene.environmentIntensity = activeShot.lightingMood === 'dramatic_vault' ? 0.45 : 0.68;
+    }
+    scene.add(env.group);
+
+    // Iluminação 3-pontos estilo animação/estúdio (Key + Fill + Rim de recorte)
+    const hemi = new THREE.HemisphereLight('#fffaf0', '#334155', 0.92);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight('#fff5e6', 1.75);
+    keyLight.position.set(5.2, 8.5, 5.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(512, 512);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 25;
+    keyLight.shadow.camera.left = -6.5;
+    keyLight.shadow.camera.right = 6.5;
+    keyLight.shadow.camera.top = 6.5;
+    keyLight.shadow.camera.bottom = -6.5;
+    keyLight.shadow.bias = -0.0012;
+    keyLight.shadow.normalBias = 0.035;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight('#dbeafe', 0.58);
+    fillLight.position.set(-5.0, 3.8, 4.2);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight('#bae6fd', 0.85);
+    rimLight.position.set(-3.2, 4.8, -5.5);
+    scene.add(rimLight);
+
+    const shotDur = Math.max(0.2, activeShot.endSec - activeShot.startSec);
+    const shotTime = Math.max(0, timeSec - activeShot.startSec);
+    const shotProg = THREE.MathUtils.clamp(shotTime / shotDur, 0, 1);
+
+    // Sincronia labial (Lip-sync) guiada por wordTimings do plano
+    const activeWord = plan.wordTimings?.find((w) => timeSec >= w.start && timeSec <= w.end);
+    let globalSpeechLevel = 0;
+    if (activeWord) {
+      const wDur = Math.max(0.06, activeWord.end - activeWord.start);
+      const wProg = (timeSec - activeWord.start) / wDur;
+      const syll = Math.abs(Math.sin(timeSec * 17.5 + activeWord.word.length));
+      const envFade = Math.sin(Math.min(1, Math.max(0, wProg)) * Math.PI);
+      globalSpeechLevel = THREE.MathUtils.clamp(0.32 + 0.68 * syll * (0.55 + 0.45 * envFade), 0, 1);
+    }
+
+    // Escolhe qual personagem está falando na tomada (para cenas de diálogo não moverem todos juntos)
+    let speakerIdx = -1;
+    if (globalSpeechLevel > 0 && activeShot.characters.length > 0) {
+      const talkingPoseIdx = activeShot.characters.findIndex(
+        (c) =>
+          c.gesture === 'talk' ||
+          c.gesture === 'point_up' ||
+          c.gesture === 'point_command' ||
+          c.gesture === 'present_object'
+      );
+      if (talkingPoseIdx >= 0) {
+        speakerIdx = talkingPoseIdx;
+      } else if (activeShot.characters.length === 1) {
+        speakerIdx = 0;
+      } else {
+        const heroIdx = activeShot.characters.findIndex((c) => c.characterId === 'hero');
+        speakerIdx = heroIdx >= 0 ? heroIdx : 0;
+      }
+    }
+
+    // Personagens da tomada com trava anti-colisão contra outros personagens e móveis
+    const resolvedChars = resolveCharacterPositions(activeShot.characters, activeShot.environment, shotProg);
+    const usedIds = new Map<string, number>();
+    activeShot.characters.forEach((cp, cIdx) => {
+      const seen = usedIds.get(cp.characterId) || 0;
+      usedIds.set(cp.characterId, seen + 1);
+      let rig = seen === 0 ? charMap.get(cp.characterId) : undefined;
+      if (!rig) {
+        const spec = plan.charactersCatalog.find((c) => c.id === cp.characterId) || plan.charactersCatalog[0];
+        if (!spec) return;
+        rig = buildCharacter3D(spec);
+      }
+
+      clearHeldProps(rig);
+      if (cp.heldProp) {
+        const heldMesh = buildSceneProp(
+          { type: cp.heldProp, position: [0, 0, 0], animate: 'none', scale: 0.75 },
+          shotTime,
+          fps,
+          true
+        );
+        attachPropToHand(rig, heldMesh, cp.heldHand || 'right');
+      }
+
+      const rPos = resolvedChars[cIdx] || { x: cp.position[0], y: cp.position[1], z: cp.position[2], rotY: cp.rotationY ?? 0 };
+      rig.root.position.set(rPos.x, rPos.y, rPos.z);
+      rig.root.rotation.y = rPos.rotY;
+
+      const trigOff = cp.gestureTriggerSec !== undefined ? cp.gestureTriggerSec - activeShot.startSec : 0;
+      const altOff = cp.expressionAltSec !== undefined ? cp.expressionAltSec - activeShot.startSec : undefined;
+      const charSpeech = cIdx === speakerIdx ? globalSpeechLevel : 0;
+      applyCharacterPose(
+        rig,
+        cp.gesture,
+        cp.expression,
+        cp.extra || 'none',
+        shotTime,
+        trigOff,
+        fps,
+        cp.expressionAlt,
+        altOff,
+        cp.heldHand,
+        charSpeech
+      );
+      scene.add(rig.root);
+    });
+
+    // Props 3D da tomada com física determinística (cannon-es) + placas flutuantes
+    const tempNodes = new THREE.Group();
+    const shotBake = physicsCache.get(activeShot.id);
+    const frameIdx = shotBake
+      ? Math.min(shotBake.totalFrames - 1, Math.max(0, Math.round(shotTime * fps)))
+      : 0;
+
+    activeShot.props.forEach((prop, pIdx) => {
+      const pMeta = shotBake?.props[pIdx];
+      if (pMeta && pMeta.isDynamic) {
+        const tr = pMeta.frames[frameIdx];
+        if (!tr || !tr.visible) return;
+        const meshGroup = buildSceneProp(prop, shotTime, fps, true);
+        meshGroup.position.set(-pMeta.centerOffset[0], -pMeta.centerOffset[1], -pMeta.centerOffset[2]);
+
+        const pivot = new THREE.Group();
+        pivot.position.set(tr.position[0], tr.position[1], tr.position[2]);
+        pivot.quaternion.set(tr.quaternion[0], tr.quaternion[1], tr.quaternion[2], tr.quaternion[3]);
+        pivot.add(meshGroup);
+        tempNodes.add(pivot);
+      } else {
+        const adjProp =
+          prop.triggerSec !== undefined
+            ? { ...prop, triggerSec: prop.triggerSec - activeShot.startSec }
+            : prop;
+        tempNodes.add(buildSceneProp(adjProp, shotTime, fps));
+      }
+    });
+    for (const info of activeShot.infoProps || []) {
+      const adjInfo = { ...info, triggerSec: info.triggerSec - activeShot.startSec };
+      tempNodes.add(buildInfoProp3D(adjInfo, shotTime, fps));
+    }
+
+    // Partículas atmosféricas sutis (poeira dourada/brilho ambiental 3D)
+    const isOutdoor =
+      activeShot.environment === 'street_plaza' ||
+      activeShot.environment === 'market_square' ||
+      activeShot.environment === 'mansion_exterior' ||
+      activeShot.environment === 'ocean_harbor';
+    const moteGeo = new THREE.SphereGeometry(0.022, 6, 6);
+    const moteMat = new THREE.MeshBasicMaterial({
+      color: isOutdoor ? '#ffffff' : '#fef08a',
+      transparent: true,
+      opacity: isOutdoor ? 0.34 : 0.42,
+    });
+    for (let m = 0; m < 18; m++) {
+      const mote = new THREE.Mesh(moteGeo, moteMat);
+      const bx = Math.sin(m * 1.93) * 2.6;
+      const by = 0.7 + ((m * 0.47 + timeSec * 0.16) % 2.9);
+      const bz = -2.2 + ((m * 0.83) % 3.6);
+      mote.position.set(bx + Math.sin(timeSec * 0.9 + m) * 0.18, by, bz);
+      tempNodes.add(mote);
+    }
+
+    scene.add(tempNodes);
+
+    // Câmera 9:16 vertical em movimento contínuo (Regra 6)
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 60);
+    const camPos = computeCameraPosition(
+      activeShot.cameraMove,
+      activeShot.cameraTarget,
+      shotProg,
+      activeShot.cameraStartPos,
+      activeShot.cameraEndPos
+    );
+    camera.position.set(...camPos);
+    camera.lookAt(...activeShot.cameraTarget);
+
+    renderer.render(scene, camera);
+  }, [activeShot, charMap, envCache, fps, height, physicsCache, plan.charactersCatalog, plan.wordTimings, timeSec, width]);
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <canvas
+        ref={canvasRef}
+        width={width}
+        height={height}
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          background:
+            'radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(10,15,28,0.28) 100%)',
+        }}
+      />
+    </div>
+  );
+};

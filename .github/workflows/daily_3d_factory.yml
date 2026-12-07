@@ -1,0 +1,106 @@
+name: Daily 3D Cartoon Shorts Factory
+
+on:
+  schedule:
+    # 14:00 UTC = 11:00 em Brasília (o cron redundante no Cloudflare Worker
+    # dispara o mesmo workflow; GitHub deduplica dispatches simultâneos via concurrency)
+    # v10 ramp-up: 1 execução/dia cobre os estágios "aquecimento" e "crescimento" (src/warmup.py).
+    # Quando o histórico passar de 35 posts por canal (estágio "steady", teto 3/dia),
+    # adicione: - cron: "0 17 * * *"  e  - cron: "0 20 * * *"  (o warmup libera cada uma)
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Channel to produce (en, pt, or all)"
+        required: true
+        default: "all"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-3d-factory-${{ github.event.inputs.channel || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  produce-3d-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ github.event.inputs.channel == 'all' && fromJson('["en", "pt"]') || fromJson(format('["{0}"]', github.event.inputs.channel)) }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "engine_3d/package-lock.json"
+
+      - name: Cache Chrome Headless do Remotion (evita re-baixar 88MB todo dia)
+        uses: actions/cache@v4
+        with:
+          path: engine_3d/node_modules/.remotion
+          key: remotion-browser-${{ runner.os }}-${{ hashFiles('engine_3d/package-lock.json') }}
+
+      - name: Install system deps (FFmpeg + Chromium libs for SwiftShader)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Node 3D engine & Remotion browser
+        working-directory: engine_3d
+        run: |
+          npm ci --no-audit --no-fund
+          npx remotion browser ensure
+
+      - name: Produce & Publish 3D Short (${{ matrix.channel }})
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN_EN: ${{ secrets.YOUTUBE_REFRESH_TOKEN_EN }}
+          YOUTUBE_REFRESH_TOKEN_PT: ${{ secrets.YOUTUBE_REFRESH_TOKEN_PT }}
+          ENABLE_YOUTUBE_UPLOAD: ${{ secrets.ENABLE_YOUTUBE_UPLOAD }}
+          # Multi-plataforma: TikTok = FILA MANUAL (salva vídeo + legenda em data/tiktok_queue.md;
+          # usuário posta à mão) · Instagram = auto (Graph API) · YouTube = auto (OAuth)
+          ENABLE_INSTAGRAM_UPLOAD: ${{ secrets.ENABLE_INSTAGRAM_UPLOAD }}
+          IG_ACCESS_TOKEN_EN: ${{ secrets.IG_ACCESS_TOKEN_EN }}
+          IG_ACCESS_TOKEN_PT: ${{ secrets.IG_ACCESS_TOKEN_PT }}
+          IG_USER_ID_EN: ${{ secrets.IG_USER_ID_EN }}
+          IG_USER_ID_PT: ${{ secrets.IG_USER_ID_PT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_PUBLISH_REPO: ${{ github.repository }}
+          MIN_PUBLISH_QUALITY_SCORE: "95.0"
+        run: python3 main.py --channel ${{ matrix.channel }}
+
+      - name: Upload 3D Short artifact (preview)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-3d-${{ matrix.channel }}
+          path: output/
+          retention-days: 7
+
+      - name: Commit posted history & quality leaderboard
+        if: always()
+        run: |
+          git config user.name "cartoon-3d-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || (git commit -m "chore: update 3D factory history & leaderboard [${{ matrix.channel }}]" && git push)
