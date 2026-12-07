@@ -727,6 +727,7 @@ def build_scene_plan(
     word_timings: List[WordTiming],
     sentence_windows: List[SentenceWindow],
     llm: LLMClient,
+    extra_guidance: str = "",
 ) -> Dict[str, Any]:
     protag = script.get("protagonist") or {}
     counterpart = script.get("counterpart") or {}
@@ -812,6 +813,13 @@ Return ONLY JSON:
   ]
 }}
 """
+    if extra_guidance:
+        user_p += (
+            "\n\n## FEEDBACK DO QUALITY GATE DA TOMADA ANTERIOR (regra obrigatória)\n"
+            "Esta é uma NOVA TOMADA do MESMO roteiro e áudio. Corrija TODOS os pontos abaixo, "
+            "variando ângulos de câmera, enquadramento e coreografia entre os shots:\n"
+            f"{extra_guidance}\n"
+        )
     raw_plan = llm.chat_json(sys_p, user_p, temperature=0.45)
     shots = raw_plan if isinstance(raw_plan, list) else (raw_plan.get("shots") or [])
     while len(shots) < len(beats):

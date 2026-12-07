@@ -1,11 +1,16 @@
 import json
 import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 import requests
 
 from config import POSTED_HISTORY_FILE, Channel3DConfig, load_strategy
 from src.llm_client import LLMClient
+
+# Temas TENTADOS mas nunca publicados (bloqueados pelo gate / crash depois do render):
+# entram aqui para o engine NUNCA repetir a mesma história em runs seguintes.
+ATTEMPTED_TOPICS_FILE = POSTED_HISTORY_FILE.parent / "attempted_topics.json"
 
 SEED_IDEAS = [
     "Why an Italian bank holds 400,000 wheels of Parmesan cheese in a giant vault as loan collateral",
@@ -33,6 +38,38 @@ def _load_past_topics() -> List[str]:
         return []
 
 
+def _load_attempted_topics() -> List[str]:
+    if not ATTEMPTED_TOPICS_FILE.exists():
+        return []
+    try:
+        items = json.loads(ATTEMPTED_TOPICS_FILE.read_text(encoding="utf-8"))
+        return [str(x.get("topic_key", "")).lower() for x in items if isinstance(x, dict)]
+    except Exception:
+        return []
+
+
+def record_attempted_topic(topic_key: str, channel_code: str, best_score: float) -> None:
+    """Marca um tema como TENTADO (run terminou sem publicar) para não repetir história amanhã."""
+    tkey = str(topic_key or "").strip().lower()
+    if not tkey:
+        return
+    items = []
+    if ATTEMPTED_TOPICS_FILE.exists():
+        try:
+            items = json.loads(ATTEMPTED_TOPICS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            items = []
+    items.append({
+        "attempted_at": datetime.now(timezone.utc).isoformat(),
+        "channel": channel_code,
+        "topic_key": tkey,
+        "best_score": round(float(best_score), 2),
+        "status": "blocked",
+    })
+    ATTEMPTED_TOPICS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ATTEMPTED_TOPICS_FILE.write_text(json.dumps(items[-500:], indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def _ddg_fact_lookup(query: str) -> str:
     try:
         r = requests.get(
@@ -53,7 +90,7 @@ def _ddg_fact_lookup(query: str) -> str:
 
 
 def pick_verified_3d_topic(channel: Channel3DConfig, llm: LLMClient) -> Dict[str, Any]:
-    past = set(_load_past_topics())
+    past = set(_load_past_topics()) | set(_load_attempted_topics())
     strat = load_strategy().get("channels", {}).get(channel.code, {})
     winning_angles = strat.get("winning_angles") or ["weird economics & hidden vaults", "bizarre historical deals", "money & surprising records"]
 

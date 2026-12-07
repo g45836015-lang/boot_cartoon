@@ -24,7 +24,7 @@ from src.quality_gate_3d import evaluate_3d_short, record_leaderboard
 from src.script_writer import generate_3d_script
 from src.sfx_mixer import mix_voice_and_sfx
 from src.storyboard_director import VALID_CAMERAS, build_scene_plan
-from src.topic_engine import pick_verified_3d_topic
+from src.topic_engine import pick_verified_3d_topic, record_attempted_topic
 from src.voice_engine import synthesize_and_align_narration
 from src.warmup import should_post_today
 from src.youtube_uploader import upload_3d_short
@@ -71,6 +71,42 @@ def _patch_bad_shots(scene_plan: Dict[str, Any], bad_shot_ids: List[int]) -> boo
             sh["cameraTarget"] = [round(tgt[0], 2), round(max(1.2, tgt[1]), 2), round(tgt[2] - 0.35, 2)]
             changed = True
     return changed
+
+
+def _audit_with_retries(out_mp4: Path, scene_plan: Dict[str, Any], channel_code: str, job_id: str):
+    """Quality gate com retry de rede — o MP4 já existe, então NUNCA re-renderiza por falha de rede."""
+    for gate_attempt in range(2):
+        try:
+            return evaluate_3d_short(out_mp4, scene_plan, channel_code, threshold=MIN_PUBLISH_QUALITY_SCORE)
+        except Exception as gate_exc:
+            print(f"[{job_id}] Quality gate tentativa {gate_attempt + 1}/2 falhou: {type(gate_exc).__name__}: {gate_exc}")
+            if gate_attempt == 0:
+                import time as _t
+                _t.sleep(20)
+    return None
+
+
+def _build_gate_feedback(report) -> str:
+    """Traduz o relatório do gate em instruções objetivas para re-coreografar a próxima tomada."""
+    linhas: List[str] = []
+    if report.deductions:
+        for d in report.deductions[:8]:
+            linhas.append(f"- Corrigir desconto do gate: {d}")
+    if report.bad_shot_ids:
+        linhas.append(
+            f"- Shots {report.bad_shot_ids}: reenquadrar com câmera desobstruída, "
+            "personagem centralizado e chip de texto legível"
+        )
+    pilares = report.pillar_scores or {}
+    fracos = [f"{k} ({v:.0f})" for k, v in pilares.items() if v < 8.0]
+    if fracos:
+        linhas.append(f"- Pilares fracos nesta tomada: {', '.join(fracos)} — priorize corrigi-los")
+    if not linhas:
+        linhas.append(
+            "- Elevar qualidade geral: variar ângulos entre shots, evitar câmera estática prolongada, "
+            "garantir chip de texto legível, gesto antecipado e sem obstrução de personagem"
+        )
+    return "\n".join(linhas[:12])
 
 
 def _record_history(entry: dict) -> None:
@@ -128,43 +164,77 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     mix_mp3 = ENGINE_DIR / "public" / audio_rel
     mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
 
-    out_mp4 = out_dir / f"{job_id}_short_3d.mp4"
-    print(f"[{job_id}] 5/6 Renderizando 3D em Three.js + Remotion ({total_dur:.1f}s @ 30fps)...")
-    _render_with_remotion(scene_plan, out_mp4)
+    max_attempts = max(1, int(os.getenv("MAX_PUBLISH_ATTEMPTS", "2")))
+    best_report, best_mp4, best_plan, audit_feedback = None, None, None, ""
 
-    print(f"[{job_id}] 6/6 Executando Quality Gate 3D (> {MIN_PUBLISH_QUALITY_SCORE:.0f})...")
-    report = None
-    for gate_attempt in range(2):  # retry de nível superior: o MP4 já existe, só re-audita
-        try:
-            report = evaluate_3d_short(out_mp4, scene_plan, channel.code, threshold=MIN_PUBLISH_QUALITY_SCORE)
+    for attempt in range(1, max_attempts + 1):
+        if attempt > 1:
+            print(f"[{job_id}] TOMADA {attempt}/{max_attempts}: re-coreografando com o feedback do Quality Gate...")
+            try:
+                scene_plan = build_scene_plan(
+                    channel=channel,
+                    script=script,
+                    audio_rel_path=audio_rel,
+                    total_duration=total_dur,
+                    word_timings=word_timings,
+                    sentence_windows=sent_windows,
+                    llm=llm,
+                    extra_guidance=audit_feedback,
+                )
+            except Exception as plan_exc:
+                print(f"[{job_id}] Re-coreografia falhou ({type(plan_exc).__name__}: {plan_exc}); seguindo com a melhor tomada anterior.")
+                break
+            mix_mp3 = ENGINE_DIR / "public" / audio_rel
+            mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
+
+        attempt_mp4 = out_dir / (f"{job_id}_short_3d.mp4" if attempt == 1 else f"{job_id}_short_3d_a{attempt}.mp4")
+        print(f"[{job_id}] 5/6 Renderizando 3D em Three.js + Remotion ({total_dur:.1f}s @ 30fps) [tomada {attempt}/{max_attempts}]...")
+        _render_with_remotion(scene_plan, attempt_mp4)
+
+        print(f"[{job_id}] 6/6 Executando Quality Gate 3D (> {MIN_PUBLISH_QUALITY_SCORE:.0f}) [tomada {attempt}/{max_attempts}]...")
+        report = _audit_with_retries(attempt_mp4, scene_plan, channel.code, job_id)
+        if report is None:
+            if best_report is not None:
+                print(f"[{job_id}] Gate indisponível na tomada {attempt}; usando a melhor tomada anterior.")
+                break
+            raise RuntimeError(f"[{job_id}] Quality gate indisponível após 2 tentativas. O MP4 deste run está salvo no artifact 'short-3d-{channel.code}' — nada perdido.")
+
+        # Auto-reparo de câmera se reprovou por tomada obstruída (não consome nova tomada)
+        if not report.approved_to_publish and report.bad_shot_ids:
+            print(f"[{job_id}] Auto-reparando ângulo de câmera das tomadas {report.bad_shot_ids}...")
+            if _patch_bad_shots(scene_plan, report.bad_shot_ids):
+                _render_with_remotion(scene_plan, attempt_mp4)
+                report2 = _audit_with_retries(attempt_mp4, scene_plan, channel.code, job_id)
+                if report2 is not None:
+                    report = report2
+
+        print(
+            f"[{job_id}] QUALITY GATE 3D [tomada {attempt}/{max_attempts}]: {report.total_score:.2f}/100 "
+            f"(Aprovado > {MIN_PUBLISH_QUALITY_SCORE:.0f}? {'SIM' if report.approved_to_publish else 'NÃO'}) | Pilares={report.pillar_scores}"
+        )
+        if report.fatal_issues:
+            print(f"[{job_id}] FALHAS FATAIS: {report.fatal_issues}")
+        if report.deductions:
+            print(f"[{job_id}] DESCONTOS: {report.deductions}")
+
+        (out_dir / f"quality_report_a{attempt}.json").write_text(json.dumps(asdict(report), indent=2, ensure_ascii=False), encoding="utf-8")
+        (out_dir / f"scene_plan_a{attempt}.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
+        record_leaderboard(report, label=f"{job_id}_3d" if attempt == 1 else f"{job_id}_3d_a{attempt}")
+
+        if best_report is None or report.total_score > best_report.total_score:
+            best_report, best_mp4, best_plan = report, attempt_mp4, scene_plan
+        if report.approved_to_publish:
             break
-        except Exception as gate_exc:
-            print(f"[{job_id}] Quality gate tentativa {gate_attempt + 1}/2 falhou: {type(gate_exc).__name__}: {gate_exc}")
-            if gate_attempt == 0:
-                import time as _t
-                _t.sleep(20)
-    if report is None:
-        raise RuntimeError(f"[{job_id}] Quality gate indisponível após 2 tentativas. O MP4 deste run está salvo no artifact 'short-3d-pt' — nada perdido.")
+        audit_feedback = _build_gate_feedback(report)
+        if attempt < max_attempts:
+            print(f"[{job_id}] Nota {report.total_score:.2f} <= {MIN_PUBLISH_QUALITY_SCORE:.0f}: preparando nova tomada com correções dirigidas...")
 
-    # Auto-reparo de câmera se reprovou por tomada obstruída
-    if not report.approved_to_publish and report.bad_shot_ids:
-        print(f"[{job_id}] Auto-reparando ângulo de câmera das tomadas {report.bad_shot_ids}...")
-        if _patch_bad_shots(scene_plan, report.bad_shot_ids):
-            _render_with_remotion(scene_plan, out_mp4)
-            report = evaluate_3d_short(out_mp4, scene_plan, channel.code, threshold=MIN_PUBLISH_QUALITY_SCORE)
+    if best_report is None or best_mp4 is None:
+        raise RuntimeError(f"[{job_id}] Nenhuma tomada foi auditada com sucesso.")
+    report, scene_plan, out_mp4 = best_report, best_plan, best_mp4
 
     (out_dir / "scene_plan.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "quality_report.json").write_text(json.dumps(asdict(report), indent=2, ensure_ascii=False), encoding="utf-8")
-    record_leaderboard(report, label=f"{job_id}_3d")
-
-    print(
-        f"[{job_id}] QUALITY GATE 3D: {report.total_score:.2f}/100 "
-        f"(Aprovado > {MIN_PUBLISH_QUALITY_SCORE:.0f}? {'SIM' if report.approved_to_publish else 'NÃO'}) | Pilares={report.pillar_scores}"
-    )
-    if report.fatal_issues:
-        print(f"[{job_id}] FALHAS FATAIS: {report.fatal_issues}")
-    if report.deductions:
-        print(f"[{job_id}] DESCONTOS: {report.deductions}")
 
     yt_id = ""
     social_ids: Dict[str, str] = {}
@@ -194,7 +264,13 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             "instagram_post_id": social_ids.get("instagram", ""),
         })
     else:
-        print(f"[{job_id}] PUBLICAÇÃO BLOQUEADA! Nota {report.total_score:.2f} <= {MIN_PUBLISH_QUALITY_SCORE:.0f}.")
+        # Tema tentado mas não publicado: registra para NUNCA repetir a mesma história amanhã
+        try:
+            record_attempted_topic(str(topic.get("topic_key", "")), channel.code, float(report.total_score))
+            print(f"[{job_id}] Tema '{topic.get('topic_key', '')}' registrado como tentado (não será repetido).")
+        except Exception as att_exc:
+            print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
+        print(f"[{job_id}] PUBLICAÇÃO BLOQUEADA! Melhor nota {report.total_score:.2f} <= {MIN_PUBLISH_QUALITY_SCORE:.0f} após {max_attempts} tomada(s). O(s) MP4(s) e os quality_report_a*.json estão no artifact para revisão.")
 
     mix_mp3.unlink(missing_ok=True)
     shutil.rmtree(work_dir, ignore_errors=True)
