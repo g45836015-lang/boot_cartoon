@@ -14,6 +14,11 @@ on:
         description: "Channel to produce (en, pt, or all)"
         required: true
         default: "all"
+      force:
+        description: "Ignorar ramp-up (warm-up) nesta execução"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -77,6 +82,7 @@ jobs:
           YOUTUBE_REFRESH_TOKEN_EN: ${{ secrets.YOUTUBE_REFRESH_TOKEN_EN }}
           YOUTUBE_REFRESH_TOKEN_PT: ${{ secrets.YOUTUBE_REFRESH_TOKEN_PT }}
           ENABLE_YOUTUBE_UPLOAD: ${{ secrets.ENABLE_YOUTUBE_UPLOAD }}
+          YOUTUBE_PRIVACY_STATUS: ${{ secrets.YOUTUBE_PRIVACY_STATUS }}
           # Multi-plataforma: TikTok = FILA MANUAL (salva vídeo + legenda em data/tiktok_queue.md;
           # usuário posta à mão) · Instagram = auto (Graph API) · YouTube = auto (OAuth)
           ENABLE_INSTAGRAM_UPLOAD: ${{ secrets.ENABLE_INSTAGRAM_UPLOAD }}
@@ -87,7 +93,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_PUBLISH_REPO: ${{ github.repository }}
           MIN_PUBLISH_QUALITY_SCORE: "95.0"
-        run: python3 main.py --channel ${{ matrix.channel }}
+        run: python3 main.py --channel ${{ matrix.channel }} ${{ github.event.inputs.force == 'true' && '--force' || '' }}
 
       - name: Upload 3D Short artifact (preview)
         if: always()
