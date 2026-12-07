@@ -84,5 +84,54 @@
     },
     "evaluated_at": "2026-12-01T03:17:49.272786+00:00",
     "label": "2026-12-01_pt_3d"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
+    "title": "A guerra mais estranha do mundo: Whisky e Bandeiras! 🥃",
+    "channel_code": "pt",
+    "total_score": 90.87,
+    "approved_to_publish": false,
+    "threshold": 95.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.12,
+      "safe_zones": 13.5,
+      "audio": 14.25,
+      "story_props": 15.0
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "sequencia_longa_mesmo_cenario:7",
+      "The environment 'ocean_harbor' is used for 7 shots, which exceeds the 55% threshold for a single environment in the video.",
+      "The 'battlefield' environment is used for 7 consecutive shots, which exceeds the 3-shot limit for a single environment."
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 34.24,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 115.2,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.3,
+      "max_volume_db": -3.0,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.0,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 8.5,
+        "bad_shot_ids": [],
+        "issues": [
+          "The environment 'ocean_harbor' is used for 7 shots, which exceeds the 55% threshold for a single environment in the video.",
+          "The 'battlefield' environment is used for 7 consecutive shots, which exceeds the 3-shot limit for a single environment."
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-07T22:56:42.064550+00:00",
+    "label": "2026-12-07_pt_3d"
   }
 ]
