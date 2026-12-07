@@ -133,7 +133,18 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     _render_with_remotion(scene_plan, out_mp4)
 
     print(f"[{job_id}] 6/6 Executando Quality Gate 3D (> {MIN_PUBLISH_QUALITY_SCORE:.0f})...")
-    report = evaluate_3d_short(out_mp4, scene_plan, channel.code, threshold=MIN_PUBLISH_QUALITY_SCORE)
+    report = None
+    for gate_attempt in range(2):  # retry de nível superior: o MP4 já existe, só re-audita
+        try:
+            report = evaluate_3d_short(out_mp4, scene_plan, channel.code, threshold=MIN_PUBLISH_QUALITY_SCORE)
+            break
+        except Exception as gate_exc:
+            print(f"[{job_id}] Quality gate tentativa {gate_attempt + 1}/2 falhou: {type(gate_exc).__name__}: {gate_exc}")
+            if gate_attempt == 0:
+                import time as _t
+                _t.sleep(20)
+    if report is None:
+        raise RuntimeError(f"[{job_id}] Quality gate indisponível após 2 tentativas. O MP4 deste run está salvo no artifact 'short-3d-pt' — nada perdido.")
 
     # Auto-reparo de câmera se reprovou por tomada obstruída
     if not report.approved_to_publish and report.bad_shot_ids:
