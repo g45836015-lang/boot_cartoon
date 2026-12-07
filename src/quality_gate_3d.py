@@ -83,6 +83,71 @@ def _acoustics(video_path: Path, out_mp3: Path) -> Dict[str, Any]:
     }
 
 
+GEMINI_MODELS = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite-preview", "gemini-3-flash-preview")
+AUDIT_TIMEOUT = 120  # multimodal (contact sheet + áudio) pode demorar; 75s dava ReadTimeout em produção
+
+
+def _post_audit_with_retries(prompt: str, payload_builder) -> Dict[str, Any]:
+    """POST do audit com retry/backoff: 3 tentativas por modelo Gemini, depois Groq Vision.
+    Lança a última exceção somente depois de esgotar tudo (o caller decide)."""
+    import time as _t
+    last_err: Any = None
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key:
+        for model in GEMINI_MODELS:
+            for attempt in range(3):
+                try:
+                    r = requests.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",
+                        json=payload_builder(), timeout=AUDIT_TIMEOUT,
+                    )
+                    if r.status_code == 200:
+                        return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+                    last_err = RuntimeError(f"Gemini {model}: HTTP {r.status_code} {r.text[:120]}")
+                    # 4xx de conteúdo (400/403) não melhora com retry -> próximo modelo
+                    if r.status_code in (400, 401, 403):
+                        break
+                    _t.sleep(5 * (attempt + 1))  # 429/5xx: backoff e tenta de novo
+                except (requests.Timeout, requests.ConnectionError) as exc:
+                    last_err = exc
+                    _t.sleep(5 * (attempt + 1))
+    # Fallback Groq Vision (llama-4-scout) com retry
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if groq_key:
+        for attempt in range(2):
+            try:
+                img_b64 = payload_builder_image_b64()
+                rg = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {groq_key}"},
+                    json={
+                        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+                        "messages": [{"role": "user", "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
+                        ]}],
+                        "response_format": {"type": "json_object"},
+                        "temperature": 0.0,
+                    },
+                    timeout=AUDIT_TIMEOUT,
+                )
+                if rg.status_code == 200:
+                    return json.loads(rg.json()["choices"][0]["message"]["content"])
+                last_err = RuntimeError(f"Groq Vision: HTTP {rg.status_code} {rg.text[:120]}")
+                _t.sleep(8)
+            except (requests.Timeout, requests.ConnectionError) as exc:
+                last_err = exc
+                _t.sleep(8)
+    raise last_err or RuntimeError("Audit sem provedor configurado (GEMINI_API_KEY/GROQ_API_KEY ausentes).")
+
+
+_AUDIT_IMAGE_B64 = ""  # cache do contact sheet para o fallback Groq
+
+
+def _payload_builder_image_b64() -> str:
+    return _AUDIT_IMAGE_B64
+
+
 def _gemini_audit_3d(
     contact_sheet: Path,
     audio_mp3: Path,
@@ -90,11 +155,14 @@ def _gemini_audit_3d(
     shots_summary: List[Dict[str, Any]],
     language: str,
 ) -> Dict[str, Any]:
+    global _AUDIT_IMAGE_B64
     key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not key:
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not (key or groq_key):
         raise RuntimeError("GEMINI_API_KEY ausente para Quality Gate 3D.")
 
     img_b64 = base64.b64encode(contact_sheet.read_bytes()).decode("ascii")
+    _AUDIT_IMAGE_B64 = img_b64
     aud_b64 = base64.b64encode(audio_mp3.read_bytes()).decode("ascii")
 
     prompt = f"""You are an automated Quality Gate Auditor for a 3D Cartoon Curiosity Short (Three.js + Remotion, Ricks Clips style).
@@ -136,36 +204,9 @@ Return STRICT JSON ONLY:
         }],
         "generationConfig": {"temperature": 0.0, "response_mime_type": "application/json"},
     }
-    for model in ("gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite-preview", "gemini-3-flash-preview"):
-        r = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",
-            json=payload, timeout=75,
-        )
-        if r.status_code == 200:
-            return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-    # Fallback para Groq Vision (meta-llama/llama-4-scout-17b-16e-instruct) caso Gemini dê 429
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    if groq_key:
-        rg = requests.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {groq_key}"},
-            json={
-                "model": "meta-llama/llama-4-scout-17b-16e-instruct",
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt},
-                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
-                    ],
-                }],
-                "response_format": {"type": "json_object"},
-                "temperature": 0.0,
-            },
-            timeout=75,
-        )
-        if rg.status_code == 200:
-            return json.loads(rg.json()["choices"][0]["message"]["content"])
-    raise RuntimeError(f"Quality Gate 3D falhou: HTTP {r.status_code} {r.text[:200]}")
+    # Retry/backoff em todos os modelos Gemini + fallback Groq Vision (a fábrica
+    # não deve morrer por timeout transiente DEPOIS de renderizar!)
+    return _post_audit_with_retries(prompt, lambda: payload)
 
 
 def evaluate_3d_short(
