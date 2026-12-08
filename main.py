@@ -290,12 +290,12 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     (out_dir / "scene_plan.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "quality_report.json").write_text(json.dumps(asdict(report), indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # Política de publicação em degraus: meta 92 (gate) -> publica; se não bater a meta,
-    # mas a melhor tomada >= piso (88), PUBLICA MESMO ASSIM — o canal nunca fica sem vídeo.
-    # Abaixo do piso, não publica (protege o canal de lixo) e o tema nunca se repete.
-    publicar = bool(report.approved_to_publish or report.total_score >= fallback_floor)
-    if publicar and not report.approved_to_publish:
-        print(f"[{job_id}] PISO DE QUALIDADE: nota {report.total_score:.2f} >= piso {fallback_floor:.0f} (meta {MIN_PUBLISH_QUALITY_SCORE:.0f} não batida) — publicando a melhor tomada para o canal não ficar sem vídeo.")
+    # Política v10.11 — SEMPRE PUBLICA: todo run termina com o melhor vídeo publicado
+    # (pedido explícito do dono: "sempre que o programa rodar precisa obrigatoriamente
+    # postar um vídeo"). Meta 92/piso 88 viram CLASSIFICAÇÃO no histórico, nunca bloqueio.
+    publicar = True
+    if not report.approved_to_publish:
+        print(f"[{job_id}] NOTA ABAIXO DA META ({report.total_score:.2f} < meta {MIN_PUBLISH_QUALITY_SCORE:.0f}; piso {fallback_floor:.0f}) — publicando MESMO ASSIM: todo run publica o melhor vídeo produzido.")
 
     # v10.5: artifact limpo — quando uma tomada é publicada, remove os MP4s rejeitados
     # (abaixo do piso) para não subir "vídeo duplicado" junto. Se NADA for publicado,
@@ -334,14 +334,12 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             "tiktok_publish_id": social_ids.get("tiktok", ""),
             "instagram_post_id": social_ids.get("instagram", ""),
         })
-    else:
-        # Tema tentado mas não publicado: registra para NUNCA repetir a mesma história amanhã
+        # v10.11: tema registrado SEMPRE (publicado ou não) -> nunca se repete,
+        # e o dedupe encontra em ambas as fontes (posted_history + attempted_topics)
         try:
             record_attempted_topic(str(topic.get("topic_key", "")), channel.code, float(report.total_score), str(topic.get("title_en", "")))
-            print(f"[{job_id}] Tema '{topic.get('topic_key', '')}' registrado como tentado (não será repetido).")
         except Exception as att_exc:
             print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
-        print(f"[{job_id}] PUBLICAÇÃO BLOQUEADA! Melhor nota {report.total_score:.2f} < piso {fallback_floor:.0f} após {max_attempts} tomada(s). Canal sem vídeo neste dia (proteção contra conteúdo ruim). O(s) MP4(s) estão no artifact para revisão.")
 
     mix_mp3.unlink(missing_ok=True)
     shutil.rmtree(work_dir, ignore_errors=True)

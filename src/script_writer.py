@@ -3,6 +3,7 @@ from typing import Any, Dict
 
 from config import Channel3DConfig
 from src.llm_client import LLMClient
+from src.spoken_text import scrub_spoken
 
 
 def generate_3d_script(
@@ -96,11 +97,9 @@ Return ONLY this JSON:
     for s in sents:
         if isinstance(s, dict) and s.get("text"):
             s["text"] = re.sub(r"\bsinapse\b|\bsinap\b", "aguardente", s["text"], flags=re.I)
-            # v10.10: scrub determinístico — IDs de prop ("Gold_Underline_Bar") NUNCA
-            # podem chegar ao TTS: remove "underline" e underscores do texto falado
-            t = re.sub(r"(?i)underline", " ", s["text"])
-            t = t.replace("_", " ")
-            s["text"] = re.sub(r"\s{2,}", " ", t).strip()
+            # v10.11: fonte ÚNICA do texto falado — IDs ("Gold_Underline_Bar") nunca
+            # chegam ao TTS; props citados viram frase PT natural deterministicamente
+            s["text"] = scrub_spoken(s["text"])
     if len(sents) < 8:
         raise RuntimeError(f"Roteiro curto demais ({len(sents)} frases)")
     return data
