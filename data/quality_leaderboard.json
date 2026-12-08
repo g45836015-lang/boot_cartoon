@@ -40,62 +40,6 @@
     "label": "2026-11-30_pt_3d"
   },
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "Você pode alugar um país inteiro por 70 mil dólares! 🏰",
-    "channel_code": "pt",
-    "total_score": 95.38,
-    "approved_to_publish": true,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 24.38,
-      "safe_zones": 15.0,
-      "audio": 15.0,
-      "story_props": 16.0
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot13:'placas'(21.5s)",
-      "gap_visual:shot14:'placas'(21.5s)"
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 31.89,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 94.9,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 13,
-          "word": "placas",
-          "timeSec": 21.51
-        },
-        {
-          "shot_id": 14,
-          "word": "placas",
-          "timeSec": 21.51
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.1,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 9.5,
-        "camera_framing_unobstructed": 10.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 10.0,
-        "audio_narration_sfx_score": 10.0,
-        "story_hook_and_props_score": 9.5,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-08T02:16:18.707655+00:00",
-    "label": "2026-12-08_pt_3d"
-  },
-  {
     "video_path": "/home/user/cartoon-3d-factory/output/2026-12-01/pt/2026-12-01_pt_short_3d.mp4",
     "title": "O segredo do governo: Uma caverna cheia de queijo! 🧀",
     "channel_code": "pt",
@@ -140,6 +84,71 @@
     },
     "evaluated_at": "2026-12-01T03:17:49.272786+00:00",
     "label": "2026-12-01_pt_3d"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "O país que você pode alugar por uma noite! 👑",
+    "channel_code": "pt",
+    "total_score": 90.0,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.75,
+      "safe_zones": 13.5,
+      "audio": 14.25,
+      "story_props": 13.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot6:'dinheiro'(8.5s)",
+      "gap_visual:shot9:'placas'(15.1s)",
+      "gap_visual:shot16:'contrato'(26.8s)",
+      "The caption 'INSCREVA-SE!' in the final shot is slightly overlapping with the 'mais histórias assim' text, creating a minor readability issue in the safe zone."
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 32.28,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 96.2,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 6,
+          "word": "dinheiro",
+          "timeSec": 8.54
+        },
+        {
+          "shot_id": 9,
+          "word": "placas",
+          "timeSec": 15.13
+        },
+        {
+          "shot_id": 16,
+          "word": "contrato",
+          "timeSec": 26.78
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.1,
+      "max_volume_db": -3.3,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.5,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 9.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "The caption 'INSCREVA-SE!' in the final shot is slightly overlapping with the 'mais histórias assim' text, creating a minor readability issue in the safe zone."
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T02:36:54.520821+00:00",
+    "label": "2026-12-08_pt_3d"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",

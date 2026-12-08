@@ -7,3 +7,11 @@
 Um simples erro custou 18 milhões de dólares! 🚀 #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 2. [2026-12-08 02:36] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261208-1796697414/2026-12-08_pt_short_3d.mp4
+- **Legenda (copiar/colar):**
+```
+O país que você pode alugar por uma noite! 👑 #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
