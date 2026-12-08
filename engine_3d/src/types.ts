@@ -94,7 +94,9 @@ export type CameraMoveType =
   | 'pan_right'
   | 'low_angle_push'
   | 'over_shoulder'
-  | 'vault_reveal';
+  | 'vault_reveal'
+  | 'wide_establishing'
+  | 'crane_up';
 
 export type OutfitStyle = 'casual' | 'suit' | 'overalls' | 'guard' | 'prisoner' | 'king';
 
@@ -127,6 +129,17 @@ export interface CharacterPoseInShot {
   scale?: number;
   heldHand?: 'right' | 'left' | 'both';
   walkEndPosition?: [number, number, number];
+}
+
+export type CrowdFormation = 'crowd' | 'line' | 'circle' | 'on_prop';
+
+// v10.17: multidão/grupo leve — desenhado com InstancedMesh (2 draw calls para N bonecos)
+export interface CrowdSpec {
+  count: number;
+  formation: CrowdFormation;
+  position?: [number, number, number];
+  anchorPropId?: string;
+  triggerSec?: number;
 }
 
 export interface ScenePropSpec {
@@ -202,6 +215,8 @@ export interface ShotSpec {
   startSec: number;
   endSec: number;
   narrationText: string;
+  // v10.17 item 3: multidões leves via InstancedMesh (1 draw call por mesh)
+  crowds?: CrowdSpec[];
   environment: EnvironmentType;
   lightingMood?: 'warm_studio' | 'dramatic_vault' | 'sunny_plaza' | 'cool_night';
   cameraMove: CameraMoveType;

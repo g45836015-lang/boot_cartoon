@@ -98,6 +98,24 @@ Return ONLY this JSON:
 """
     data = llm.chat_json(system_prompt, user_prompt, temperature=0.6)
     sents = data.get("sentences") or []
+    # v10.17: roteiro DEGENERADO (modelo devolveu < 8 frases) -> 1 ciclo de reparo com
+    # feedback explícito (run 48119202980 morreu aqui com 2 frases); log do tamanho recebido
+    if len(sents) < 8:
+        print(f"[script_writer] modelo devolveu {len(sents)} frase(s) — pedindo roteiro completo novamente...")
+        repair = llm.chat_json(
+            system_prompt,
+            user_prompt + (
+                f"\n\nATTENTION: your previous answer had ONLY {len(sents)} sentence(s) — that is INVALID. "
+                "Return the FULL JSON object with EXACTLY 10 to 12 sentences (85-110 words total), "
+                "following ALL the STRICT SCRIPT RULES above."
+            ),
+            temperature=0.6,
+        )
+        sents_repair = (repair.get("sentences") or []) if isinstance(repair, dict) else []
+        if len(sents_repair) >= 8:
+            data = repair
+            sents = sents_repair
+            print(f"[script_writer] reparo OK: {len(sents)} frases")
     for s in sents:
         if isinstance(s, dict) and s.get("text"):
             s["text"] = re.sub(r"\bsinapse\b|\bsinap\b", "aguardente", s["text"], flags=re.I)

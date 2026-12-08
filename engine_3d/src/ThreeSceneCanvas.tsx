@@ -16,6 +16,7 @@ import {
   simulateShotPhysics,
 } from './PhysicsWorld';
 import { buildInfoProp3D, buildSceneProp } from './Props3D';
+import { buildCrowd3D } from './Crowd3D';
 import { CameraMoveType, ScenePlan, ShotSpec } from './types';
 
 function computeCameraPosition(
@@ -62,6 +63,11 @@ function computeCameraPosition(
       return [tx + 0.95 - 0.25 * p, ty + 0.85, tz + 6.9 - 0.4 * p];
     case 'vault_reveal':
       return [tx + 0.08 * (1 - p), ty + 0.65, tz + 8.1 - 1.8 * p];
+    // v10.17 item 4: enquadramentos ABERTOS para grupos e objetos grandes
+    case 'wide_establishing':
+      return [tx + 0.5 * (1 - p), ty + 2.4 - 0.4 * p, tz + 11.0 - 0.9 * p];
+    case 'crane_up':
+      return [tx + 0.55 - 0.25 * p, Math.max(0.9, ty - 0.3) + 2.5 * p, tz + 8.6 - 0.7 * p];
     default:
       return [tx, ty + 0.65, tz + 7.4 - 0.6 * p];
   }
@@ -296,6 +302,13 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
         tempNodes.add(buildSceneProp({ ...prop, triggerSec: trigLocal }, shotTime, fps));
       }
     });
+    // v10.17 item 3: multidões leves — nascem no triggerSec (palavra exata) e,
+    // se 'on_prop', balançam junto com o prop pai (mesma fase do 'float')
+    for (const crowd of activeShot.crowds || []) {
+      const trigLocal = (crowd.triggerSec ?? activeShot.startSec) - activeShot.startSec;
+      if (shotTime < trigLocal - 0.02) continue;
+      tempNodes.add(buildCrowd3D({ ...crowd, triggerSec: trigLocal }, shotTime, fps));
+    }
     for (const info of activeShot.infoProps || []) {
       const adjInfo = { ...info, triggerSec: info.triggerSec - activeShot.startSec };
       tempNodes.add(buildInfoProp3D(adjInfo, shotTime, fps));

@@ -16,6 +16,7 @@ VALID_ENVS = {
 VALID_CAMERAS = [
     "dolly_in", "dolly_out", "orbit_left", "orbit_right",
     "pan_left", "pan_right", "low_angle_push", "over_shoulder", "vault_reveal",
+    "wide_establishing", "crane_up",
 ]
 VALID_GESTURES = {
     "idle", "talk", "point_up", "point_command", "present_object",
@@ -261,6 +262,7 @@ def _split_into_visual_beats(
                     "sfx": raw_s.get("sfx", "none"),
                     "words": words_in[:mid_idx],
                     "custom_object": raw_s.get("custom_object"),
+                    "crowds": raw_s.get("crowds") or [],
                 })
                 beat_id += 1
                 beats.append({
@@ -279,6 +281,7 @@ def _split_into_visual_beats(
                     "sfx": raw_s.get("sfx", "none"),
                     "words": words_in[mid_idx:],
                     "custom_object": raw_s.get("custom_object"),
+                    "crowds": raw_s.get("crowds") or [],
                 })
                 beat_id += 1
                 continue
@@ -299,6 +302,7 @@ def _split_into_visual_beats(
             "sfx": raw_s.get("sfx", "none"),
             "words": words_in,
             "custom_object": raw_s.get("custom_object"),
+            "crowds": raw_s.get("crowds") or [],
         })
         beat_id += 1
     return beats
@@ -376,6 +380,9 @@ def _diversify_fillers(shots: List[Dict[str, Any]]) -> None:
             if alt:
                 keep.append({"type": alt, "position": [-0.72, 0.0, 0.28], "animate": "bounce_in"})
         s["props"] = keep
+    # v10.17: retorna os shots (a função muta in-place, mas o caller reatribui —
+    # bug latente pego pela suite: shots = _diversify_fillers(shots) virava None!)
+    return shots
 
 
 def _bind_prop_triggers(beat: Dict[str, Any], sh: Dict[str, Any]) -> None:
@@ -411,6 +418,20 @@ def _bind_prop_triggers(beat: Dict[str, Any], sh: Dict[str, Any]) -> None:
         if trigger is not None:
             p["triggerSec"] = round(max(trigger, float(beat.get("startSec", 0.0))), 2)
             p["_trigBound"] = True
+    # v10.17 item 3: multidões também nascem NA palavra ("multidão", "tripulação"...)
+    for c in (sh.get("crowds") or []):
+        if c.get("_trigBound") or not words:
+            continue
+        for w in words:
+            wl = str(w.get("w", "")).lower().strip(".,;:!?")
+            if wl and re.match(
+                r"(?i)^(pessoas|povo|multidão|multidao|gente|soldados|soldado|tripulação|tripulacao|"
+                r"marinheiros|habitantes|moradores|colonos|torcedores|crowd|people|soldiers|crew|tropas|exército|exercito)$",
+                wl,
+            ):
+                c["triggerSec"] = round(max(float(w.get("start", 0.0)), float(beat.get("startSec", 0.0))), 2)
+                c["_trigBound"] = True
+                break
 
 
 def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[str]:
@@ -429,6 +450,12 @@ def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[s
             probs.append(f"shot {sid}: narração com {nwords} palavra(s)")
         if not (s.get("props") or []):
             probs.append(f"shot {sid}: cena sem nenhum objeto")
+        for c in (s.get("crowds") or []):
+            try:
+                if not (4 <= int(c.get("count") or 0) <= 120):
+                    probs.append(f"shot {sid}: multidão com count inválido ({c.get('count')})")
+            except (TypeError, ValueError):
+                probs.append(f"shot {sid}: multidão com count não numérico")
     if shots:
         from collections import Counter
         cnt = Counter(p.get("type") for s in shots for p in (s.get("props") or []))
@@ -735,26 +762,45 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
     props = [p for p in (sh.get("props") or []) if isinstance(p, dict)]
     chars = sh.get("characters") or []
 
-    # v10.8: multidões/pessoas citadas na fala PRECISAM aparecer na cena!
-    # (ex.: "500 pessoas ficam feridas" não pode mostrar 1 personagem só)
+    # v10.8/v10.17: pessoas citadas na fala APARECEM — grupo grande -> Crowd3D
+    # (InstancedMesh, até 120 bonecos em 2 draw calls); grupo pequeno -> bonecos plenos
     PEOPLE_WORDS = ("pessoas", "povo", "multidão", "multidao", "gente", "soldados", "soldado",
                     "tripulação", "tripulacao", "marinheiros", "habitantes", "colonos", "moradores",
                     "torcedores", "espectadores", "crowd", "people", "soldiers", "crew", "settlers")
     if any(k in txt for k in PEOPLE_WORDS):
-        wanted = 3 if (
-            any(k in txt for k in ("multidão", "multidao", "centenas", "milhares", "thousand", "hundreds", "crowd"))
-            or bool(re.search(r"\b\d{3,}\b", txt))
-        ) else 2
+        m_crowd = re.search(r"\b(\d{2,4})\b", txt)
+        # v10.17: plurais militares/tripulação TAMBÉM são grupo ("soldados em fileira",
+        # "a tripulação do navio") — não precisam de número explícito
+        is_military = bool(re.search(r"(?i)\b(soldados|soldiers|exército|exercito|tropas|tripulação|tripulacao|crew|marinheiros|fileira)\b", txt))
+        is_big = bool(m_crowd) or is_military or bool(re.search(r"(?i)(multidão|multidao|centenas|milhares|hundreds|thousands|crowd)", txt))
         is_danger = any(k in txt for k in ("ferid", "morto", "morre", "morreu", "wounded", "dead", "killed"))
-        while len(chars) < wanted:
-            chars.append({
-                "characterId": "npc",
-                "position": [0.78 * len(chars), 0.0, 0.45],
-                "rotationY": -0.35,
-                "gesture": "shocked_hands" if is_danger else "talk",
-                "expression": "worried" if is_danger else "curious",
-                "extra": "none",
+        if is_big and not is_danger:
+            n = int(m_crowd.group(1)) if m_crowd else (
+                80 if any(k in txt for k in ("milhares", "thousands")) else
+                (45 if any(k in txt for k in ("centenas", "hundreds")) else
+                 (14 if is_military else 30))
+            )
+            formation = "line" if any(k in txt for k in ("soldados", "soldiers", "exército", "exercito", "tropas", "fileira", "fila")) else "crowd"
+            sh.setdefault("crowds", []).append({
+                "count": int(min(120, max(8, n))),
+                "formation": formation,
+                "triggerSec": float(beat.get("startSec", 0.0)),
+                "position": [0.0, 0.0, -1.9],
             })
+        else:
+            wanted = 3 if (
+                bool(m_crowd)
+                or any(k in txt for k in ("multidão", "multidao", "centenas", "milhares", "thousand", "hundreds", "crowd"))
+            ) else 2
+            while len(chars) < wanted:
+                chars.append({
+                    "characterId": "npc",
+                    "position": [0.78 * len(chars), 0.0, 0.45],
+                    "rotationY": -0.35,
+                    "gesture": "shocked_hands" if is_danger else "talk",
+                    "expression": "worried" if is_danger else "curious",
+                    "extra": "none",
+                })
 
     # Remove props genéricos/aleatórios se não forem falados neste beat!
     allowed_unspoken = {
@@ -1132,6 +1178,7 @@ def build_scene_plan(
             "characters_in_scene": b.get("characters_in_scene") or [],
             "visual_action": b.get("visual_action", ""),
             "number_callout": b.get("number_callout", ""),
+            "crowds": b.get("crowds") or [],
         }
         for b in beats
     ]
@@ -1150,6 +1197,8 @@ def build_scene_plan(
         "- `flower_3d` / `bulb_3d` for flowers/tulips/bulbs; `mansion_exterior` for mansions; `space_launch` + `rocket` (`launch_fly`) + `explosion_smoke` for rockets; `office_desk` + `computer_3d` for modern coding/typos; `bakery_shop` + `pastry_cake` for bakeries/cakes; `ocean_harbor` + `warship_fleet` for ships/fleets. "
         "NEVER put modern technology (`office_desk`, `computer_3d`, `rocket`) in historical stories before 1950! "
         "NEVER use unrelated filler props (NO `trophy` for war, NO `globe` for bills, NO `ship` on a street). "
+        "v10.17 DIREÇÃO DE ESCALA: grupos de pessoas usam a array `crowds` por shot (InstancedMesh: 8–120 bonecos em 2 draw calls) em vez de multiplicar characters! "
+        "Objetos grandes (navios, mansões, monumentos) e grupos (count >= 5) EXIGEM cameraMove ABERTO (wide_establishing, crane_up ou dolly_out) para tudo caber no quadro! "
         "You can spawn up to 3 characters per shot (e.g. `hero` + `npc` + `npc`) for official/crowd/soldier scenes. Output valid JSON only."
     )
     user_p = f"""
@@ -1167,6 +1216,9 @@ STRICT RULES:
 2) Handheld props: Use `"heldProp"` + `"heldHand": "right"|"left"|"both"` ONLY for small hand-sized items (`cheese_wheel`, `butter_block`, `flower_3d`, `bulb_3d`, `pastry_cake`, `contract_paper`, `newspaper`, `cash_bundle`, `sword_shield`, `mallet`, `bottle_3d`). Put large props (`crate_stack`, `cheese_pile`, `earth_layers`, `mine_cart`, `vault_door`, `chart_up`, `chart_down`, `rocket`) in `"props"`, NEVER in `"heldProp"`!
 3) Handover / Payment: Put `"npc"` (`give_item`) and `"hero"` (`receive_item`) facing each other + `"animate": "hand_off"` prop (`cash_bundle` or `coin_stack`).
 4) InfoProps: Only attach an infoProp to a beat whose own `text` actually mentions that number/date (NEVER put the same number sign on both `1/2` and `2/2` halves of one sentence!). The pipeline auto-anchors each chip to a safe per-environment position, so `position` is OPTIONAL — just provide `style`, `title`, `subtitle` and `triggerSec`. `subtitle` MUST be in language `{channel.language}`!
+5) TOTAL COVERAGE: every concrete noun, vehicle, object or GROUP OF PEOPLE in the beat's `text` MUST appear in that shot (`props`, `characters` or `crowds`) — the parametric `custom_object` covers anything outside the fixed catalog. NEVER leave a shot without the things its narration names!
+6) SCALE & FRAMING: groups (crowd count >= 5, crew, army) and LARGE objects (warship_fleet, mansion_3d, rocket, custom monument) REQUIRE an open cameraMove ("wide_establishing", "crane_up" or "dolly_out") with a pulled-back `cameraTarget` so nothing is cut off.
+7) CROWDS: represent groups via the optional `crowds` array per shot: {{"count": 50, "formation": "crowd|line|circle|on_prop", "anchorPropId": "p<1-based prop index in this shot> when people stand on/in the prop (e.g. ship deck crew)"}}. Example: 'navio com tripulação' -> props: [{{"type": "warship_fleet", ...}}], crowds: [{{"count": 12, "formation": "on_prop", "anchorPropId": "p1"}}].
 
 Timed Visual Beats ({len(beats)} rapid cuts):
 {json.dumps(beats_for_llm, ensure_ascii=False)}
@@ -1187,6 +1239,7 @@ Return ONLY JSON:
         {{"characterId": "hero", "position": [0.0, 0, 0.55], "rotationY": 0.0, "gesture": "shocked_hands", "gestureTriggerSec": 0.2, "expression": "shocked", "extra": "none"}}
       ],
       "props": [{{"type": "vault_door", "position": [0.0, 0.0, -1.8], "animate": "door_open"}}],
+      "crowds": [],
       "infoProps": [],
       "sfxEvents": [{{"type": "pop", "timeSec": 0.5}}]
     }}
@@ -1238,6 +1291,9 @@ Return ONLY JSON:
             cur_c = shots[i].get("characters") or [{"characterId": "hero", "position": [-0.78, 0.0, 0.45], "gesture": "talk", "expression": "happy"}]
             cur_c.append({"characterId": "npc", "position": [0.78, 0.0, 0.45], "rotationY": -0.35, "gesture": "talk", "expression": "determined"})
             shots[i]["characters"] = cur_c
+        # v10.17: multidões do diretor + injetadas pela fala
+        if b.get("crowds"):
+            shots[i]["crowds"] = list(b["crowds"]) + list(shots[i].get("crowds") or [])
 
         valid_ip = [
             ip for ip in (shots[i].get("infoProps") or [])
@@ -1255,6 +1311,35 @@ Return ONLY JSON:
         _inject_literal_visuals(shots[i], b, story_ctx)
         _bind_prop_triggers(b, shots[i])
     shots = _diversify_fillers(shots)
+    # v10.17 ITEM 3/4 — FINALIZAÇÃO: ids de props, âncoras de multidão, saneamento
+    # e enquadramento por escala (grupo grande/objeto grande -> câmera aberta)
+    for s in shots:
+        for pi, p in enumerate(s.get("props") or []):
+            p.setdefault("id", f"p{pi + 1}")
+        for c in (s.get("crowds") or []):
+            try:
+                c["count"] = int(min(120, max(4, int(c.get("count") or 12))))
+            except (TypeError, ValueError):
+                c["count"] = 12
+            if c.get("formation") not in ("crowd", "line", "circle", "on_prop"):
+                c["formation"] = "crowd"
+            aid = str(c.get("anchorPropId") or "")
+            if aid and c.get("formation") == "on_prop":
+                props_s = s.get("props") or []
+                target = next((p for p in props_s if p.get("id") == aid), None)
+                if target is None and aid[1:].isdigit():
+                    idx0 = int(aid[1:]) - 1
+                    target = props_s[idx0] if 0 <= idx0 < len(props_s) else None
+                if target is not None:
+                    tp = target.get("position") or [0.0, 0.0, 0.0]
+                    c["position"] = [tp[0], tp[1] + 0.5, tp[2]]
+            if not c.get("position"):
+                c["position"] = [0.0, 0.0, -1.9]
+            c.setdefault("triggerSec", float(s.get("startSec", 0.0)))
+        n_people = sum(int(c.get("count") or 0) for c in (s.get("crowds") or []))
+        has_big = n_people >= 8 or any(p.get("type") in ("warship_fleet", "mansion_3d", "rocket") for p in (s.get("props") or []))
+        if has_big and s.get("cameraMove") in ("dolly_in", "low_angle_push", "over_shoulder"):
+            s["cameraMove"] = "wide_establishing"
 
     shots = _validate_and_fix_geometry(shots)
     # v10.8: equilíbrio de cenários — NENHUM ambiente pode dominar o vídeo (cap ~38%)
