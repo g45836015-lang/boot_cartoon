@@ -157,8 +157,10 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     script = generate_3d_script(channel, topic, llm)
     # v10.9 Camada 1: roteiro 100% desenhável — tudo que o narrador diz tem prop 3D
     # v10.10: pulada se o LLM está em tempestade (last_call_slow) ou o tempo apertou
+    # v10.14: fatos verificados entram na auditoria (caça de nomes próprios inventados)
     if not getattr(llm, "last_call_slow", False) and min_left() > 8.0:
-        script = audit_script_drawable(script, channel, llm)
+        facts_text = f"{topic.get('title_en', '')} {topic.get('core_facts', '')} {str(topic.get('web_context', ''))[:400]}"
+        script = audit_script_drawable(script, channel, llm, facts_text=facts_text)
     else:
         print(f"[{job_id}] Camada 1 pulada (tempestade LLM ou tempo apertado: {min_left():.0f} min restantes).")
 

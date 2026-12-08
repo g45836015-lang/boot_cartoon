@@ -93,6 +93,30 @@ def _infer_outfit(role: str, accessories: List[str]) -> str:
     return "casual"
 
 
+_DANGLING_RE = re.compile(r"([.!?])\s+((?:[\wÀ-ÿ]+(?:[,;]? )?){0,2}[\wÀ-ÿ]+)\s*$")
+
+
+def _rebalance_beat_text(beats: List[Dict[str, Any]]) -> None:
+    """v10.14: move fragmento órfão pós-pontuação ('...da água. Você') do beat atual
+    para o INÍCIO do próximo beat ('Você espalha...'). Splits no MEIO da frase
+    (sem pontuação antes) ficam intocados. Metadados apenas — timings/áudio intactos."""
+    for i, b in enumerate(beats):
+        m = _DANGLING_RE.search(str(b.get("text", "")))
+        if not m:
+            continue
+        frag = m.group(2)
+        if len(frag.split()) > 3:
+            continue
+        clean = str(b["text"])[: m.start() + 1].strip()
+        if i + 1 < len(beats):
+            nxt = str(beats[i + 1].get("text", ""))
+            if nxt.startswith(frag):
+                beats[i + 1]["text"] = nxt
+            else:
+                beats[i + 1]["text"] = f"{frag} {nxt}".strip()
+        b["text"] = clean
+
+
 def _split_into_visual_beats(
     sentence_windows: List[SentenceWindow],
     word_timings: List[WordTiming],
@@ -802,6 +826,10 @@ def build_scene_plan(
     ]
 
     beats = _split_into_visual_beats(sentence_windows, word_timings, script["sentences"])
+    # v10.14: rebalanceia palavras órfãs — beats divididos às vezes colam a 1ª palavra
+    # da PRÓXIMA frase no fim do beat ("...da água. Você"). Legendas são imunes (vêm do
+    # áudio), mas o narrationText alimenta audits/callouts: fragmento vai para o beat certo.
+    _rebalance_beat_text(beats)
     # v10.9: payload ENXUTO para o LLM — os arrays `words` (timestamps palavra a palavra)
     # eram ~40% do prompt e NÃO são usados pelo diretor: o beat.text já contém as palavras
     # faladas e o pipeline reancora startSec/endSec dos shots no final. O payload gigante
