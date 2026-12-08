@@ -86,6 +86,59 @@
     "label": "2026-12-01_pt_3d"
   },
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "Um simples erro custou 18 milhões de dólares! 🚀",
+    "channel_code": "pt",
+    "total_score": 94.5,
+    "approved_to_publish": true,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.75,
+      "safe_zones": 15.0,
+      "audio": 14.25,
+      "story_props": 16.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot8:'foguete'(15.8s)",
+      "The environment 'street_plaza' is used for shots 5, 7, 8, 19, and 20, which is slightly repetitive, but acceptable given the context of the character's 'desk' being in a plaza setting."
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 37.1,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 74.2,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 8,
+          "word": "foguete",
+          "timeSec": 15.75
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.4,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.5,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 10.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 9.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "The environment 'street_plaza' is used for shots 5, 7, 8, 19, and 20, which is slightly repetitive, but acceptable given the context of the character's 'desk' being in a plaza setting."
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T00:26:28.818097+00:00",
+    "label": "2026-12-08_pt_3d"
+  },
+  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
