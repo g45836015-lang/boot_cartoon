@@ -21,6 +21,26 @@ def _extract_json(text: str) -> Any:
         raise
 
 
+def gemini_text_from_response(data: Dict[str, Any]) -> str:
+    """v10.13: extrai o texto da resposta Gemini de forma ROBUSTA.
+
+    Os modelos 3.x podem emitir 'parts' de pensamento (thought=true, às vezes com
+    texto vazio) ANTES da resposta final — pegar só parts[0] devolvia '' e derrubava
+    o run com JSONDecodeError no step 2/6 (run 48079973469)."""
+    try:
+        cands = data.get("candidates") or []
+        parts = ((cands[0].get("content") or {}).get("parts")) or []
+    except (AttributeError, IndexError, KeyError, TypeError):
+        return ""
+    if not isinstance(parts, list):
+        return ""
+    finals = [str(p.get("text", "")) for p in parts if isinstance(p, dict) and not p.get("thought")]
+    if not any(t.strip() for t in finals):
+        # só havia parts de pensamento (ou vazias): junta tudo como último recurso
+        finals = [str(p.get("text", "")) for p in parts if isinstance(p, dict)]
+    return "\n".join(t for t in finals if t).strip()
+
+
 # v10.7 (dez/2026): os modelos antigos foram APOSENTADOS pelos provedores
 # (gemini-2.5-flash -> 404; llama-3.3/llama-4-scout -> desligados pela Groq).
 # Lista atual = só modelos de PRODUÇÃO do plano gratuito:
@@ -44,8 +64,20 @@ class LLMClient:
         self.cf_token = os.getenv("CF_API_TOKEN", "").strip()
 
     def chat_json(self, system_prompt: str, user_prompt: str, temperature: float = 0.5) -> Any:
-        txt = self.chat_text(system_prompt, user_prompt, temperature=temperature, json_mode=True)
-        return _extract_json(txt)
+        # v10.13: resposta vazia/não-JSON vira TENTATIVA FALHA (não crash) — um ciclo
+        # extra antes de desistir; uma resposta podre NUNCA derruba o run.
+        parse_errors = []
+        raw_head = ""
+        for attempt in range(2):
+            txt = self.chat_text(system_prompt, user_prompt, temperature=temperature, json_mode=True)
+            raw_head = (txt or "")[:120]
+            try:
+                return _extract_json(txt)
+            except Exception as exc:
+                parse_errors.append(f"tentativa {attempt + 1}: {type(exc).__name__}")
+        raise RuntimeError(
+            f"LLM não devolveu JSON utilizável ({'; '.join(parse_errors)}); início da resposta: {raw_head!r}"
+        )
 
     def chat_text(
         self,
@@ -78,8 +110,12 @@ class LLMClient:
                         }
                         r = requests.post(url, json=payload, timeout=45)
                         if r.status_code == 200:
-                            return r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                        errors.append(f"gemini({model})={r.status_code}:{r.text[:60]}")
+                            txt_out = gemini_text_from_response(r.json())
+                            if txt_out:
+                                return txt_out
+                            errors.append(f"gemini({model})=resposta vazia (só parts de pensamento)")
+                        else:
+                            errors.append(f"gemini({model})={r.status_code}:{r.text[:60]}")
                     except Exception as exc:
                         errors.append(f"gemini({model})={exc}")
 
@@ -103,8 +139,12 @@ class LLMClient:
                             timeout=45,
                         )
                         if r.status_code == 200:
-                            return r.json()["choices"][0]["message"]["content"]
-                        errors.append(f"groq({model})={r.status_code}:{r.text[:80]}")
+                            content = str(r.json()["choices"][0]["message"]["content"] or "")
+                            if content.strip():
+                                return content
+                            errors.append(f"groq({model})=resposta vazia")
+                        else:
+                            errors.append(f"groq({model})={r.status_code}:{r.text[:80]}")
                         if r.status_code in (400, 413):
                             # v10.9: 413=Payload Too Large / 400=pode ser o json_object não
                             # aceito por este modelo -> repete SEM response_format
@@ -117,8 +157,12 @@ class LLMClient:
                                 timeout=45,
                             )
                             if r2.status_code == 200:
-                                return r2.json()["choices"][0]["message"]["content"]
-                            errors.append(f"groq({model}#nojson)={r2.status_code}:{r2.text[:80]}")
+                                content2 = str(r2.json()["choices"][0]["message"]["content"] or "")
+                                if content2.strip():
+                                    return content2
+                                errors.append(f"groq({model}#nojson)=resposta vazia")
+                            else:
+                                errors.append(f"groq({model}#nojson)={r2.status_code}:{r2.text[:80]}")
                     except Exception as exc:
                         errors.append(f"groq({model})={exc}")
 
@@ -138,8 +182,12 @@ class LLMClient:
                         timeout=60,
                     )
                     if r.status_code == 200:
-                        return r.json()["result"]["response"]
-                    errors.append(f"cf={r.status_code}")
+                        cf_txt = str(r.json().get("result", {}).get("response") or "")
+                        if cf_txt.strip():
+                            return cf_txt
+                        errors.append("cf=resposta vazia")
+                    else:
+                        errors.append(f"cf={r.status_code}")
                 except Exception as exc:
                     errors.append(f"cf={exc}")
 

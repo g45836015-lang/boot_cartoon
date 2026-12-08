@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from src.llm_client import gemini_text_from_response
+
 import requests
 from PIL import Image, ImageChops, ImageStat
 
@@ -102,7 +104,8 @@ def _post_audit_with_retries(prompt: str, payload_builder) -> Dict[str, Any]:
                         json=payload_builder(), timeout=AUDIT_TIMEOUT,
                     )
                     if r.status_code == 200:
-                        return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+                        # v10.13: extração robusta (parts de pensamento/vazias não derrubam o audit)
+                        return json.loads(gemini_text_from_response(r.json()))
                     last_err = RuntimeError(f"Gemini {model}: HTTP {r.status_code} {r.text[:120]}")
                     # 4xx de conteúdo (400/403) não melhora com retry -> próximo modelo
                     if r.status_code in (400, 401, 403):
