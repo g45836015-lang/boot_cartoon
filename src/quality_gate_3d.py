@@ -197,6 +197,7 @@ Shots timeline: {json.dumps(shots_summary, ensure_ascii=False)[:15000]}
 
 Inspect the 20-frame contact sheet (keyframes sampled evenly across the video) AND listen to the actual MP3 narration + SFX.
 Evaluate against these strict rules:
+STRICT story_props enforcement (pillar 5) — WYHIWYS AUDIT: if the narration of a shot mentions a concrete object (ships, cannons, crowds, buildings, food, money) that is ABSENT from that shot's props, or mentions several people (crowd/soldiers/crew/a number like "500 people") while the shot has fewer than 2 characters, you MUST deduct story_props HEAVILY and record it in BOTH `issues` and `deductions` as "falta_visual:shot{{ID}}:{{spoken object}}". Also deduct heavily when one environment covers more than ~35% of the shots (record as "cenario_repetitivo:{{env}}({{n}}/{{total}})").
 1. Stylized 3D characters (rounded sphere heads, expressive faces) + non-empty warm/lit environments (never blank gray void).
 2. Unobstructed camera framing: characters/props never clip weirdly, camera is never blocked behind a wall or stuck on the back of a head.
 3. Safe zones: kinetic captions sit comfortably above the bottom 27% UI zone and remain crisp & readable.

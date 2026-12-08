@@ -472,6 +472,27 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
     props = [p for p in (sh.get("props") or []) if isinstance(p, dict)]
     chars = sh.get("characters") or []
 
+    # v10.8: multidões/pessoas citadas na fala PRECISAM aparecer na cena!
+    # (ex.: "500 pessoas ficam feridas" não pode mostrar 1 personagem só)
+    PEOPLE_WORDS = ("pessoas", "povo", "multidão", "multidao", "gente", "soldados", "soldado",
+                    "tripulação", "tripulacao", "marinheiros", "habitantes", "colonos", "moradores",
+                    "torcedores", "espectadores", "crowd", "people", "soldiers", "crew", "settlers")
+    if any(k in txt for k in PEOPLE_WORDS):
+        wanted = 3 if (
+            any(k in txt for k in ("multidão", "multidao", "centenas", "milhares", "thousand", "hundreds", "crowd"))
+            or bool(re.search(r"\b\d{3,}\b", txt))
+        ) else 2
+        is_danger = any(k in txt for k in ("ferid", "morto", "morre", "morreu", "wounded", "dead", "killed"))
+        while len(chars) < wanted:
+            chars.append({
+                "characterId": "npc",
+                "position": [0.78 * len(chars), 0.0, 0.45],
+                "rotationY": -0.35,
+                "gesture": "shocked_hands" if is_danger else "talk",
+                "expression": "worried" if is_danger else "curious",
+                "extra": "none",
+            })
+
     # Remove props genéricos/aleatórios se não forem falados neste beat!
     allowed_unspoken = {
         "cash_bundle", "coin_stack", "gold_bar", "contract_paper", "rocket",
@@ -524,10 +545,13 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
         has_tech_ctx = any(k in ctx for k in ("computador", "código", "empresa", "escritório", "startup", "computer", "code", "office"))
         env = "bank_counter" if (is_historical or not has_tech_ctx) else "office_desk"
         sh["environment"] = env
-    elif any(k in txt for k in ("ilha", "mar ", "oceano", "navio", "frota", "barco", "island", "ocean", "sea", "ship")):
-        if not any(k in txt for k in ("guerra", "tiro", "canhão", "war", "cannon")):
-            env = "ocean_harbor"
-            sh["environment"] = env
+    elif any(k in txt for k in ("ilha", "mar ", "mar,", "oceano", "navio", "navios", "frota", "frotas", "barco", "embarca", "island", "ocean", "sea", "ship", "fleet", "naval")):
+        # v10.8: fala de navio/frota/mar => cenário de mar SEMPRE, inclusive em BATALHA
+        # NAVAL! O guard antigo de "guerra/canhão" impedia exatamente as histórias de
+        # guerra no mar de mostrarem navios (ex.: "navios de guerra apontando canhões"
+        # ficava numa rua vazia). Navios de guerra são navios: a batalha acontece NO MAR.
+        env = "ocean_harbor"
+        sh["environment"] = env
 
     # Abertura literal de cofre quando entra/abre cofre!
     if is_vault_beat and any(k in txt for k in ("entra", "abr", "porta", "gigante", "segred", "secreto", "enter", "open", "door", "secret")):
@@ -575,7 +599,11 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
     if env == "battlefield" and not any(k in ctx for k in ("guerra", "batalha", "exército", "soldad", "canhão", "war", "battle", "army", "cannon")):
         env = "market_square" if is_historical else "street_plaza"
         sh["environment"] = env
-    if env == "ocean_harbor" and not re.search(r"\b(ilha|mar|oceano|navio|frota|barco|porto|island|ocean|sea|ship|fleet|harbor)\b", ctx):
+    # v10.8: o guard anti-cenário-aleatório também considera o TEXTO DO BEAT (não só o
+    # contexto geral) — "navios de guerra" num beat mantém o mar mesmo que o resto da
+    # história fale de terra; substrings (não \b) para pegar plurais como "navios"
+    if env == "ocean_harbor" and not re.search(r"\b(ilha|mar|oceano|navio|frota|barco|porto|island|ocean|sea|ship|fleet|harbor)\b", ctx) \
+            and not any(k in txt for k in ("mar ", "mar,", "mar.", "oceano", "navio", "frot", "barco", "embarca", "ilha", "praia", "porto", "costa", "island", "ocean", "sea", "ship", "fleet", "harbor", "naval", "marinh")):
         env = "vault_room" if any(k in ctx for k in ("cofre", "caverna", "mina", "vault", "cave", "mine")) else "street_plaza"
         sh["environment"] = env
     if env == "bakery_shop" and not re.search(r"\b(doce|doces|bolo|bolos|padaria|pastry|cake|croissant|baker)\b", ctx):
@@ -653,7 +681,7 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
         if env == "ocean_harbor":
             add_prop("warship_fleet", [0.0, 0.0, -2.2], "float")
     has_no_shot = any(k in txt for k in ("nenhum tiro", "sem tiro", "zero tiro", "sem disparos", "no shot", "without firing"))
-    if not is_space_story and not has_no_shot and any(k in txt for k in ("canhão", "tiro", "batalha", "cannon", "battle", "attack")):
+    if not is_space_story and not has_no_shot and any(k in txt for k in ("canh", "artilha", "tiro", "batalha", "cannon", "artiller", "battle", "attack")):
         add_prop("cannon_3d", [0.88, 0.0, 0.12], "bounce_in")
     if is_space_story or has_no_shot:
         props = [p for p in props if p.get("type") != "cannon_3d"]
@@ -712,7 +740,7 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
                 "title": callout,
                 "subtitle": "",
                 "position": [0.0, 3.22, 0.25],
-                "triggerSec": round(float(beat["startSec"]) + 0.12, 2),
+                "triggerSec": round(float(beat.get("startSec", 0.0)) + 0.12, 2),
                 "accentColor": "#facc15",
             }]
     sh["infoProps"] = valid_info
@@ -886,10 +914,10 @@ Return ONLY JSON:
         _inject_literal_visuals(shots[i], b, story_ctx)
 
     shots = _validate_and_fix_geometry(shots)
-    # Limita mesma environment a no máximo 3 beats consecutivos (quebra monotonia se LLM insistir)
-    consec = 1
-    # v10.4: alternativas coerentes por cenário (trocar por env "vizinho" da história,
-    # não por um cenário aleatório que pareça desconexo para o auditor)
+    # v10.8: equilíbrio de cenários — NENHUM ambiente pode dominar o vídeo (cap ~38%)
+    # e nada de mais de 3 shots consecutivos no mesmo lugar. Beats LITERais (fala de
+    # mar → mar, fala de cofre → cofre...) são protegidos e nunca realocados.
+    from collections import Counter
     ALT_ENVS = {
         "ocean_harbor": ["government_hall", "bank_counter", "market_square"],
         "street_plaza": ["bank_counter", "government_hall", "market_square"],
@@ -899,7 +927,7 @@ Return ONLY JSON:
         "vault_room": ["bank_counter", "government_hall", "market_square"],
         "mansion_exterior": ["street_plaza", "bank_counter", "government_hall"],
         "underground_mine": ["vault_room", "bank_counter", "market_square"],
-        "battlefield": ["government_hall", "market_square", "street_plaza"],
+        "battlefield": ["government_hall", "ocean_harbor", "street_plaza"],
         "office_desk": ["bank_counter", "government_hall", "street_plaza"],
         "factory_floor": ["market_square", "street_plaza", "bank_counter"],
         "palace_throne": ["government_hall", "market_square", "street_plaza"],
@@ -908,21 +936,60 @@ Return ONLY JSON:
         "stage_spotlight": ["street_plaza", "market_square", "government_hall"],
         "space_launch": ["office_desk", "government_hall", "street_plaza"],
     }
-    SEA_WORDS = ("mar ", "mar,", "mar.", "oceano", "navio", "frota", "barco", "ilha", "praia", "porto", "sea ", "ocean", "ship", "fleet", "island", "harbor")
+    DOMAIN_WORDS = {
+        "ocean_harbor": ("mar ", "mar,", "oceano", "navio", "frota", "barco", "embarca", "ilha", "praia", "porto", "costa", "sea ", "ocean", "ship", "fleet", "island", "harbor", "naval"),
+        "government_hall": ("governo", "presidente", "congresso", "senado", "sultan", "reinado", "reino", "império", "imperio", "polític", "oficial", "govern", "president", "empire", "sultan"),
+        "market_square": ("mercado", "preço", "preco", "feira", "vender", "comprar", "market", "barganha"),
+        "bank_counter": ("pagar", "pagou", "pagam", "moeda", "banco", "contrato", "tratado", "dólar", "pagamento", "bank", "contract", "treaty", "payment"),
+        "vault_room": ("cofre", "vault", "segur"), 
+        "underground_mine": ("mina", "caverna", "túnel", "tunel", "subterrâ", "mine", "cave", "tunnel"),
+        "mansion_exterior": ("mansão", "mansao", "palacete", "mansion", "palácio", "palacio", "palace"),
+        "bakery_shop": ("padaria", "padeiro", "bolo", "pastry", "bakery"),
+        "space_launch": ("foguete", "lançamento", "nasa", "rocket", "launch", "space"),
+        "battlefield": ("batalha", "artilha", "soldados", "exército", "exercito", "trincheira", "battle", "army", "battlefield"),
+        "office_desk": ("computador", "código", "codigo", "escritório", "computer", "code", "office"),
+        "factory_floor": ("fábrica", "fabrica", "armazém", "armazem", "factory", "warehouse"),
+        "palace_throne": ("rei ", "rainha", "trono", "palácio", "palacio", "king", "queen", "throne", "sultan"),
+    }
+
+    def _is_literal_env(env_name: str, idx: int) -> bool:
+        words = DOMAIN_WORDS.get(env_name, ())
+        if not words:
+            return False
+        t_i = str(shots[idx].get("narrationText", "")).lower()
+        return any(w in t_i for w in words)
+
+    counts = Counter(s.get("environment") for s in shots)
+    share_cap = max(3, int(len(shots) * 0.38))
+    # 1) cap de participação: se um cenário > 38% dos shots, realoca os NÃO-literais
+    while True:
+        over = [e for e, c in counts.items() if c > share_cap]
+        if not over:
+            break
+        env = max(over, key=lambda e: counts[e])
+        cands = [i for i, s in enumerate(shots) if s.get("environment") == env and not _is_literal_env(env, i) and i < len(shots) - 1]
+        if not cands:
+            break
+        i = cands[len(cands) // 2]  # realoca do meio do bloco longo
+        alts = [a for a in ALT_ENVS.get(env, ["street_plaza", "bank_counter", "government_hall"]) if a != env]
+        if not alts:
+            break
+        alt = min(alts, key=lambda a: counts.get(a, 0))
+        shots[i]["environment"] = alt
+        counts[env] -= 1
+        counts[alt] += 1
+    # 2) consecutivos: máximo 3 no mesmo cenário
+    consec = 1
     for i in range(1, len(shots)):
         if shots[i].get("environment") == shots[i - 1].get("environment"):
             consec += 1
-            if consec > 3:
-                alt_env = beats[i].get("suggested_env") if i < len(beats) else ""
-                if alt_env == shots[i]["environment"] or alt_env not in VALID_ENVS:
-                    alts = ALT_ENVS.get(shots[i]["environment"], ["street_plaza", "bank_counter", "government_hall"])
-                    alt_env = alts[(i // 4) % len(alts)]
-                # WYHIWYS vence: se o beat FALA literalmente do cenário (ex.: mar/navio na
-                # história da ilha), NÃO tirar do ambiente literal neste beat
-                txt_i = str(shots[i].get("narrationText", "")).lower()
-                literal_here = shots[i]["environment"] == "ocean_harbor" and any(k in txt_i for k in SEA_WORDS)
-                if alt_env in VALID_ENVS and alt_env != shots[i]["environment"] and not literal_here:
-                    shots[i]["environment"] = alt_env
+            if consec > 3 and not _is_literal_env(shots[i]["environment"], i):
+                alts = [a for a in ALT_ENVS.get(shots[i]["environment"], ["street_plaza"]) if a != shots[i]["environment"]]
+                if alts:
+                    alt = min(alts, key=lambda a: counts.get(a, 0))
+                    counts[shots[i - 1]["environment"]] -= 1  # env antigo (igual ao anterior, pois consecutivo)
+                    shots[i]["environment"] = alt
+                    counts[alt] += 1
                     consec = 1
         else:
             consec = 1

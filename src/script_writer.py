@@ -53,7 +53,7 @@ STRICT SCRIPT RULES:
    - `mansion_exterior` for mansions, houses, luxury estates;
    - `bank_counter` for payments, trades, contracts, currency exchanges;
    - `ocean_harbor` for islands, seas, navies; `battlefield` for battles; `space_launch` for rockets; `bakery_shop` for bakeries; `factory_floor` ONLY for factories/warehouses; `office_desk` ONLY for modern >=1950 offices/computers!
-   NEVER put modern offices/computers in pre-1950 stories. Include at least 3 concrete numbers/dates/money values across the story!
+   NEVER put modern offices/computers in pre-1950 stories. For war/naval/battle stories: include at least one `ocean_harbor` sentence showing the fleet and one `battlefield` sentence. EVERY sentence MUST list 1–3 `primary_props` of concrete objects spoken in it (NEVER empty!), and whenever a sentence mentions several people (crowd/soldiers/crew/a number of people), `characters_in_scene` MUST include both "hero" and "npc". Include at least 3 concrete numbers/dates/money values across the story!
 5) ONLY DRAWABLE 3D OBJECTS: Every physical object you name in the script must map to our 3D prop catalog below so the viewer literally sees every object you speak about!
 
 Available 3D environments:
