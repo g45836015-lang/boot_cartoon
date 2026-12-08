@@ -794,6 +794,24 @@ def build_scene_plan(
     ]
 
     beats = _split_into_visual_beats(sentence_windows, word_timings, script["sentences"])
+    # v10.9: payload ENXUTO para o LLM — os arrays `words` (timestamps palavra a palavra)
+    # eram ~40% do prompt e NÃO são usados pelo diretor: o beat.text já contém as palavras
+    # faladas e o pipeline reancora startSec/endSec dos shots no final. O payload gigante
+    # dava HTTP 413 (Payload Too Large) nos modelos gpt-oss da Groq!
+    beats_for_llm = [
+        {
+            "id": b["id"],
+            "startSec": b["startSec"],
+            "endSec": b["endSec"],
+            "text": b["text"],
+            "suggested_env": b.get("suggested_env"),
+            "primary_props": b.get("primary_props") or [],
+            "characters_in_scene": b.get("characters_in_scene") or [],
+            "visual_action": b.get("visual_action", ""),
+            "number_callout": b.get("number_callout", ""),
+        }
+        for b in beats
+    ]
 
     sys_p = (
         "You are an elite Ricks-Clips 3D Visual Director. "
@@ -828,7 +846,7 @@ STRICT RULES:
 4) InfoProps: Only attach an infoProp to a beat whose own `text` actually mentions that number/date (NEVER put the same number sign on both `1/2` and `2/2` halves of one sentence!). The pipeline auto-anchors each chip to a safe per-environment position, so `position` is OPTIONAL — just provide `style`, `title`, `subtitle` and `triggerSec`. `subtitle` MUST be in language `{channel.language}`!
 
 Timed Visual Beats ({len(beats)} rapid cuts):
-{json.dumps(beats, ensure_ascii=False)}
+{json.dumps(beats_for_llm, ensure_ascii=False)}
 
 Return ONLY JSON:
 {{

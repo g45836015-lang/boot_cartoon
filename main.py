@@ -23,6 +23,7 @@ from src.llm_client import LLMClient
 from src.quality_gate_3d import evaluate_3d_short, record_leaderboard
 from src.script_writer import generate_3d_script
 from src.sfx_mixer import mix_voice_and_sfx
+from src.scene_guard import audit_script_drawable, audit_scene_plan_coverage
 from src.storyboard_director import VALID_CAMERAS, build_scene_plan
 from src.topic_engine import pick_verified_3d_topic, record_attempted_topic
 from src.voice_engine import synthesize_and_align_narration
@@ -143,6 +144,8 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
 
     print(f"[{job_id}] 2/6 Escrevendo roteiro visual (Regras 1-3: gancho, 2ª pessoa, 1 cena/frase)...")
     script = generate_3d_script(channel, topic, llm)
+    # v10.9 Camada 1: roteiro 100% desenhável — tudo que o narrador diz tem prop 3D
+    script = audit_script_drawable(script, channel, llm)
 
     print(f"[{job_id}] 3/6 Sintetizando voz + extraindo timestamps exatos palavra por palavra...")
     voice_mp3, total_dur, word_timings, sent_windows = synthesize_and_align_narration(
@@ -189,6 +192,27 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
                 break
             mix_mp3 = ENGINE_DIR / "public" / audio_rel
             mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
+
+        # v10.9 Camada 2: audit fala->cena SÓ-TEXTO antes de gastar o render (1ª tomada).
+        # Se achar violações WYHIWYS, re-coreografa (e remonta o áudio com os SFX novos).
+        if attempt == 1:
+            pre_feedback = audit_scene_plan_coverage(scene_plan, llm)
+            if pre_feedback:
+                try:
+                    scene_plan = build_scene_plan(
+                        channel=channel,
+                        script=script,
+                        audio_rel_path=audio_rel,
+                        total_duration=total_dur,
+                        word_timings=word_timings,
+                        sentence_windows=sent_windows,
+                        llm=llm,
+                        extra_guidance=pre_feedback,
+                    )
+                    mix_mp3 = ENGINE_DIR / "public" / audio_rel
+                    mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
+                except Exception as pre_exc:
+                    print(f"[{job_id}] Re-coreografia pré-render falhou ({type(pre_exc).__name__}: {pre_exc}); seguindo com o plano atual.")
 
         attempt_mp4 = out_dir / (f"{job_id}_short_3d.mp4" if attempt == 1 else f"{job_id}_short_3d_a{attempt}.mp4")
         print(f"[{job_id}] 5/6 Renderizando 3D em Three.js + Remotion ({total_dur:.1f}s @ 30fps) [tomada {attempt}/{max_attempts}]...")

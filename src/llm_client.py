@@ -77,7 +77,7 @@ class LLMClient:
                         r = requests.post(url, json=payload, timeout=60)
                         if r.status_code == 200:
                             return r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                        errors.append(f"gemini({model})={r.status_code}")
+                        errors.append(f"gemini({model})={r.status_code}:{r.text[:60]}")
                     except Exception as exc:
                         errors.append(f"gemini({model})={exc}")
 
@@ -102,7 +102,21 @@ class LLMClient:
                         )
                         if r.status_code == 200:
                             return r.json()["choices"][0]["message"]["content"]
-                        errors.append(f"groq({model})={r.status_code}")
+                        errors.append(f"groq({model})={r.status_code}:{r.text[:80]}")
+                        if r.status_code in (400, 413):
+                            # v10.9: 413=Payload Too Large / 400=pode ser o json_object não
+                            # aceito por este modelo -> repete SEM response_format
+                            # (o prompt já pede "Return ONLY JSON" explicitamente)
+                            plain = {k: v for k, v in payload.items() if k != "response_format"}
+                            r2 = requests.post(
+                                "https://api.groq.com/openai/v1/chat/completions",
+                                headers={"Authorization": f"Bearer {self.groq_key}"},
+                                json=plain,
+                                timeout=60,
+                            )
+                            if r2.status_code == 200:
+                                return r2.json()["choices"][0]["message"]["content"]
+                            errors.append(f"groq({model}#nojson)={r2.status_code}:{r2.text[:80]}")
                     except Exception as exc:
                         errors.append(f"groq({model})={exc}")
 
