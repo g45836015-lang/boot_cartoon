@@ -87,9 +87,9 @@
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
-    "title": "A guerra mais estranha do mundo: Whisky e Bandeiras! 🥃",
+    "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
-    "total_score": 90.87,
+    "total_score": 89.87,
     "approved_to_publish": false,
     "threshold": 95.0,
     "pillar_scores": {
@@ -97,24 +97,32 @@
       "visual_3d": 23.12,
       "safe_zones": 13.5,
       "audio": 14.25,
-      "story_props": 15.0
+      "story_props": 14.0
     },
     "fatal_issues": [],
     "deductions": [
-      "sequencia_longa_mesmo_cenario:7",
-      "The environment 'ocean_harbor' is used for 7 shots, which exceeds the 55% threshold for a single environment in the video.",
-      "The 'battlefield' environment is used for 7 consecutive shots, which exceeds the 3-shot limit for a single environment."
+      "placa_duplicada_consecutiva:2022",
+      "gap_visual:shot6:'bandeira'(7.6s)",
+      "The environment 'street_plaza' is used for shots 5, 6, 9, 10, which is contextually inconsistent with the 'ocean_harbor' setting of the Hans Island story.",
+      "The environment 'government_hall' is used for shots 11, 12, which is acceptable, but the transition to 'bank_counter' for shots 13-16 is a bit abrupt.",
+      "The 'mansion_exterior' environment for shots 17-18 feels slightly disconnected from the island theme."
     ],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 34.24,
+      "duration_sec": 34.65,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 115.2,
-      "wyhiwys_gaps": [],
+      "min_luma": 130.9,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 6,
+          "word": "bandeira",
+          "timeSec": 7.64
+        }
+      ],
       "has_final_cta": true,
-      "mean_volume_db": -17.3,
-      "max_volume_db": -3.0,
+      "mean_volume_db": -17.2,
+      "max_volume_db": -3.3,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
@@ -126,12 +134,69 @@
         "story_hook_and_props_score": 8.5,
         "bad_shot_ids": [],
         "issues": [
-          "The environment 'ocean_harbor' is used for 7 shots, which exceeds the 55% threshold for a single environment in the video.",
-          "The 'battlefield' environment is used for 7 consecutive shots, which exceeds the 3-shot limit for a single environment."
+          "The environment 'street_plaza' is used for shots 5, 6, 9, 10, which is contextually inconsistent with the 'ocean_harbor' setting of the Hans Island story.",
+          "The environment 'government_hall' is used for shots 11, 12, which is acceptable, but the transition to 'bank_counter' for shots 13-16 is a bit abrupt.",
+          "The 'mansion_exterior' environment for shots 17-18 feels slightly disconnected from the island theme."
         ]
       }
     },
-    "evaluated_at": "2026-12-07T22:56:42.064550+00:00",
+    "evaluated_at": "2026-12-07T23:49:21.082122+00:00",
     "label": "2026-12-07_pt_3d"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d_a2.mp4",
+    "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
+    "channel_code": "pt",
+    "total_score": 84.55,
+    "approved_to_publish": false,
+    "threshold": 95.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 22.25,
+      "safe_zones": 12.0,
+      "audio": 14.4,
+      "story_props": 10.9
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "sequencia_longa_mesmo_cenario:8",
+      "gap_visual:shot6:'bandeira'(7.6s)",
+      "Repeated the 'ocean_harbor' environment across 8 consecutive shots (shots 3 through 10), violating the maximum limit of 3 consecutive shots.",
+      "Shot 20 floating CTA sign ('INSCREVA-SE!') was spawned at ground level rather than above the character's head, causing direct visual overlap with the kinetic captions."
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 34.65,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 122.1,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 6,
+          "word": "bandeira",
+          "timeSec": 7.64
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.2,
+      "max_volume_db": -3.4,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.8,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 8.0,
+        "audio_narration_sfx_score": 9.6,
+        "story_hook_and_props_score": 7.2,
+        "bad_shot_ids": [],
+        "issues": [
+          "Repeated the 'ocean_harbor' environment across 8 consecutive shots (shots 3 through 10), violating the maximum limit of 3 consecutive shots.",
+          "Shot 20 floating CTA sign ('INSCREVA-SE!') was spawned at ground level rather than above the character's head, causing direct visual overlap with the kinetic captions."
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T00:04:05.105090+00:00",
+    "label": "2026-12-07_pt_3d_a2"
   }
 ]
