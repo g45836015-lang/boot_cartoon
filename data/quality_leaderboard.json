@@ -1,5 +1,47 @@
 [
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
+    "title": "O santuário flutuante que desafia o mar! 🌊",
+    "channel_code": "pt",
+    "total_score": 97.37,
+    "approved_to_publish": true,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 24.12,
+      "safe_zones": 15.0,
+      "audio": 14.25,
+      "story_props": 19.0
+    },
+    "fatal_issues": [],
+    "deductions": [],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 27.78,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 112.2,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.3,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.5,
+        "camera_framing_unobstructed": 9.8,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 10.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 9.5,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-08T15:28:06.876494+00:00",
+    "label": "2026-12-08_pt_3d_a3"
+  },
+  {
     "video_path": "/home/user/cartoon-3d-factory/output/2026-11-30/pt/2026-11-30_pt_short_3d.mp4",
     "title": "A guerra causada por um simples doce! 🥐🇲🇽",
     "channel_code": "pt",
@@ -87,60 +129,87 @@
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
-    "title": "O prefeito gato que governou por 20 anos! 🐱",
+    "title": "O santuário flutuante que desafia o mar! 🌊",
     "channel_code": "pt",
-    "total_score": 91.37,
+    "total_score": 91.78,
     "approved_to_publish": false,
     "threshold": 92.0,
     "pillar_scores": {
       "technical": 25.0,
-      "visual_3d": 23.12,
+      "visual_3d": 21.88,
       "safe_zones": 13.5,
-      "audio": 14.25,
-      "story_props": 15.5
+      "audio": 13.8,
+      "story_props": 17.6
     },
     "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot2:'bolo.'(2.4s)",
-      "falta_visual:shot1:bolo",
-      "falta_visual:shot9:carimbo",
-      "cenario_repetitivo:market_square(4/17)"
-    ],
+    "deductions": [],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 32.58,
+      "duration_sec": 27.78,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 110.8,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 2,
-          "word": "bolo.",
-          "timeSec": 2.37
-        }
-      ],
+      "min_luma": 111.8,
+      "wyhiwys_gaps": [],
       "has_final_cta": true,
-      "mean_volume_db": -17.0,
+      "mean_volume_db": -17.3,
       "max_volume_db": -3.6,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
-        "visual_3d_quality": 9.0,
-        "camera_framing_unobstructed": 9.5,
+        "visual_3d_quality": 8.5,
+        "camera_framing_unobstructed": 9.0,
         "no_clipping_or_broken_mesh": true,
         "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.5,
-        "story_hook_and_props_score": 8.5,
+        "audio_narration_sfx_score": 9.2,
+        "story_hook_and_props_score": 8.8,
         "bad_shot_ids": [],
-        "issues": [
-          "falta_visual:shot1:bolo",
-          "falta_visual:shot9:carimbo",
-          "cenario_repetitivo:market_square(4/17)"
-        ]
+        "issues": []
       }
     },
-    "evaluated_at": "2026-12-08T13:08:18.314389+00:00",
+    "evaluated_at": "2026-12-08T15:20:13.171086+00:00",
     "label": "2026-12-08_pt_3d_a2"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "O santuário flutuante que desafia o mar! 🌊",
+    "channel_code": "pt",
+    "total_score": 91.63,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.88,
+      "safe_zones": 14.25,
+      "audio": 13.5,
+      "story_props": 17.0
+    },
+    "fatal_issues": [],
+    "deductions": [],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 27.78,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 114.0,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.2,
+      "max_volume_db": -3.3,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.5,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 8.5,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-08T15:11:06.359298+00:00",
+    "label": "2026-12-08_pt_3d"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
@@ -199,116 +268,6 @@
     },
     "evaluated_at": "2026-12-07T23:49:21.082122+00:00",
     "label": "2026-12-07_pt_3d"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "O prefeito gato que governou por 20 anos! 🐱",
-    "channel_code": "pt",
-    "total_score": 87.68,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 22.88,
-      "safe_zones": 13.5,
-      "audio": 13.8,
-      "story_props": 12.5
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot2:'bolo.'(2.4s)",
-      "falta_visual:shot1:bolo",
-      "cenario_repetitivo:government_hall(5/17)"
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 32.58,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 110.5,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 2,
-          "word": "bolo.",
-          "timeSec": 2.37
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.0,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.8,
-        "camera_framing_unobstructed": 9.5,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.2,
-        "story_hook_and_props_score": 7.0,
-        "bad_shot_ids": [],
-        "issues": [
-          "falta_visual:shot1:bolo",
-          "cenario_repetitivo:government_hall(5/17)"
-        ]
-      }
-    },
-    "evaluated_at": "2026-12-08T13:01:02.301358+00:00",
-    "label": "2026-12-08_pt_3d"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
-    "title": "O prefeito gato que governou por 20 anos! 🐱",
-    "channel_code": "pt",
-    "total_score": 84.63,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 21.88,
-      "safe_zones": 12.75,
-      "audio": 13.5,
-      "story_props": 11.5
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot2:'bolo.'(2.4s)",
-      "falta_visual:shot1:bolo",
-      "cenario_repetitivo:government_hall(6/17)"
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 32.58,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 110.0,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 2,
-          "word": "bolo.",
-          "timeSec": 2.37
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.0,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.5,
-        "camera_framing_unobstructed": 9.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 8.5,
-        "audio_narration_sfx_score": 9.0,
-        "story_hook_and_props_score": 6.5,
-        "bad_shot_ids": [],
-        "issues": [
-          "falta_visual:shot1:bolo",
-          "cenario_repetitivo:government_hall(6/17)"
-        ]
-      }
-    },
-    "evaluated_at": "2026-12-08T13:15:06.956551+00:00",
-    "label": "2026-12-08_pt_3d_a3"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d_a2.mp4",
