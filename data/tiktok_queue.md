@@ -23,3 +23,11 @@ O país que você pode alugar por uma noite! 👑 #shorts #animacao3d #curiosida
 A guerra mais curta da história durou só 38 minutos! ⚔️ #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 4. [2026-12-08 13:15] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261208-1796735706/2026-12-08_pt_short_3d_a2.mp4
+- **Legenda (copiar/colar):**
+```
+O prefeito gato que governou por 20 anos! 🐱 #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.

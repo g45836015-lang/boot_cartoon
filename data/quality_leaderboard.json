@@ -86,6 +86,63 @@
     "label": "2026-12-01_pt_3d"
   },
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
+    "title": "O prefeito gato que governou por 20 anos! 🐱",
+    "channel_code": "pt",
+    "total_score": 91.37,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.12,
+      "safe_zones": 13.5,
+      "audio": 14.25,
+      "story_props": 15.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot2:'bolo.'(2.4s)",
+      "falta_visual:shot1:bolo",
+      "falta_visual:shot9:carimbo",
+      "cenario_repetitivo:market_square(4/17)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 32.58,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 110.8,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 2,
+          "word": "bolo.",
+          "timeSec": 2.37
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.6,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.0,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 8.5,
+        "bad_shot_ids": [],
+        "issues": [
+          "falta_visual:shot1:bolo",
+          "falta_visual:shot9:carimbo",
+          "cenario_repetitivo:market_square(4/17)"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T13:08:18.314389+00:00",
+    "label": "2026-12-08_pt_3d_a2"
+  },
+  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
@@ -145,72 +202,62 @@
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "De um clipe de papel a uma mansão! 🏠🤯",
+    "title": "O prefeito gato que governou por 20 anos! 🐱",
     "channel_code": "pt",
-    "total_score": 84.88,
+    "total_score": 87.68,
     "approved_to_publish": false,
     "threshold": 92.0,
     "pillar_scores": {
       "technical": 25.0,
-      "visual_3d": 21.88,
-      "safe_zones": 12.0,
-      "audio": 12.0,
-      "story_props": 14.0
+      "visual_3d": 22.88,
+      "safe_zones": 13.5,
+      "audio": 13.8,
+      "story_props": 12.5
     },
     "fatal_issues": [],
     "deductions": [
-      "gap_visual:shot13:'carro'(19.1s)",
-      "gap_visual:shot14:'carro'(19.1s)",
-      "falta_visual:shot3:mansión 3D gigante",
-      "falta_visual:shot5:espada sword_shield",
-      "falta_visual:shot8:computer_3d",
-      "cenario_repetitivo:street_plaza(5/16)"
+      "gap_visual:shot2:'bolo.'(2.4s)",
+      "falta_visual:shot1:bolo",
+      "cenario_repetitivo:government_hall(5/17)"
     ],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 32.45,
+      "duration_sec": 32.58,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 135.4,
+      "min_luma": 110.5,
       "wyhiwys_gaps": [
         {
-          "shot_id": 13,
-          "word": "carro",
-          "timeSec": 19.05
-        },
-        {
-          "shot_id": 14,
-          "word": "carro",
-          "timeSec": 19.05
+          "shot_id": 2,
+          "word": "bolo.",
+          "timeSec": 2.37
         }
       ],
       "has_final_cta": true,
       "mean_volume_db": -17.0,
-      "max_volume_db": -3.6,
+      "max_volume_db": -3.5,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
-        "visual_3d_quality": 8.5,
-        "camera_framing_unobstructed": 9.0,
+        "visual_3d_quality": 8.8,
+        "camera_framing_unobstructed": 9.5,
         "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 8.0,
-        "audio_narration_sfx_score": 8.0,
-        "story_hook_and_props_score": 8.5,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.2,
+        "story_hook_and_props_score": 7.0,
         "bad_shot_ids": [],
         "issues": [
-          "falta_visual:shot3:mansión 3D gigante",
-          "falta_visual:shot5:espada sword_shield",
-          "falta_visual:shot8:computer_3d",
-          "cenario_repetitivo:street_plaza(5/16)"
+          "falta_visual:shot1:bolo",
+          "cenario_repetitivo:government_hall(5/17)"
         ]
       }
     },
-    "evaluated_at": "2026-12-08T12:09:03.701228+00:00",
+    "evaluated_at": "2026-12-08T13:01:02.301358+00:00",
     "label": "2026-12-08_pt_3d"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
-    "title": "De um clipe de papel a uma mansão! 🏠🤯",
+    "title": "O prefeito gato que governou por 20 anos! 🐱",
     "channel_code": "pt",
     "total_score": 84.63,
     "approved_to_publish": false,
@@ -218,53 +265,49 @@
     "pillar_scores": {
       "technical": 25.0,
       "visual_3d": 21.88,
-      "safe_zones": 12.0,
-      "audio": 12.75,
-      "story_props": 13.0
+      "safe_zones": 12.75,
+      "audio": 13.5,
+      "story_props": 11.5
     },
     "fatal_issues": [],
     "deductions": [
-      "gap_visual:shot13:'carro'(19.1s)",
-      "gap_visual:shot14:'carro'(19.1s)",
-      "cenario_repetitivo:street_plaza(5/16)"
+      "gap_visual:shot2:'bolo.'(2.4s)",
+      "falta_visual:shot1:bolo",
+      "cenario_repetitivo:government_hall(6/17)"
     ],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 32.45,
+      "duration_sec": 32.58,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 135.0,
+      "min_luma": 110.0,
       "wyhiwys_gaps": [
         {
-          "shot_id": 13,
-          "word": "carro",
-          "timeSec": 19.05
-        },
-        {
-          "shot_id": 14,
-          "word": "carro",
-          "timeSec": 19.05
+          "shot_id": 2,
+          "word": "bolo.",
+          "timeSec": 2.37
         }
       ],
       "has_final_cta": true,
       "mean_volume_db": -17.0,
-      "max_volume_db": -3.6,
+      "max_volume_db": -3.5,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
         "visual_3d_quality": 8.5,
         "camera_framing_unobstructed": 9.0,
         "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 8.0,
-        "audio_narration_sfx_score": 8.5,
-        "story_hook_and_props_score": 8.0,
+        "safe_zone_captions_score": 8.5,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 6.5,
         "bad_shot_ids": [],
         "issues": [
-          "cenario_repetitivo:street_plaza(5/16)"
+          "falta_visual:shot1:bolo",
+          "cenario_repetitivo:government_hall(6/17)"
         ]
       }
     },
-    "evaluated_at": "2026-12-08T12:36:04.056585+00:00",
+    "evaluated_at": "2026-12-08T13:15:06.956551+00:00",
     "label": "2026-12-08_pt_3d_a3"
   },
   {
@@ -322,66 +365,5 @@
     },
     "evaluated_at": "2026-12-08T00:04:05.105090+00:00",
     "label": "2026-12-07_pt_3d_a2"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
-    "title": "De um clipe de papel a uma mansão! 🏠🤯",
-    "channel_code": "pt",
-    "total_score": 83.38,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 21.88,
-      "safe_zones": 13.5,
-      "audio": 12.0,
-      "story_props": 11.0
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot13:'carro'(19.1s)",
-      "gap_visual:shot14:'carro'(19.1s)",
-      "cenario_repetitivo:office_desk(5/16)",
-      "falta_visual:shot3:mansão"
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 32.45,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 97.5,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 13,
-          "word": "carro",
-          "timeSec": 19.05
-        },
-        {
-          "shot_id": 14,
-          "word": "carro",
-          "timeSec": 19.05
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.0,
-      "max_volume_db": -3.6,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.5,
-        "camera_framing_unobstructed": 9.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 8.0,
-        "story_hook_and_props_score": 7.0,
-        "bad_shot_ids": [],
-        "issues": [
-          "cenario_repetitivo:office_desk(5/16)",
-          "falta_visual:shot3:mansão"
-        ]
-      }
-    },
-    "evaluated_at": "2026-12-08T12:22:34.094367+00:00",
-    "label": "2026-12-08_pt_3d_a2"
   }
 ]
