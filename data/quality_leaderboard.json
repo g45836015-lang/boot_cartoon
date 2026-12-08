@@ -1,89 +1,5 @@
 [
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "O cofre mais secreto do mundo com 7.000 toneladas de ouro! 💰",
-    "channel_code": "pt",
-    "total_score": 98.02,
-    "approved_to_publish": true,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 24.12,
-      "safe_zones": 15.0,
-      "audio": 14.7,
-      "story_props": 19.2
-    },
-    "fatal_issues": [],
-    "deductions": [],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 28.22,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 93.7,
-      "wyhiwys_gaps": [],
-      "has_final_cta": true,
-      "mean_volume_db": -17.3,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 9.5,
-        "camera_framing_unobstructed": 9.8,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 10.0,
-        "audio_narration_sfx_score": 9.8,
-        "story_hook_and_props_score": 9.6,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-08T16:35:12.924498+00:00",
-    "label": "2026-12-08_pt_3d"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
-    "title": "O santuário flutuante que desafia o mar! 🌊",
-    "channel_code": "pt",
-    "total_score": 97.37,
-    "approved_to_publish": true,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 24.12,
-      "safe_zones": 15.0,
-      "audio": 14.25,
-      "story_props": 19.0
-    },
-    "fatal_issues": [],
-    "deductions": [],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 27.78,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 112.2,
-      "wyhiwys_gaps": [],
-      "has_final_cta": true,
-      "mean_volume_db": -17.3,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 9.5,
-        "camera_framing_unobstructed": 9.8,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 10.0,
-        "audio_narration_sfx_score": 9.5,
-        "story_hook_and_props_score": 9.5,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-08T15:28:06.876494+00:00",
-    "label": "2026-12-08_pt_3d_a3"
-  },
-  {
     "video_path": "/home/user/cartoon-3d-factory/output/2026-11-30/pt/2026-11-30_pt_short_3d.mp4",
     "title": "A guerra causada por um simples doce! 🥐🇲🇽",
     "channel_code": "pt",
@@ -170,48 +86,6 @@
     "label": "2026-12-01_pt_3d"
   },
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
-    "title": "O santuário flutuante que desafia o mar! 🌊",
-    "channel_code": "pt",
-    "total_score": 91.78,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 21.88,
-      "safe_zones": 13.5,
-      "audio": 13.8,
-      "story_props": 17.6
-    },
-    "fatal_issues": [],
-    "deductions": [],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 27.78,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 111.8,
-      "wyhiwys_gaps": [],
-      "has_final_cta": true,
-      "mean_volume_db": -17.3,
-      "max_volume_db": -3.6,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.5,
-        "camera_framing_unobstructed": 9.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.2,
-        "story_hook_and_props_score": 8.8,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-08T15:20:13.171086+00:00",
-    "label": "2026-12-08_pt_3d_a2"
-  },
-  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
@@ -270,6 +144,68 @@
     "label": "2026-12-07_pt_3d"
   },
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "O trem que parava por apenas UMA garota! 🚂",
+    "channel_code": "pt",
+    "total_score": 89.63,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.38,
+      "safe_zones": 13.5,
+      "audio": 14.25,
+      "story_props": 13.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot12:'carro'(23.4s)",
+      "gap_visual:shot13:'carro'(23.4s)",
+      "gap_visual:shot14:'carro'(25.6s)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 37.85,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 95.5,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 12,
+          "word": "carro",
+          "timeSec": 23.37
+        },
+        {
+          "shot_id": 13,
+          "word": "carro",
+          "timeSec": 23.37
+        },
+        {
+          "shot_id": 14,
+          "word": "carro",
+          "timeSec": 25.55
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.6,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.2,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 9.0,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-08T19:59:24.403744+00:00",
+    "label": "2026-12-08_pt_3d"
+  },
+  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d_a2.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
@@ -324,5 +260,145 @@
     },
     "evaluated_at": "2026-12-08T00:04:05.105090+00:00",
     "label": "2026-12-07_pt_3d_a2"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
+    "title": "O trem que parava por apenas UMA garota! 🚂",
+    "channel_code": "pt",
+    "total_score": 83.5,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.25,
+      "safe_zones": 14.25,
+      "audio": 13.5,
+      "story_props": 9.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot12:'carro'(23.4s)",
+      "gap_visual:shot13:'carro'(23.4s)",
+      "gap_visual:shot14:'carro'(25.6s)",
+      "cenario_repetitivo:vault_room(7/19)",
+      "falta_visual:shot1:cash_bundle",
+      "falta_visual:shot5:computer_3d",
+      "falta_visual:shot7:briefcase"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 37.85,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 92.1,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 12,
+          "word": "carro",
+          "timeSec": 23.37
+        },
+        {
+          "shot_id": 13,
+          "word": "carro",
+          "timeSec": 23.37
+        },
+        {
+          "shot_id": 14,
+          "word": "carro",
+          "timeSec": 25.55
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.0,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.5,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 7.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "cenario_repetitivo:vault_room(7/19)",
+          "falta_visual:shot1:cash_bundle",
+          "falta_visual:shot5:computer_3d",
+          "falta_visual:shot7:briefcase"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T20:17:31.939717+00:00",
+    "label": "2026-12-08_pt_3d_a3"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
+    "title": "O trem que parava por apenas UMA garota! 🚂",
+    "channel_code": "pt",
+    "total_score": 81.75,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.25,
+      "safe_zones": 13.5,
+      "audio": 13.5,
+      "story_props": 8.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot12:'carro'(23.4s)",
+      "gap_visual:shot13:'carro'(23.4s)",
+      "gap_visual:shot14:'carro'(25.6s)",
+      "cenario_repetitivo:vault_room(7/19)",
+      "falta_visual:shot7:estudante",
+      "falta_visual:shot12:carro/trem"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 37.85,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 92.1,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 12,
+          "word": "carro",
+          "timeSec": 23.37
+        },
+        {
+          "shot_id": 13,
+          "word": "carro",
+          "timeSec": 23.37
+        },
+        {
+          "shot_id": 14,
+          "word": "carro",
+          "timeSec": 25.55
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.0,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 6.5,
+        "bad_shot_ids": [],
+        "issues": [
+          "cenario_repetitivo:vault_room(7/19)",
+          "falta_visual:shot7:estudante",
+          "falta_visual:shot12:carro/trem"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T20:08:32.658803+00:00",
+    "label": "2026-12-08_pt_3d_a2"
   }
 ]
