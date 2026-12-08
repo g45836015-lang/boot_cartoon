@@ -39,3 +39,11 @@ O prefeito gato que governou por 20 anos! 🐱 #shorts #animacao3d #curiosidades
 O santuário flutuante que desafia o mar! 🌊 #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 6. [2026-12-08 16:35] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261208-1796747712/2026-12-08_pt_short_3d.mp4
+- **Legenda (copiar/colar):**
+```
+O cofre mais secreto do mundo com 7.000 toneladas de ouro! 💰 #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.

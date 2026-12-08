@@ -1,5 +1,47 @@
 [
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "O cofre mais secreto do mundo com 7.000 toneladas de ouro! 💰",
+    "channel_code": "pt",
+    "total_score": 98.02,
+    "approved_to_publish": true,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 24.12,
+      "safe_zones": 15.0,
+      "audio": 14.7,
+      "story_props": 19.2
+    },
+    "fatal_issues": [],
+    "deductions": [],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 28.22,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 93.7,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.3,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.5,
+        "camera_framing_unobstructed": 9.8,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 10.0,
+        "audio_narration_sfx_score": 9.8,
+        "story_hook_and_props_score": 9.6,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-08T16:35:12.924498+00:00",
+    "label": "2026-12-08_pt_3d"
+  },
+  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
     "title": "O santuário flutuante que desafia o mar! 🌊",
     "channel_code": "pt",
@@ -168,48 +210,6 @@
     },
     "evaluated_at": "2026-12-08T15:20:13.171086+00:00",
     "label": "2026-12-08_pt_3d_a2"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "O santuário flutuante que desafia o mar! 🌊",
-    "channel_code": "pt",
-    "total_score": 91.63,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 21.88,
-      "safe_zones": 14.25,
-      "audio": 13.5,
-      "story_props": 17.0
-    },
-    "fatal_issues": [],
-    "deductions": [],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 27.78,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 114.0,
-      "wyhiwys_gaps": [],
-      "has_final_cta": true,
-      "mean_volume_db": -17.2,
-      "max_volume_db": -3.3,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.5,
-        "camera_framing_unobstructed": 9.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.5,
-        "audio_narration_sfx_score": 9.0,
-        "story_hook_and_props_score": 8.5,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-08T15:11:06.359298+00:00",
-    "label": "2026-12-08_pt_3d"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
