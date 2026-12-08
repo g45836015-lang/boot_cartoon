@@ -205,6 +205,10 @@ export function buildSceneProp(
   const goldMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.18, metalness: 0.88 });
   const cheeseMat = new THREE.MeshStandardMaterial({ color: spec.color || '#f59e0b', roughness: 0.45 });
   const woodMat = new THREE.MeshStandardMaterial({ color: '#8b5a2b', roughness: 0.58 });
+  // v10.17.1: `sc` declarado ANTES do switch — cases (custom_3d) precisam escrever nele.
+  // Estava depois: atribuição no case dava TDZ ReferenceError ('Cannot access sc before
+  // initialization') e derrubava o render no frame 1 (run 48123242980)!
+  let sc = spec.scale ?? 1;
 
   switch (spec.type) {
     case 'cheese_wheel': {
@@ -946,7 +950,6 @@ export function buildSceneProp(
     );
   }
   g.rotation.y = spec.rotationY ?? 0;
-  let sc = spec.scale ?? 1;
   // v10.16 item 2: POP-IN elástico UNIVERSAL sincronizado ao triggerSec — 0 -> 1.15 -> 1.0
   // em 0.35s para TODO prop (antes só o bounce_in animava; os outros apareciam já prontos)
   const POP_DUR = 0.35;

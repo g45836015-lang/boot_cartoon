@@ -479,6 +479,27 @@ def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[s
     return probs
 
 
+def _cap_custom_hero(shots: List[Dict[str, Any]], max_hero: int = 3) -> None:
+    """v10.17.1: teto GLOBAL do custom_3d (objeto-herói) — máximo `max_hero` por vídeo.
+    Roteirista que spamma 22/22 (run 48123242980) é aparado aqui: mantém os shots onde
+    a fala cita a etiqueta do objeto; senão os primeiros."""
+    custom_idx = [i for i, s in enumerate(shots) for p in (s.get("props") or []) if p.get("type") == "custom_3d"]
+    if len(custom_idx) <= max_hero:
+        return
+    labels = set()
+    for s in shots:
+        for p in (s.get("props") or []):
+            if p.get("type") == "custom_3d" and p.get("label"):
+                labels.add(str(p["label"]).lower()[:5])
+    ranked = []
+    for i in custom_idx:
+        txt = str(shots[i].get("narrationText", "")).lower()
+        ranked.append((0 if any(l and l in txt for l in labels) else 1, i))
+    drop = {i for _, i in sorted(ranked)[max_hero:]}
+    for i in drop:
+        shots[i]["props"] = [p for p in (shots[i].get("props") or []) if p.get("type") != "custom_3d"]
+
+
 def _validate_and_fix_geometry(shots: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     # Evita flicker visual de 1 beat (A -> B -> A) quando B não exige cenário exclusivo
     for idx in range(1, len(shots) - 1):
@@ -1311,6 +1332,7 @@ Return ONLY JSON:
         _inject_literal_visuals(shots[i], b, story_ctx)
         _bind_prop_triggers(b, shots[i])
     shots = _diversify_fillers(shots)
+    _cap_custom_hero(shots)
     # v10.17 ITEM 3/4 — FINALIZAÇÃO: ids de props, âncoras de multidão, saneamento
     # e enquadramento por escala (grupo grande/objeto grande -> câmera aberta)
     for s in shots:
