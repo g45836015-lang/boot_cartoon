@@ -30,7 +30,7 @@ concurrency:
 jobs:
   produce-3d-short:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -94,7 +94,8 @@ jobs:
           GITHUB_PUBLISH_REPO: ${{ github.repository }}
           MIN_PUBLISH_QUALITY_SCORE: "92.0"
           MIN_FALLBACK_PUBLISH_SCORE: "88.0"
-          MAX_PUBLISH_ATTEMPTS: "2"
+          MAX_PUBLISH_ATTEMPTS: "3"
+          EXCELLENT_SCORE: "95.0"
         run: python3 main.py --channel ${{ matrix.channel }} ${{ github.event.inputs.force == 'true' && '--force' || '' }}
 
       - name: Upload 3D Short artifact (preview)

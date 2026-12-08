@@ -164,8 +164,9 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     mix_mp3 = ENGINE_DIR / "public" / audio_rel
     mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
 
-    max_attempts = max(1, int(os.getenv("MAX_PUBLISH_ATTEMPTS", "2")))
+    max_attempts = max(1, int(os.getenv("MAX_PUBLISH_ATTEMPTS", "3")))
     fallback_floor = float(os.getenv("MIN_FALLBACK_PUBLISH_SCORE", "88.0"))
+    excellent_score = float(os.getenv("EXCELLENT_SCORE", "95.0"))
     attempt_scores: Dict[str, float] = {}
     best_report, best_mp4, best_plan, audit_feedback = None, None, None, ""
 
@@ -226,16 +227,14 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         attempt_scores[str(attempt_mp4)] = report.total_score
         if best_report is None or report.total_score > best_report.total_score:
             best_report, best_mp4, best_plan = report, attempt_mp4, scene_plan
-        if report.approved_to_publish:
-            break
-        if report.total_score >= fallback_floor:
-            # v10.5: já está no piso aceitável -> publica ESTA tomada. Não gera 2º vídeo
-            # quase igual (economiza ~11 min e o artifact fica só com o que será postado).
-            print(f"[{job_id}] Nota {report.total_score:.2f} já está acima do piso {fallback_floor:.0f}: publicando esta tomada (sem nova tomada).")
+        if report.total_score >= excellent_score:
+            # v10.6: tomada EXCELENTE -> para por aqui. Acima deste nível, tentativas
+            # extras raramente superam a atual (retornos decrescentes); economiza ~11 min cada.
+            print(f"[{job_id}] Nota {report.total_score:.2f} >= {excellent_score:.0f} (excelente): publicando esta tomada.")
             break
         audit_feedback = _build_gate_feedback(report)
         if attempt < max_attempts:
-            print(f"[{job_id}] Nota {report.total_score:.2f} < piso {fallback_floor:.0f}: preparando nova tomada com correções dirigidas...")
+            print(f"[{job_id}] Nota {report.total_score:.2f} < {excellent_score:.0f}: gerando a tomada {attempt + 1}/{max_attempts} para buscar o melhor vídeo possível...")
 
     if best_report is None or best_mp4 is None:
         raise RuntimeError(f"[{job_id}] Nenhuma tomada foi auditada com sucesso.")
@@ -256,9 +255,9 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     # mantém todos os MP4s no artifact para revisão manual.
     if publicar:
         for mp4_path, sc in list(attempt_scores.items()):
-            if mp4_path != str(out_mp4) and sc < fallback_floor:
+            if mp4_path != str(out_mp4):
                 Path(mp4_path).unlink(missing_ok=True)
-                print(f"[{job_id}] MP4 rejeitado removido do artifact ({sc:.2f} < piso {fallback_floor:.0f}): {Path(mp4_path).name}")
+                print(f"[{job_id}] Tomada não-publicada removida do artifact (nota {sc:.2f}): {Path(mp4_path).name}")
 
     yt_id = ""
     social_ids: Dict[str, str] = {}
