@@ -48,7 +48,7 @@ def _load_attempted_topics() -> List[str]:
         return []
 
 
-def record_attempted_topic(topic_key: str, channel_code: str, best_score: float) -> None:
+def record_attempted_topic(topic_key: str, channel_code: str, best_score: float, title: str = "") -> None:
     """Marca um tema como TENTADO (run terminou sem publicar) para não repetir história amanhã."""
     tkey = str(topic_key or "").strip().lower()
     if not tkey:
@@ -63,11 +63,57 @@ def record_attempted_topic(topic_key: str, channel_code: str, best_score: float)
         "attempted_at": datetime.now(timezone.utc).isoformat(),
         "channel": channel_code,
         "topic_key": tkey,
+        "title": str(title or ""),
         "best_score": round(float(best_score), 2),
         "status": "blocked",
     })
     ATTEMPTED_TOPICS_FILE.parent.mkdir(parents=True, exist_ok=True)
     ATTEMPTED_TOPICS_FILE.write_text(json.dumps(items[-500:], indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+# ── v10.4: dedup SEMÂNTICO de histórias ──────────────────────────────────────────────
+# topic_key diferente NÃO garante história diferente (ex.: whisky_war_hans_island vs
+# whisky_war_canada_denmark = a MESMA guerra do uísque!). Compara títulos por palavras
+# significativas: 2+ palavras em comum OU >60% de sobreposição = história repetida.
+_STOP_TITLES = {
+    "the", "a", "an", "of", "in", "on", "for", "and", "why", "how", "what", "when",
+    "over", "to", "from", "with", "by", "at", "is", "was", "that", "this", "it", "its",
+    "his", "her", "their", "de", "da", "do", "dos", "das", "uma", "um", "que", "por",
+    "para", "com", "como", "onde", "quando", "story", "historia", "história", "years",
+}
+
+
+def _load_past_story_titles() -> List[str]:
+    titles: List[str] = []
+    for f in (POSTED_HISTORY_FILE, ATTEMPTED_TOPICS_FILE):
+        if not f.exists():
+            continue
+        try:
+            items = json.loads(f.read_text(encoding="utf-8"))
+            for x in (items if isinstance(items, list) else []):
+                if not isinstance(x, dict):
+                    continue
+                t = str(x.get("title", "")).strip()
+                if not t:
+                    # attempted antigos não têm título: usa o topic_key como pseudo-título
+                    t = str(x.get("topic_key", "")).replace("_", " ").strip()
+                if t:
+                    titles.append(t)
+        except Exception:
+            continue
+    return titles
+
+
+def _sig_tokens(text: str) -> set:
+    return set(re.findall(r"[a-zà-ú]{3,}", text.lower())) - _STOP_TITLES
+
+
+def _titles_overlap(a: str, b: str) -> bool:
+    ta, tb = _sig_tokens(a), _sig_tokens(b)
+    if not ta or not tb:
+        return False
+    common = ta & tb
+    return len(common) >= 2 or (len(common) / min(len(ta), len(tb))) >= 0.6
 
 
 def _ddg_fact_lookup(query: str) -> str:
@@ -91,6 +137,7 @@ def _ddg_fact_lookup(query: str) -> str:
 
 def pick_verified_3d_topic(channel: Channel3DConfig, llm: LLMClient) -> Dict[str, Any]:
     past = set(_load_past_topics()) | set(_load_attempted_topics())
+    past_titles = _load_past_story_titles()
     strat = load_strategy().get("channels", {}).get(channel.code, {})
     winning_angles = strat.get("winning_angles") or ["weird economics & hidden vaults", "bizarre historical deals", "money & surprising records"]
 
@@ -103,6 +150,8 @@ def pick_verified_3d_topic(channel: Channel3DConfig, llm: LLMClient) -> Dict[str
 Channel language: {channel.language_name}
 Top performing angles: {winning_angles}
 Already covered topics (NEVER repeat these): {list(past)[-30:]}
+Previous story titles (pick a COMPLETELY DIFFERENT story — different event, country, era; NEVER a variation/remake of these):
+{past_titles[-25:]}
 Example inspiration pool (pick one unused or invent an equally strong real verifiable fact):
 {SEED_IDEAS}
 
@@ -114,7 +163,19 @@ Return ONLY this JSON:
   "core_facts": ["fact 1 with exact number", "fact 2 with physical objects", "fact 3 with payoff twist"]
 }}
 """
-    picked = llm.chat_json(sys_p, user_p, temperature=0.7)
+    picked: Dict[str, Any] = {}
+    for pick_try in range(2):  # v10.4: se a história escolhida for parecida com uma anterior, sorteia de novo
+        picked = llm.chat_json(sys_p, user_p, temperature=0.7)
+        new_title = str(picked.get("title_en", ""))
+        parecido = next((t for t in past_titles if _titles_overlap(new_title, t)), "")
+        if not parecido:
+            break
+        if pick_try == 0:
+            print(f"[topic] História '{new_title}' é parecida com '{parecido}'; sorteando outra...")
+            user_p += (
+                f"\n\nSTRICT: '{new_title}' is TOO SIMILAR to a previous story ('{parecido}'). "
+                "Pick a COMPLETELY different event, country and era."
+            )
     tkey = re.sub(r"[^a-z0-9_]+", "_", str(picked.get("topic_key", "curiosity")).lower()).strip("_")
     if tkey in past:
         tkey = f"{tkey}_v2"

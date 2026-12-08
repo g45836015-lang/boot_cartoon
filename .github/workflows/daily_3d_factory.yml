@@ -92,7 +92,9 @@ jobs:
           IG_USER_ID_PT: ${{ secrets.IG_USER_ID_PT }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_PUBLISH_REPO: ${{ github.repository }}
-          MIN_PUBLISH_QUALITY_SCORE: "95.0"
+          MIN_PUBLISH_QUALITY_SCORE: "92.0"
+          MIN_FALLBACK_PUBLISH_SCORE: "88.0"
+          MAX_PUBLISH_ATTEMPTS: "2"
         run: python3 main.py --channel ${{ matrix.channel }} ${{ github.event.inputs.force == 'true' && '--force' || '' }}
 
       - name: Upload 3D Short artifact (preview)

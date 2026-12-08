@@ -238,7 +238,14 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
 
     yt_id = ""
     social_ids: Dict[str, str] = {}
-    if report.approved_to_publish:
+    # Política de publicação em degraus: meta 92 (gate) -> publica; se não bater a meta,
+    # mas a melhor tomada >= piso (88), PUBLICA MESMO ASSIM — o canal nunca fica sem vídeo.
+    # Abaixo do piso, não publica (protege o canal de lixo) e o tema nunca se repete.
+    fallback_floor = float(os.getenv("MIN_FALLBACK_PUBLISH_SCORE", "88.0"))
+    publicar = bool(report.approved_to_publish or report.total_score >= fallback_floor)
+    if publicar and not report.approved_to_publish:
+        print(f"[{job_id}] PISO DE QUALIDADE: nota {report.total_score:.2f} >= piso {fallback_floor:.0f} (meta {MIN_PUBLISH_QUALITY_SCORE:.0f} não batida) — publicando a melhor tomada para o canal não ficar sem vídeo.")
+    if publicar:
         yt_id = upload_3d_short(
             channel=channel,
             video_path=out_mp4,
@@ -259,6 +266,7 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             "topic_key": topic.get("topic_key", ""),
             "title": script.get("youtube_title", ""),
             "score": report.total_score,
+            "fallback": not report.approved_to_publish,
             "yt_video_id": yt_id,
             "tiktok_publish_id": social_ids.get("tiktok", ""),
             "instagram_post_id": social_ids.get("instagram", ""),
@@ -266,11 +274,11 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     else:
         # Tema tentado mas não publicado: registra para NUNCA repetir a mesma história amanhã
         try:
-            record_attempted_topic(str(topic.get("topic_key", "")), channel.code, float(report.total_score))
+            record_attempted_topic(str(topic.get("topic_key", "")), channel.code, float(report.total_score), str(topic.get("title_en", "")))
             print(f"[{job_id}] Tema '{topic.get('topic_key', '')}' registrado como tentado (não será repetido).")
         except Exception as att_exc:
             print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
-        print(f"[{job_id}] PUBLICAÇÃO BLOQUEADA! Melhor nota {report.total_score:.2f} <= {MIN_PUBLISH_QUALITY_SCORE:.0f} após {max_attempts} tomada(s). O(s) MP4(s) e os quality_report_a*.json estão no artifact para revisão.")
+        print(f"[{job_id}] PUBLICAÇÃO BLOQUEADA! Melhor nota {report.total_score:.2f} < piso {fallback_floor:.0f} após {max_attempts} tomada(s). Canal sem vídeo neste dia (proteção contra conteúdo ruim). O(s) MP4(s) estão no artifact para revisão.")
 
     mix_mp3.unlink(missing_ok=True)
     shutil.rmtree(work_dir, ignore_errors=True)

@@ -446,6 +446,17 @@ def _validate_and_fix_geometry(shots: List[Dict[str, Any]]) -> List[Dict[str, An
                         chars[0]["gesture"] = cand
                         break
 
+    # v10.4: placa com MESMO título em shots consecutivos = desconto "placa_duplicada_consecutiva"
+    # (ex.: "2022" repetido em dois cortes seguidos). Fica só na PRIMEIRA aparição.
+    for i in range(1, len(shots)):
+        prev_titles = {str(ip.get("title", "")).strip().upper() for ip in (shots[i - 1].get("infoProps") or []) if isinstance(ip, dict)}
+        if not prev_titles:
+            continue
+        cur = [ip for ip in (shots[i].get("infoProps") or []) if isinstance(ip, dict)]
+        kept = [ip for ip in cur if str(ip.get("title", "")).strip().upper() not in prev_titles]
+        if len(kept) != len(cur):
+            shots[i]["infoProps"] = kept
+
     return shots
 
 
@@ -877,12 +888,40 @@ Return ONLY JSON:
     shots = _validate_and_fix_geometry(shots)
     # Limita mesma environment a no máximo 3 beats consecutivos (quebra monotonia se LLM insistir)
     consec = 1
+    # v10.4: alternativas coerentes por cenário (trocar por env "vizinho" da história,
+    # não por um cenário aleatório que pareça desconexo para o auditor)
+    ALT_ENVS = {
+        "ocean_harbor": ["government_hall", "bank_counter", "market_square"],
+        "street_plaza": ["bank_counter", "government_hall", "market_square"],
+        "market_square": ["street_plaza", "bank_counter", "government_hall"],
+        "government_hall": ["market_square", "bank_counter", "street_plaza"],
+        "bank_counter": ["government_hall", "market_square", "street_plaza"],
+        "vault_room": ["bank_counter", "government_hall", "market_square"],
+        "mansion_exterior": ["street_plaza", "bank_counter", "government_hall"],
+        "underground_mine": ["vault_room", "bank_counter", "market_square"],
+        "battlefield": ["government_hall", "market_square", "street_plaza"],
+        "office_desk": ["bank_counter", "government_hall", "street_plaza"],
+        "factory_floor": ["market_square", "street_plaza", "bank_counter"],
+        "palace_throne": ["government_hall", "market_square", "street_plaza"],
+        "bakery_shop": ["market_square", "street_plaza", "bank_counter"],
+        "city_rooftop": ["street_plaza", "office_desk", "bank_counter"],
+        "stage_spotlight": ["street_plaza", "market_square", "government_hall"],
+        "space_launch": ["office_desk", "government_hall", "street_plaza"],
+    }
+    SEA_WORDS = ("mar ", "mar,", "mar.", "oceano", "navio", "frota", "barco", "ilha", "praia", "porto", "sea ", "ocean", "ship", "fleet", "island", "harbor")
     for i in range(1, len(shots)):
         if shots[i].get("environment") == shots[i - 1].get("environment"):
             consec += 1
             if consec > 3:
-                alt_env = beats[i].get("suggested_env")
-                if alt_env in VALID_ENVS and alt_env != shots[i]["environment"]:
+                alt_env = beats[i].get("suggested_env") if i < len(beats) else ""
+                if alt_env == shots[i]["environment"] or alt_env not in VALID_ENVS:
+                    alts = ALT_ENVS.get(shots[i]["environment"], ["street_plaza", "bank_counter", "government_hall"])
+                    alt_env = alts[(i // 4) % len(alts)]
+                # WYHIWYS vence: se o beat FALA literalmente do cenário (ex.: mar/navio na
+                # história da ilha), NÃO tirar do ambiente literal neste beat
+                txt_i = str(shots[i].get("narrationText", "")).lower()
+                literal_here = shots[i]["environment"] == "ocean_harbor" and any(k in txt_i for k in SEA_WORDS)
+                if alt_env in VALID_ENVS and alt_env != shots[i]["environment"] and not literal_here:
                     shots[i]["environment"] = alt_env
                     consec = 1
         else:
