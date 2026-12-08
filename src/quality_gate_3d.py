@@ -83,7 +83,7 @@ def _acoustics(video_path: Path, out_mp3: Path) -> Dict[str, Any]:
     }
 
 
-GEMINI_MODELS = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite-preview", "gemini-3-flash-preview")
+GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-flash-latest")
 AUDIT_TIMEOUT = 120  # multimodal (contact sheet + áudio) pode demorar; 75s dava ReadTimeout em produção
 
 
@@ -121,7 +121,9 @@ def _post_audit_with_retries(prompt: str, payload_builder) -> Dict[str, Any]:
                     "https://api.groq.com/openai/v1/chat/completions",
                     headers={"Authorization": f"Bearer {groq_key}"},
                     json={
-                        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+                        # v10.7: llama-4-scout foi DESLIGADO pela Groq (17/07/2026);
+                        # qwen3.8-27b é o multimodal de produção atual
+                        "model": "qwen/qwen3.8-27b",
                         "messages": [{"role": "user", "content": [
                             {"type": "text", "text": prompt},
                             {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
@@ -138,6 +140,30 @@ def _post_audit_with_retries(prompt: str, payload_builder) -> Dict[str, Any]:
             except (requests.Timeout, requests.ConnectionError) as exc:
                 last_err = exc
                 _t.sleep(8)
+        # v10.7 último recurso: auditoria SÓ-TEXTO (sem imagem) — melhor degradar
+        # a nota do que perder o vídeo renderizado
+        try:
+            rg = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {groq_key}"},
+                json={
+                    "model": "openai/gpt-oss-120b",
+                    "messages": [{"role": "user", "content": prompt + (
+                        "\n\nATENÇÃO: a imagem do contact sheet NÃO está disponível nesta tentativa. "
+                        "Audite apenas o que for avaliável pela timeline de shots do prompt "
+                        "(sincronia texto-cena, consistência de cenários, ritmo). Para o que exigir a "
+                        "imagem, inclua em \"issues\" itens com o prefixo 'image_unavailable:'."
+                    )}],
+                    "response_format": {"type": "json_object"},
+                    "temperature": 0.0,
+                },
+                timeout=AUDIT_TIMEOUT,
+            )
+            if rg.status_code == 200:
+                return json.loads(rg.json()["choices"][0]["message"]["content"])
+            last_err = RuntimeError(f"Groq text-only: HTTP {rg.status_code} {rg.text[:120]}")
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            last_err = exc
     raise last_err or RuntimeError("Audit sem provedor configurado (GEMINI_API_KEY/GROQ_API_KEY ausentes).")
 
 

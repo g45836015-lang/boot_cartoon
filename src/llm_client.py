@@ -1,7 +1,8 @@
 import json
 import os
 import re
-from typing import Any, Dict, Optional
+import time
+from typing import Any, Dict
 
 import requests
 
@@ -18,6 +19,21 @@ def _extract_json(text: str) -> Any:
         if m:
             return json.loads(m.group(1))
         raise
+
+
+# v10.7 (dez/2026): os modelos antigos foram APOSENTADOS pelos provedores
+# (gemini-2.5-flash -> 404; llama-3.3/llama-4-scout -> desligados pela Groq).
+# Lista atual = só modelos de PRODUÇÃO do plano gratuito:
+# - gemini-3.5-flash-lite e gemini-3.1-flash-lite: 500 req/DIA (cavalo de batalha)
+# - gemini-3.8-flash: o mais capaz, mas 20 req/dia -> só como reforço
+# - gemini-flash-latest: alias que acompanha a última versão estável
+GEMINI_TEXT_MODELS = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+)
+GROQ_TEXT_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 
 
 class LLMClient:
@@ -39,70 +55,76 @@ class LLMClient:
         json_mode: bool = False,
     ) -> str:
         errors = []
+        # v10.7: 3 rodadas com espera entre elas — uma tempestade momentânea de
+        # 429/503/instabilidade NÃO pode matar o run no passo 1/6
+        for llm_round in range(3):
+            if llm_round:
+                time.sleep(45 * llm_round)  # 45s depois da 1ª, 90s depois da 2ª
+                errors.append(f"--rodada {llm_round + 1}--")
 
-        if self.gemini_key:
-            for model in ("gemini-2.5-flash", "gemini-flash-latest", "gemini-3.1-flash-lite-preview", "gemini-3-flash-preview"):
-                try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.gemini_key}"
-                    gen_cfg: Dict[str, Any] = {"temperature": temperature}
-                    if json_mode:
-                        gen_cfg["response_mime_type"] = "application/json"
-                    payload = {
-                        "systemInstruction": {"parts": [{"text": system_prompt}]},
-                        "contents": [{"parts": [{"text": user_prompt}]}],
-                        "generationConfig": gen_cfg,
-                    }
-                    r = requests.post(url, json=payload, timeout=60)
-                    if r.status_code == 200:
-                        return r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    errors.append(f"gemini({model})={r.status_code}")
-                except Exception as exc:
-                    errors.append(f"gemini({model})={exc}")
+            if self.gemini_key:
+                for model in GEMINI_TEXT_MODELS:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.gemini_key}"
+                        gen_cfg: Dict[str, Any] = {"temperature": temperature}
+                        if json_mode:
+                            gen_cfg["response_mime_type"] = "application/json"
+                        payload = {
+                            "systemInstruction": {"parts": [{"text": system_prompt}]},
+                            "contents": [{"parts": [{"text": user_prompt}]}],
+                            "generationConfig": gen_cfg,
+                        }
+                        r = requests.post(url, json=payload, timeout=60)
+                        if r.status_code == 200:
+                            return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                        errors.append(f"gemini({model})={r.status_code}")
+                    except Exception as exc:
+                        errors.append(f"gemini({model})={exc}")
 
-        if self.groq_key:
-            for model in ("llama-3.3-70b-versatile", "meta-llama/llama-4-scout-17b-16e-instruct"):
+            if self.groq_key:
+                for model in GROQ_TEXT_MODELS:
+                    try:
+                        payload = {
+                            "model": model,
+                            "messages": [
+                                {"role": "system", "content": system_prompt},
+                                {"role": "user", "content": user_prompt},
+                            ],
+                            "temperature": temperature,
+                        }
+                        if json_mode:
+                            payload["response_format"] = {"type": "json_object"}
+                        r = requests.post(
+                            "https://api.groq.com/openai/v1/chat/completions",
+                            headers={"Authorization": f"Bearer {self.groq_key}"},
+                            json=payload,
+                            timeout=60,
+                        )
+                        if r.status_code == 200:
+                            return r.json()["choices"][0]["message"]["content"]
+                        errors.append(f"groq({model})={r.status_code}")
+                    except Exception as exc:
+                        errors.append(f"groq({model})={exc}")
+
+            if self.cf_account and self.cf_token:
                 try:
-                    payload = {
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
-                        ],
-                        "temperature": temperature,
-                    }
-                    if json_mode:
-                        payload["response_format"] = {"type": "json_object"}
+                    url = f"https://api.cloudflare.com/client/v4/accounts/{self.cf_account}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast"
                     r = requests.post(
-                        "https://api.groq.com/openai/v1/chat/completions",
-                        headers={"Authorization": f"Bearer {self.groq_key}"},
-                        json=payload,
+                        url,
+                        headers={"Authorization": f"Bearer {self.cf_token}"},
+                        json={
+                            "messages": [
+                                {"role": "system", "content": system_prompt},
+                                {"role": "user", "content": user_prompt},
+                            ],
+                            "temperature": temperature,
+                        },
                         timeout=60,
                     )
                     if r.status_code == 200:
-                        return r.json()["choices"][0]["message"]["content"]
-                    errors.append(f"groq({model})={r.status_code}")
+                        return r.json()["result"]["response"]
+                    errors.append(f"cf={r.status_code}")
                 except Exception as exc:
-                    errors.append(f"groq({model})={exc}")
-
-        if self.cf_account and self.cf_token:
-            try:
-                url = f"https://api.cloudflare.com/client/v4/accounts/{self.cf_account}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-                r = requests.post(
-                    url,
-                    headers={"Authorization": f"Bearer {self.cf_token}"},
-                    json={
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
-                        ],
-                        "temperature": temperature,
-                    },
-                    timeout=60,
-                )
-                if r.status_code == 200:
-                    return r.json()["result"]["response"]
-                errors.append(f"cf={r.status_code}")
-            except Exception as exc:
-                errors.append(f"cf={exc}")
+                    errors.append(f"cf={exc}")
 
         raise RuntimeError(f"Nenhum provedor LLM disponível respondeu ({', '.join(errors)})")
