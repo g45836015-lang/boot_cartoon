@@ -294,7 +294,16 @@ export function buildCharacter3D(spec: CharacterSpec): RiggedCharacter {
   // Tons de pele humanos quentes e estilizados (com contraste natural entre personagens)
   const defaultSkin = spec.id === 'npc' ? '#dfaa84' : '#f6c7a8';
   const skinColor = spec.skinColor || defaultSkin;
-  const shirtColor = spec.shirtColor || '#22c55e';
+  // v10.18 (5): cor da roupa mapeada ao PAPEL (estudante, ferroviário, diretor...)
+  const _roleKey = String(spec.role || '').toLowerCase();
+  const _ROLE_SHIRTS: Record<string, string> = {
+    estudante: '#2563eb', student: '#2563eb', aluna: '#2563eb',
+    ferroviario: '#0f766e', 'railway worker': '#0f766e', maquinista: '#0f766e', engineer: '#0f766e',
+    diretor: '#1e293b', director: '#1e293b', principal: '#1e293b', oficial: '#334155', official: '#334155',
+    'cheese maker': '#f59e0b', padeiro: '#d97706', baker: '#d97706', mercador: '#b45309', merchant: '#b45309',
+  };
+  const _roleShirt = Object.keys(_ROLE_SHIRTS).find((k) => _roleKey.includes(k));
+  const shirtColor = (_roleShirt ? _ROLE_SHIRTS[_roleShirt] : undefined) || spec.shirtColor || '#22c55e';
   const pantsColor = spec.pantsColor || '#1e293b';
   const acc = new Set(spec.accessories || []);
   const outfitStyle = normalizeOutfitStyle(spec.outfitStyle as string, acc);
@@ -558,6 +567,9 @@ export function buildCharacter3D(spec: CharacterSpec): RiggedCharacter {
   // Cabelo esculpido (casca estilizada atrás + mechas/franja na frente!)
   const hairColor = spec.id === 'npc' ? '#27272a' : '#3b2416';
   const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.58 });
+  // v10.18 (5): variedade — cabelo longo/rabo de cavalo para papéis femininos
+  const _roleLow = String(spec.role || '').toLowerCase();
+  const isFemale = /estudante|student|menina|girl|mulher|woman|female|professora|teacher|rainha|queen|princesa|princess|senhora|dama/.test(_roleLow);
 
   if (!acc.has('beret') && !acc.has('crown') && !acc.has('chef_hat') && !acc.has('hard_hat') && !acc.has('cap')) {
     // Calota traseira + topo estilizado + mechas frontais
@@ -569,6 +581,22 @@ export function buildCharacter3D(spec: CharacterSpec): RiggedCharacter {
     hairCap.position.set(0, 0.03, -0.04);
     hairCap.castShadow = true;
     headGroup.add(hairCap);
+
+    if (isFemale) {
+      // v10.18 (5): cabelo comprido + rabos de cavalo laterais
+      const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), hairMat);
+      backHair.scale.set(1.0, 1.3, 0.72);
+      backHair.position.set(0, -0.03, -0.11);
+      headGroup.add(backHair);
+      const tailGeo = new THREE.SphereGeometry(0.068, 8, 8);
+      const tailL = new THREE.Mesh(tailGeo, hairMat);
+      tailL.scale.set(1, 1.8, 1);
+      tailL.position.set(-0.17, -0.05, -0.05);
+      const tailR = new THREE.Mesh(tailGeo, hairMat);
+      tailR.scale.set(1, 1.8, 1);
+      tailR.position.set(0.17, -0.05, -0.05);
+      headGroup.add(tailL, tailR);
+    }
 
     for (const [hx, hy, hz, r, sx, sy, sz, rz] of [
       [-0.14, 0.44, 0.24, 0.13, 1.3, 0.7, 0.9, 0.25],
@@ -935,7 +963,8 @@ export function applyCharacterPose(
 
   // Squash & Stretch sutil no impacto da entrada da pose
   const squash = p > 0 && p < 1 ? Math.sin(p * Math.PI) * 0.045 : 0;
-  char.torsoGroup.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+  // v10.18 (4): piso de escala Y — o squash nunca zera/inverte o torso (camisa sumindo!)
+  char.torsoGroup.scale.set(1 + squash * 0.5, Math.max(0.88, 1 - squash), 1 + squash * 0.5);
 
   const breathe = Math.sin(shotTimeSec * 3.1) * 0.022;
   const idleHeadTilt = Math.sin(shotTimeSec * 2.1) * 0.045;
@@ -1063,8 +1092,10 @@ export function applyCharacterPose(
     case 'celebrate': {
       const bounce = Math.abs(Math.sin(shotTimeSec * 8)) * 0.12;
       char.torsoGroup.position.y = 0.72 + bounce * s;
-      char.leftArm.rotation.set(-2.05 * s, 0, -0.34 * s);
-      char.rightArm.rotation.set(-2.05 * s, 0, 0.34 * s);
+      // v10.18 (4): braços erguidos não ultrapassam o overshoot (evita clipping na cabeça/torso)
+      const sArm = Math.min(s, 1.05);
+      char.leftArm.rotation.set(-2.05 * sArm, 0, -0.34 * sArm);
+      char.rightArm.rotation.set(-2.05 * sArm, 0, 0.34 * sArm);
       char.leftElbow.rotation.set(-0.42 * s, 0, 0);
       char.rightElbow.rotation.set(-0.42 * s, 0, 0);
       char.leftKnee.rotation.x = bounce * 1.4;

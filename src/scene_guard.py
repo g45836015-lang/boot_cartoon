@@ -44,8 +44,10 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm, facts_text: str 
             "\n\nTask: for EACH sentence, list concrete physical objects it mentions that CANNOT be "
             "drawn with the catalog above. Abstract concepts, feelings, numbers, places, people, "
             "job titles (mayor/king/president) and ANIMALS (cat_3d/dog_3d exist!) do NOT count. "
-            "NEVER report the story's protagonist or any character/species as not drawable — "
-            "swapping the protagonist (person/animal) for an object destroys the story. "
+            "DOMAIN OBJECTS (train, wagon, tram, station, ferry, mine elevator, story-specific "
+            "vehicles/structures) are DRAWABLE via the parametric custom_object — do NOT report "
+            "them either. NEVER report the story's protagonist or any character/species as not "
+            "drawable — swapping the protagonist (person/animal) for an object destroys the story. "
             + (f"\nVerified facts: {facts_text[:500]}\nALSO: list under \"names\" every capitalized proper name "
                "in the sentences that is NOT present in the Verified facts (invented or misspelled "
                "names) — real stories must speak fact-verified names or generic terms. " if facts_text else "") +
@@ -104,6 +106,8 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm, facts_text: str 
             ". NEVER write identifiers like stamp_seal or gold_bar, NEVER the word underline, "
             "NEVER underscores. NEVER change the sentence's subject/protagonist identity "
             "(a person or animal stays the same — only swap the impossible OBJECT). "
+            "NEVER swap a DOMAIN object for an unrelated one: a train station stays a station, "
+            "a wagon stays a wagon (rephrase naturally; do NOT write mansion/car instead). "
             "For invented/misspelled proper names, use the exact verified name or a generic term. "
             "Keep each sentence under 12 words.\n" + "\n".join(rewrite_lines) +
             '\nReturn ONLY JSON: {"sentences": [{"idx": N, "text": "new text"}, ...]}',

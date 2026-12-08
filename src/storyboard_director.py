@@ -823,21 +823,18 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
                     "extra": "none",
                 })
 
-    # Remove props genéricos/aleatórios se não forem falados neste beat!
-    allowed_unspoken = {
-        "cash_bundle", "coin_stack", "gold_bar", "contract_paper", "rocket",
-        "warship_fleet", "crate_stack", "cheese_pile", "butter_block",
-        "earth_layers", "mine_cart", "vault_door",
-    }
+    # v10.18: props NÃO citados na fala saem da cena (fim do dinheiro/caixa aleatório) —
+    # só permanecem âncoras de continuidade (porta do cofre, navio, terreno, animal,
+    # objeto-herói) ou o que _spoken_mention confirma pela fala do beat.
+    allowed_unspoken = {"vault_door", "warship_fleet", "ship", "earth_layers", "mine_cart", "custom_3d", "cat_3d", "dog_3d"}
     props = [
         p for p in props
         if p.get("type") in allowed_unspoken
+        or _spoken_mention(p.get("type"), txt)
         or (p.get("type") == "wooden_crate" and any(k in txt for k in ("caixa", "crate", "carga", "box")))
         or (p.get("type") == "explosion_smoke" and any(k in txt for k in ("explod", "explos", "chamas", "fogo", "fumaça", "poeira", "flame", "blast", "smoke")))
         or (p.get("type") == "trophy" and any(k in txt for k in ("troféu", "prêmio", "campeão", "trophy", "award", "win")))
         or (p.get("type") == "globe" and any(k in txt for k in ("mundo", "mundial", "globo", "planeta", "world", "globe", "earth", "país")))
-        # v10.12: animais protagonistas — mantidos quando a fala cita o animal
-        or (p.get("type") in ("cat_3d", "dog_3d") and bool(re.search(r"(?i)\b(gato|gatinho|felino|cats?|kitten|tabby|cachorro|cães|cão|dogs?|puppy)\b", txt)))
     ]
     existing_types = {p.get("type") for p in props}
 
@@ -1218,6 +1215,7 @@ def build_scene_plan(
         "- `flower_3d` / `bulb_3d` for flowers/tulips/bulbs; `mansion_exterior` for mansions; `space_launch` + `rocket` (`launch_fly`) + `explosion_smoke` for rockets; `office_desk` + `computer_3d` for modern coding/typos; `bakery_shop` + `pastry_cake` for bakeries/cakes; `ocean_harbor` + `warship_fleet` for ships/fleets. "
         "NEVER put modern technology (`office_desk`, `computer_3d`, `rocket`) in historical stories before 1950! "
         "NEVER use unrelated filler props (NO `trophy` for war, NO `globe` for bills, NO `ship` on a street). "
+        "v10.18 ENVIRONMENT = STORY DOMAIN: the environment set must match the story's world — a railway/village story uses street_plaza/market_square/government_hall/mansion_exterior (station, town, offices), NEVER vault_room/battlefield/space_launch/palace_throne unless the story actually involves them! "
         "v10.17 DIREÇÃO DE ESCALA: grupos de pessoas usam a array `crowds` por shot (InstancedMesh: 8–120 bonecos em 2 draw calls) em vez de multiplicar characters! "
         "Objetos grandes (navios, mansões, monumentos) e grupos (count >= 5) EXIGEM cameraMove ABERTO (wide_establishing, crane_up ou dolly_out) para tudo caber no quadro! "
         "You can spawn up to 3 characters per shot (e.g. `hero` + `npc` + `npc`) for official/crowd/soldier scenes. Output valid JSON only."
@@ -1335,6 +1333,7 @@ Return ONLY JSON:
     _cap_custom_hero(shots)
     # v10.17 ITEM 3/4 — FINALIZAÇÃO: ids de props, âncoras de multidão, saneamento
     # e enquadramento por escala (grupo grande/objeto grande -> câmera aberta)
+    _prev_cam = None
     for s in shots:
         for pi, p in enumerate(s.get("props") or []):
             p.setdefault("id", f"p{pi + 1}")
@@ -1358,6 +1357,35 @@ Return ONLY JSON:
             if not c.get("position"):
                 c["position"] = [0.0, 0.0, -1.9]
             c.setdefault("triggerSec", float(s.get("startSec", 0.0)))
+        # v10.18 (3): ESCALA REAL de veículos/construções — nunca miniatura nos pés
+        BIG_SCALE = {"mansion_3d": 2.3, "warship_fleet": 2.0, "rocket": 1.6, "car_3d": 1.9, "submarine": 1.9}
+        for p in (s.get("props") or []):
+            bs = BIG_SCALE.get(p.get("type"))
+            if bs:
+                p["scale"] = max(float(p.get("scale") or 1.0), bs)
+                pos = p.get("position") or [0.0, 0.0, 0.0]
+                pos[1] = 0.0
+                pos[2] = min(float(pos[2]), -2.4)
+        # v10.18 (3): placa do ano — o ANO é o título (bug 'Ano' com ano no sublinhado)
+        for ip in (s.get("infoProps") or []):
+            t = str(ip.get("title", "")).strip()
+            sub = str(ip.get("subtitle", "")).strip()
+            if t.lower() in ("ano", "anos", "year", "año") and sub:
+                ip["title"], ip["subtitle"] = sub, ""
+            elif t.lower().startswith(("ano ", "anos ")) and re.search(r"\d", t):
+                ip["title"] = re.sub(r"(?i)^a[nñ]os?\s+", "", t).strip() or t
+        # v10.18 (2): bonecos CONVERSAM entre si, não para a câmera
+        chars_s = s.get("characters") or []
+        if len(chars_s) >= 2:
+            _conv = {"talk", "present_object", "give_item", "receive_item", "shocked_hands", "point_up", "point_command", "inspect_lean"}
+            if all(c.get("gesture") in _conv for c in chars_s[:2]):
+                chars_s[0]["rotationY"] = 1.05
+                chars_s[1]["rotationY"] = -1.05
+        # v10.18 (2): sem enquadramento repetido em shots consecutivos
+        if s.get("cameraMove") not in VALID_CAMERAS or s.get("cameraMove") == _prev_cam:
+            _CAM_CYCLE = ("dolly_in", "wide_establishing", "orbit_left", "over_shoulder", "crane_up", "pan_right", "dolly_out", "orbit_right")
+            s["cameraMove"] = next(c for c in _CAM_CYCLE if c != _prev_cam)
+        _prev_cam = s.get("cameraMove")
         n_people = sum(int(c.get("count") or 0) for c in (s.get("crowds") or []))
         has_big = n_people >= 8 or any(p.get("type") in ("warship_fleet", "mansion_3d", "rocket") for p in (s.get("props") or []))
         if has_big and s.get("cameraMove") in ("dolly_in", "low_angle_push", "over_shoulder"):
