@@ -40,6 +40,62 @@
     "label": "2026-11-30_pt_3d"
   },
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "Você pode alugar um país inteiro por 70 mil dólares! 🏰",
+    "channel_code": "pt",
+    "total_score": 95.38,
+    "approved_to_publish": true,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 24.38,
+      "safe_zones": 15.0,
+      "audio": 15.0,
+      "story_props": 16.0
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot13:'placas'(21.5s)",
+      "gap_visual:shot14:'placas'(21.5s)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 31.89,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 94.9,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 13,
+          "word": "placas",
+          "timeSec": 21.51
+        },
+        {
+          "shot_id": 14,
+          "word": "placas",
+          "timeSec": 21.51
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.1,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.5,
+        "camera_framing_unobstructed": 10.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 10.0,
+        "audio_narration_sfx_score": 10.0,
+        "story_hook_and_props_score": 9.5,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-08T02:16:18.707655+00:00",
+    "label": "2026-12-08_pt_3d"
+  },
+  {
     "video_path": "/home/user/cartoon-3d-factory/output/2026-12-01/pt/2026-12-01_pt_short_3d.mp4",
     "title": "O segredo do governo: Uma caverna cheia de queijo! 🧀",
     "channel_code": "pt",
@@ -84,59 +140,6 @@
     },
     "evaluated_at": "2026-12-01T03:17:49.272786+00:00",
     "label": "2026-12-01_pt_3d"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "Um simples erro custou 18 milhões de dólares! 🚀",
-    "channel_code": "pt",
-    "total_score": 94.5,
-    "approved_to_publish": true,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 23.75,
-      "safe_zones": 15.0,
-      "audio": 14.25,
-      "story_props": 16.5
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot8:'foguete'(15.8s)",
-      "The environment 'street_plaza' is used for shots 5, 7, 8, 19, and 20, which is slightly repetitive, but acceptable given the context of the character's 'desk' being in a plaza setting."
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 37.1,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 74.2,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 8,
-          "word": "foguete",
-          "timeSec": 15.75
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.4,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 9.5,
-        "camera_framing_unobstructed": 9.5,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 10.0,
-        "audio_narration_sfx_score": 9.5,
-        "story_hook_and_props_score": 9.0,
-        "bad_shot_ids": [],
-        "issues": [
-          "The environment 'street_plaza' is used for shots 5, 7, 8, 19, and 20, which is slightly repetitive, but acceptable given the context of the character's 'desk' being in a plaza setting."
-        ]
-      }
-    },
-    "evaluated_at": "2026-12-08T00:26:28.818097+00:00",
-    "label": "2026-12-08_pt_3d"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
