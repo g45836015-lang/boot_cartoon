@@ -86,71 +86,6 @@
     "label": "2026-12-01_pt_3d"
   },
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "O país que você pode alugar por uma noite! 👑",
-    "channel_code": "pt",
-    "total_score": 90.0,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 23.75,
-      "safe_zones": 13.5,
-      "audio": 14.25,
-      "story_props": 13.5
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot6:'dinheiro'(8.5s)",
-      "gap_visual:shot9:'placas'(15.1s)",
-      "gap_visual:shot16:'contrato'(26.8s)",
-      "The caption 'INSCREVA-SE!' in the final shot is slightly overlapping with the 'mais histórias assim' text, creating a minor readability issue in the safe zone."
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 32.28,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 96.2,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 6,
-          "word": "dinheiro",
-          "timeSec": 8.54
-        },
-        {
-          "shot_id": 9,
-          "word": "placas",
-          "timeSec": 15.13
-        },
-        {
-          "shot_id": 16,
-          "word": "contrato",
-          "timeSec": 26.78
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.1,
-      "max_volume_db": -3.3,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 9.5,
-        "camera_framing_unobstructed": 9.5,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.5,
-        "story_hook_and_props_score": 9.0,
-        "bad_shot_ids": [],
-        "issues": [
-          "The caption 'INSCREVA-SE!' in the final shot is slightly overlapping with the 'mais histórias assim' text, creating a minor readability issue in the safe zone."
-        ]
-      }
-    },
-    "evaluated_at": "2026-12-08T02:36:54.520821+00:00",
-    "label": "2026-12-08_pt_3d"
-  },
-  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
@@ -209,6 +144,99 @@
     "label": "2026-12-07_pt_3d"
   },
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
+    "title": "A guerra mais curta da história durou só 38 minutos! ⚔️",
+    "channel_code": "pt",
+    "total_score": 88.98,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.88,
+      "safe_zones": 13.5,
+      "audio": 13.5,
+      "story_props": 15.1
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "cenario_repetitivo:street_plaza(9/16)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 33.77,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 112.9,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 8.8,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-08T04:08:54.983054+00:00",
+    "label": "2026-12-08_pt_3d_a3"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "A guerra mais curta da história durou só 38 minutos! ⚔️",
+    "channel_code": "pt",
+    "total_score": 85.28,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.88,
+      "safe_zones": 13.5,
+      "audio": 13.8,
+      "story_props": 11.1
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "cenario_repetitivo:government_hall(11/16)",
+      "Environment repetition: the government_hall environment is heavily reused across almost all shots (>70% of the video), violating the scene variety guideline.",
+      "Unrelated props: crate_stack and other generic props appear repeatedly without direct connection to the spoken text (e.g., in shots about palaces, injuries, and flags)."
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 33.77,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 108.3,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -16.9,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.2,
+        "story_hook_and_props_score": 6.8,
+        "bad_shot_ids": [],
+        "issues": [
+          "Environment repetition: the government_hall environment is heavily reused across almost all shots (>70% of the video), violating the scene variety guideline.",
+          "Unrelated props: crate_stack and other generic props appear repeatedly without direct connection to the spoken text (e.g., in shots about palaces, injuries, and flags)."
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T03:38:36.180623+00:00",
+    "label": "2026-12-08_pt_3d"
+  },
+  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d_a2.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
@@ -263,5 +291,54 @@
     },
     "evaluated_at": "2026-12-08T00:04:05.105090+00:00",
     "label": "2026-12-07_pt_3d_a2"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
+    "title": "A guerra mais curta da história durou só 38 minutos! ⚔️",
+    "channel_code": "pt",
+    "total_score": 78.88,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 19.38,
+      "safe_zones": 13.5,
+      "audio": 13.5,
+      "story_props": 7.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "cenario_repetitivo:government_hall(11/16)",
+      "Severe environment repetition: the same palace_throne/government_hall red carpet and blue striped wall background is reused across almost every single shot (over 85% of the video), violating the variety rule.",
+      "Unrelated filler props: wooden crate stacks (crate_stack) are dumped into historical war scenes where crates make no contextual sense."
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 33.77,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 108.0,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.1,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 6.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 5.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "Severe environment repetition: the same palace_throne/government_hall red carpet and blue striped wall background is reused across almost every single shot (over 85% of the video), violating the variety rule.",
+          "Unrelated filler props: wooden crate stacks (crate_stack) are dumped into historical war scenes where crates make no contextual sense."
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T03:59:17.285915+00:00",
+    "label": "2026-12-08_pt_3d_a2"
   }
 ]
