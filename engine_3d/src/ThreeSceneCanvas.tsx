@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
+import { useCurrentFrame, useVideoConfig, Easing } from 'remotion';
 import {
   applyCharacterPose,
   attachPropToHand,
@@ -186,6 +186,9 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     const shotDur = Math.max(0.2, activeShot.endSec - activeShot.startSec);
     const shotTime = Math.max(0, timeSec - activeShot.startSec);
     const shotProg = THREE.MathUtils.clamp(shotTime / shotDur, 0, 1);
+    // v10.16 item 1: progresso da CÂMERA com Easing.bezier — dolly/orbit ganham
+    // aceleração suave e desaceleram no fim (fim do movimento robótico)
+    const camProg = Easing.bezier(0.25, 1, 0.5, 1)(shotProg);
 
     // Sincronia labial (Lip-sync) guiada por wordTimings do plano
     const activeWord = plan.wordTimings?.find((w) => timeSec >= w.start && timeSec <= w.end);
@@ -268,16 +271,20 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     // Props 3D da tomada com física determinística (cannon-es) + placas flutuantes
     const tempNodes = new THREE.Group();
     const shotBake = physicsCache.get(activeShot.id);
-    const frameIdx = shotBake
-      ? Math.min(shotBake.totalFrames - 1, Math.max(0, Math.round(shotTime * fps)))
-      : 0;
 
     activeShot.props.forEach((prop, pIdx) => {
+      // v10.16 item 2: triggerSec convertido para tempo LOCAL do shot UMA vez —
+      // o prop nasce NA palavra citada (binding do storyboard_director), e a física
+      // também só começa nesse instante (o bake é indexado pelo tempo pós-trigger)
+      const trigLocal = (prop.triggerSec ?? activeShot.startSec) - activeShot.startSec;
+      if (shotTime < trigLocal - 0.02) return;
       const pMeta = shotBake?.props[pIdx];
       if (pMeta && pMeta.isDynamic) {
-        const tr = pMeta.frames[frameIdx];
+        const physicsT = Math.max(0, shotTime - trigLocal);
+        const fIdx = Math.min(pMeta.frames.length - 1, Math.max(0, Math.round(physicsT * fps)));
+        const tr = pMeta.frames[fIdx];
         if (!tr || !tr.visible) return;
-        const meshGroup = buildSceneProp(prop, shotTime, fps, true);
+        const meshGroup = buildSceneProp({ ...prop, triggerSec: trigLocal }, shotTime, fps, true);
         meshGroup.position.set(-pMeta.centerOffset[0], -pMeta.centerOffset[1], -pMeta.centerOffset[2]);
 
         const pivot = new THREE.Group();
@@ -286,11 +293,7 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
         pivot.add(meshGroup);
         tempNodes.add(pivot);
       } else {
-        const adjProp =
-          prop.triggerSec !== undefined
-            ? { ...prop, triggerSec: prop.triggerSec - activeShot.startSec }
-            : prop;
-        tempNodes.add(buildSceneProp(adjProp, shotTime, fps));
+        tempNodes.add(buildSceneProp({ ...prop, triggerSec: trigLocal }, shotTime, fps));
       }
     });
     for (const info of activeShot.infoProps || []) {
@@ -326,12 +329,34 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     const camPos = computeCameraPosition(
       activeShot.cameraMove,
       activeShot.cameraTarget,
-      shotProg,
+      camProg,
       activeShot.cameraStartPos,
       activeShot.cameraEndPos
     );
     camera.position.set(...camPos);
-    camera.lookAt(...activeShot.cameraTarget);
+    // v10.16 item 1: handheld orgânico sutil (sin/cos em frequências incongruentes) —
+    // a câmera NUNCA está congelada, mas o amplitude é imperceptível como "shake"
+    camera.position.x += Math.sin(timeSec * 1.7) * 0.02 + Math.sin(timeSec * 0.9) * 0.012;
+    camera.position.y += Math.cos(timeSec * 2.3) * 0.015;
+    // v10.16 item 2: impulso do lookAt para o prop que ACABOU de nascer no triggerSec
+    // (glance de ~0.45s que "apresenta" o elemento novo ao espectador)
+    const look = new THREE.Vector3(...activeShot.cameraTarget);
+    let newest: { pos: [number, number, number]; dt: number } | null = null;
+    for (const prop of activeShot.props) {
+      const dtp = shotTime - ((prop.triggerSec ?? activeShot.startSec) - activeShot.startSec);
+      if (dtp >= 0 && dtp <= 0.45 && (!newest || dtp < newest.dt)) {
+        newest = { pos: prop.position, dt: dtp };
+      }
+    }
+    if (newest) {
+      look.lerp(
+        new THREE.Vector3(newest.pos[0], newest.pos[1], newest.pos[2]),
+        0.35 * (1 - newest.dt / 0.45)
+      );
+    }
+    look.x += Math.cos(timeSec * 2.3) * 0.03;
+    look.y += Math.sin(timeSec * 1.7) * 0.02;
+    camera.lookAt(look);
 
     renderer.render(scene, camera);
   }, [activeShot, charMap, envCache, fps, height, physicsCache, plan.charactersCatalog, plan.wordTimings, timeSec, width]);

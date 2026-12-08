@@ -466,7 +466,9 @@ export function buildSceneProp(
         sign.position.set(0, 0.3, 0.36);
         g.add(sign);
       }
-      g.scale.setScalar(Math.min(1.8, Math.max(0.6, spec.scale ?? 1)));
+      // v10.16: escala do custom_3d via `sc` (antes era setada aqui e SOBRESCRITA
+      // pelo g.scale.setScalar(sc) do fim da função — bug latente da v10.15)
+      sc = Math.min(1.8, Math.max(0.6, spec.scale ?? 1));
       break;
     }
     case 'hourglass': {
@@ -945,10 +947,14 @@ export function buildSceneProp(
   }
   g.rotation.y = spec.rotationY ?? 0;
   let sc = spec.scale ?? 1;
-  if (spec.animate === 'bounce_in') {
-    const p = THREE.MathUtils.clamp(dt / (6 / fps), 0, 1);
-    sc *= dt < 0 ? 0.001 : easeOutBack(p);
-  } else if (spec.animate === 'spin') {
+  // v10.16 item 2: POP-IN elástico UNIVERSAL sincronizado ao triggerSec — 0 -> 1.15 -> 1.0
+  // em 0.35s para TODO prop (antes só o bounce_in animava; os outros apareciam já prontos)
+  const POP_DUR = 0.35;
+  if (dt >= 0 && dt < POP_DUR) {
+    const x = Math.max(0, dt) / POP_DUR;
+    sc *= x < 0.5 ? (x / 0.5) * 1.15 : 1.15 - 0.15 * ((x - 0.5) / 0.5);
+  }
+  if (spec.animate === 'spin') {
     g.rotation.y += shotTimeSec * 1.4;
   } else if (spec.animate === 'float') {
     g.position.y += Math.sin(shotTimeSec * 3) * 0.08;

@@ -378,6 +378,41 @@ def _diversify_fillers(shots: List[Dict[str, Any]]) -> None:
         s["props"] = keep
 
 
+def _bind_prop_triggers(beat: Dict[str, Any], sh: Dict[str, Any]) -> None:
+    """v10.16 item 2: ancora o triggerSec de cada prop no timestamp EXATO da palavra que
+    o citou (wordTimings do Whisper) — o objeto NASCE na palavra, não no início do shot.
+    Kit ambiental e props sem palavra correspondente ficam no início do shot (default)."""
+    words = beat.get("words") or []
+    kit = set(sh.get("_kit_props") or [])
+    for p in (sh.get("props") or []):
+        if p.get("_trigBound") or not words:
+            continue
+        ptype = str(p.get("type", ""))
+        if ptype in kit:
+            continue  # recheio nasce junto com a cena
+        trigger = None
+        if ptype == "custom_3d":
+            lbl = str(p.get("label") or "").lower()[:5].strip()
+            if lbl:
+                for w in words:
+                    wl = str(w.get("w", "")).lower().strip(".,;:!?")
+                    if wl and (wl[:4] == lbl[:4] or lbl in wl):
+                        trigger = float(w.get("start", 0.0))
+                        break
+        else:
+            hints = _SPOKEN_HINTS.get(ptype, ())
+            for w in words:
+                wl = str(w.get("w", "")).lower().strip(".,;:!?")
+                # guarda anti-substring: 'o' (artigo) não pode casar com 'ouro';
+                # cruzamento parcial só vale com >= 4 chars em AMBOS os lados
+                if wl and any(h and (h == wl or (len(wl) >= 4 and len(h) >= 4 and (h in wl or wl in h))) for h in hints):
+                    trigger = float(w.get("start", 0.0))
+                    break
+        if trigger is not None:
+            p["triggerSec"] = round(max(trigger, float(beat.get("startSec", 0.0))), 2)
+            p["_trigBound"] = True
+
+
 def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[str]:
     """v10.15: lint estrutural de CÓDIGO PURO (custa 0, não depende de LLM) — os defeitos
     que o auditor visual NÃO vê: shot 0.0s, fala de 1 palavra ('kg.'), cena vazia,
@@ -1218,6 +1253,7 @@ Return ONLY JSON:
                 "accentColor": "#facc15",
             }]
         _inject_literal_visuals(shots[i], b, story_ctx)
+        _bind_prop_triggers(b, shots[i])
     shots = _diversify_fillers(shots)
 
     shots = _validate_and_fix_geometry(shots)
