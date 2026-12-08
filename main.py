@@ -244,6 +244,13 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     (out_dir / "scene_plan.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "quality_report.json").write_text(json.dumps(asdict(report), indent=2, ensure_ascii=False), encoding="utf-8")
 
+    # Política de publicação em degraus: meta 92 (gate) -> publica; se não bater a meta,
+    # mas a melhor tomada >= piso (88), PUBLICA MESMO ASSIM — o canal nunca fica sem vídeo.
+    # Abaixo do piso, não publica (protege o canal de lixo) e o tema nunca se repete.
+    publicar = bool(report.approved_to_publish or report.total_score >= fallback_floor)
+    if publicar and not report.approved_to_publish:
+        print(f"[{job_id}] PISO DE QUALIDADE: nota {report.total_score:.2f} >= piso {fallback_floor:.0f} (meta {MIN_PUBLISH_QUALITY_SCORE:.0f} não batida) — publicando a melhor tomada para o canal não ficar sem vídeo.")
+
     # v10.5: artifact limpo — quando uma tomada é publicada, remove os MP4s rejeitados
     # (abaixo do piso) para não subir "vídeo duplicado" junto. Se NADA for publicado,
     # mantém todos os MP4s no artifact para revisão manual.
@@ -255,12 +262,6 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
 
     yt_id = ""
     social_ids: Dict[str, str] = {}
-    # Política de publicação em degraus: meta 92 (gate) -> publica; se não bater a meta,
-    # mas a melhor tomada >= piso (88), PUBLICA MESMO ASSIM — o canal nunca fica sem vídeo.
-    # Abaixo do piso, não publica (protege o canal de lixo) e o tema nunca se repete.
-    publicar = bool(report.approved_to_publish or report.total_score >= fallback_floor)
-    if publicar and not report.approved_to_publish:
-        print(f"[{job_id}] PISO DE QUALIDADE: nota {report.total_score:.2f} >= piso {fallback_floor:.0f} (meta {MIN_PUBLISH_QUALITY_SCORE:.0f} não batida) — publicando a melhor tomada para o canal não ficar sem vídeo.")
     if publicar:
         yt_id = upload_3d_short(
             channel=channel,
