@@ -30,6 +30,7 @@ PROP_PT: Dict[str, Tuple[str, str]] = {
     "treasure_chest": ("baú do tesouro", "m"), "document_scroll": ("pergaminho", "m"),
     "car_3d": ("carro", "m"), "rocket": ("foguete", "m"), "computer_3d": ("computador", "m"),
     "red_button": ("botão vermelho", "m"), "bottle_3d": ("garrafa", "f"),
+    "cat_3d": ("gato", "m"), "dog_3d": ("cachorro", "m"),
     "flag_3d": ("bandeira", "f"), "flower_3d": ("flor", "f"), "bulb_3d": ("lâmpada", "f"),
     "mansion_3d": ("mansão", "f"), "chart_up": ("gráfico subindo", "m"),
     "chart_down": ("gráfico caindo", "m"),

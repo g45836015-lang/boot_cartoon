@@ -61,7 +61,9 @@ Available 3D environments:
 ["bank_counter", "vault_room", "street_plaza", "factory_floor", "office_desk", "stage_spotlight", "city_rooftop", "bakery_shop", "ocean_harbor", "palace_throne", "battlefield", "space_launch", "mansion_exterior", "market_square", "underground_mine", "government_hall"]
 
 Available 3D props:
-["cheese_wheel", "cheese_pile", "butter_block", "mallet", "vault_door", "coin_stack", "cash_bundle", "wooden_crate", "crate_stack", "earth_layers", "mine_cart", "gold_bar", "briefcase", "bread_loaf", "pastry_cake", "trophy", "hourglass", "contract_paper", "newspaper", "stamp_seal", "globe", "crown_pedestal", "soda_can", "submarine", "ship", "warship_fleet", "cannon_3d", "explosion_smoke", "sword_shield", "treasure_chest", "document_scroll", "car_3d", "rocket", "computer_3d", "red_button", "bottle_3d", "flag_3d", "flower_3d", "bulb_3d", "mansion_3d", "chart_up", "chart_down"]
+["cheese_wheel", "cheese_pile", "butter_block", "mallet", "vault_door", "coin_stack", "cash_bundle", "wooden_crate", "crate_stack", "earth_layers", "mine_cart", "gold_bar", "briefcase", "bread_loaf", "pastry_cake", "trophy", "cat_3d", "dog_3d", "hourglass", "contract_paper", "newspaper", "stamp_seal", "globe", "crown_pedestal", "soda_can", "submarine", "ship", "warship_fleet", "cannon_3d", "explosion_smoke", "sword_shield", "treasure_chest", "document_scroll", "car_3d", "rocket", "computer_3d", "red_button", "bottle_3d", "flag_3d", "flower_3d", "bulb_3d", "mansion_3d", "chart_up", "chart_down"]
+
+6) ANIMAL & IDENTITY PROTECTION: animals ARE drawable (`cat_3d` = cat/gato, `dog_3d` = dog/cachorro) — if the story's protagonist or any character is an animal, KEEP the animal in `text` and list the animal prop in `primary_props`. NEVER swap a person/animal/species for an object (a cat mayor stays "gato" — NEVER becomes "trophy" or "cake"). Use EXACT proper names from Verified facts — never misspell (e.g. "Talkeetna" is NEVER "Talquetna").
 
 Return ONLY this JSON:
 {{

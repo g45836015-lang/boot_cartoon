@@ -138,6 +138,8 @@ export interface ScenePropSpec {
     | 'bread_loaf'
     | 'pastry_cake'
     | 'trophy'
+    | 'cat_3d'
+    | 'dog_3d'
     | 'hourglass'
     | 'contract_paper'
     | 'newspaper'

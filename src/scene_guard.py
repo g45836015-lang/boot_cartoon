@@ -40,8 +40,11 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm) -> Dict[str, Any
             f"3D prop catalog (ONLY these physical objects exist in the 3D engine): {catalog}\n\n"
             "Script sentences:\n" + "\n".join(lines) +
             "\n\nTask: for EACH sentence, list concrete physical objects it mentions that CANNOT be "
-            "drawn with the catalog above. Abstract concepts, feelings, numbers, places, people and "
-            "units do NOT count. Return ONLY JSON: "
+            "drawn with the catalog above. Abstract concepts, feelings, numbers, places, people, "
+            "job titles (mayor/king/president) and ANIMALS (cat_3d/dog_3d exist!) do NOT count. "
+            "NEVER report the story's protagonist or any character/species as not drawable — "
+            "swapping the protagonist (person/animal) for an object destroys the story. "
+            "Return ONLY JSON: "
             '{"bad": [{"idx": 1, "objects": ["trem"]}, ...]} — empty "bad" if everything is drawable.'
         )
         res = llm.chat_json(
@@ -76,7 +79,9 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm) -> Dict[str, Any
             "not-drawable objects for concrete objects from this catalog (write ONLY natural "
             "spoken words in the script's language): " + pt_catalog_phrase() +
             ". NEVER write identifiers like stamp_seal or gold_bar, NEVER the word underline, "
-            "NEVER underscores. Keep each sentence under 12 words.\n" + "\n".join(rewrite_lines) +
+            "NEVER underscores. NEVER change the sentence's subject/protagonist identity "
+            "(a person or animal stays the same — only swap the impossible OBJECT). "
+            "Keep each sentence under 12 words.\n" + "\n".join(rewrite_lines) +
             '\nReturn ONLY JSON: {"sentences": [{"idx": N, "text": "new text"}, ...]}',
             temperature=0.35,
         )

@@ -32,7 +32,7 @@ VALID_EXPRESSIONS = {
 VALID_PROPS = {
     "cheese_wheel", "cheese_pile", "butter_block", "mallet", "vault_door", "coin_stack", "cash_bundle",
     "wooden_crate", "crate_stack", "earth_layers", "mine_cart", "gold_bar", "briefcase", "bread_loaf", "pastry_cake",
-    "trophy", "hourglass", "contract_paper", "newspaper", "stamp_seal",
+    "trophy", "cat_3d", "dog_3d", "hourglass", "contract_paper", "newspaper", "stamp_seal",
     "globe", "crown_pedestal", "soda_can", "submarine", "ship",
     "warship_fleet", "cannon_3d", "explosion_smoke", "sword_shield",
     "treasure_chest", "document_scroll", "car_3d", "rocket", "computer_3d", "red_button",
@@ -506,6 +506,8 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
         or (p.get("type") == "explosion_smoke" and any(k in txt for k in ("explod", "explos", "chamas", "fogo", "fumaça", "poeira", "flame", "blast", "smoke")))
         or (p.get("type") == "trophy" and any(k in txt for k in ("troféu", "prêmio", "campeão", "trophy", "award", "win")))
         or (p.get("type") == "globe" and any(k in txt for k in ("mundo", "mundial", "globo", "planeta", "world", "globe", "earth", "país")))
+        # v10.12: animais protagonistas — mantidos quando a fala cita o animal
+        or (p.get("type") in ("cat_3d", "dog_3d") and bool(re.search(r"(?i)\b(gato|gatinho|felino|cats?|kitten|tabby|cachorro|cães|cão|dogs?|puppy)\b", txt)))
     ]
     existing_types = {p.get("type") for p in props}
 
@@ -687,6 +689,12 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
         props = [p for p in props if p.get("type") != "cannon_3d"]
     if any(k in txt for k in ("jornal", "notícia", "newspaper", "headline")):
         add_prop("newspaper", [0.7, 0.0, 0.2], "spin")
+    # v10.12: ANIMAL protagonista sempre visível — "gato" citado -> gato na cena
+    # (Stubbs!); \b impede 'ação' casar 'cão' e 'catástrofe' casar 'cat'
+    if re.search(r"(?i)\b(gato|gatinho|felino|cats?|kitten|tabby)\b", txt):
+        add_prop("cat_3d", [0.85, 0.0, 0.15], "bounce_in")
+    if re.search(r"(?i)\b(cachorro|cães|cão|dogs?|puppy)\b", txt):
+        add_prop("dog_3d", [0.85, 0.0, 0.15], "bounce_in")
     if any(k in txt for k in ("contrato", "tratado", "documento", "assin", "acordo", "contract", "treaty", "paper")):
         if chars and not chars[0].get("heldProp"):
             chars[0]["heldProp"] = "contract_paper"

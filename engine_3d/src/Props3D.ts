@@ -291,6 +291,60 @@ export function buildSceneProp(
       g.add(base, stem, cup);
       break;
     }
+    // v10.12: ANIMAIS desenháveis — histórias com protagonista animal (ex.: Stubbs,
+    // o gato prefeito de Talkeetna) NÃO podem ter o personagem trocado por objeto
+    case 'cat_3d': {
+      const furMat = new THREE.MeshStandardMaterial({ color: spec.color || '#e8973f', roughness: 0.6 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.3, 6, 14), furMat);
+      body.rotation.z = Math.PI / 2;
+      body.position.y = 0.26;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 14), furMat);
+      head.position.set(0.26, 0.5, 0);
+      const earGeo = new THREE.ConeGeometry(0.06, 0.12, 10);
+      const earL = new THREE.Mesh(earGeo, furMat);
+      earL.position.set(0.28, 0.63, -0.09);
+      const earR = new THREE.Mesh(earGeo, furMat);
+      earR.position.set(0.28, 0.63, 0.09);
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.3 });
+      const eyeGeo = new THREE.SphereGeometry(0.022, 8, 8);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(0.4, 0.53, -0.06);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeR.position.set(0.4, 0.53, 0.06);
+      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.3, 6, 10), furMat);
+      tail.position.set(-0.3, 0.34, 0);
+      tail.rotation.z = 0.8;
+      g.add(body, head, earL, earR, eyeL, eyeR, tail);
+      break;
+    }
+    case 'dog_3d': {
+      const furMat = new THREE.MeshStandardMaterial({ color: spec.color || '#a4713f', roughness: 0.65 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.34, 6, 14), furMat);
+      body.rotation.z = Math.PI / 2;
+      body.position.y = 0.3;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), furMat);
+      head.position.set(0.3, 0.52, 0);
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.16), furMat);
+      snout.position.set(0.45, 0.48, 0);
+      const earGeo = new THREE.BoxGeometry(0.05, 0.16, 0.1);
+      const earL = new THREE.Mesh(earGeo, furMat);
+      earL.position.set(0.28, 0.63, -0.12);
+      earL.rotation.x = 0.3;
+      const earR = new THREE.Mesh(earGeo, furMat);
+      earR.position.set(0.28, 0.63, 0.12);
+      earR.rotation.x = -0.3;
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.3 });
+      const eyeGeo = new THREE.SphereGeometry(0.024, 8, 8);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(0.42, 0.55, -0.07);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeR.position.set(0.42, 0.55, 0.07);
+      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.18, 6, 10), furMat);
+      tail.position.set(-0.36, 0.44, 0);
+      tail.rotation.z = 0.6;
+      g.add(body, head, snout, earL, earR, eyeL, eyeR, tail);
+      break;
+    }
     case 'hourglass': {
       const glassMat = new THREE.MeshStandardMaterial({ color: '#bae6fd', roughness: 0.15, transparent: true, opacity: 0.75 });
       const topC = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 16), glassMat);
