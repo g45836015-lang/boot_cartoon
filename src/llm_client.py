@@ -55,11 +55,13 @@ class LLMClient:
         json_mode: bool = False,
     ) -> str:
         errors = []
-        # v10.7: 3 rodadas com espera entre elas — uma tempestade momentânea de
-        # 429/503/instabilidade NÃO pode matar o run no passo 1/6
-        for llm_round in range(3):
+        # v10.10: 2 rodadas com 1 espera — tempestade não mata o run, mas também não
+        # devora o orçamento de tempo do job (90 min de timeout do Actions)
+        self.last_call_slow = False
+        for llm_round in range(2):
             if llm_round:
-                time.sleep(45 * llm_round)  # 45s depois da 1ª, 90s depois da 2ª
+                time.sleep(30)
+                self.last_call_slow = True
                 errors.append(f"--rodada {llm_round + 1}--")
 
             if self.gemini_key:
@@ -74,7 +76,7 @@ class LLMClient:
                             "contents": [{"parts": [{"text": user_prompt}]}],
                             "generationConfig": gen_cfg,
                         }
-                        r = requests.post(url, json=payload, timeout=60)
+                        r = requests.post(url, json=payload, timeout=45)
                         if r.status_code == 200:
                             return r.json()["candidates"][0]["content"]["parts"][0]["text"]
                         errors.append(f"gemini({model})={r.status_code}:{r.text[:60]}")
@@ -98,7 +100,7 @@ class LLMClient:
                             "https://api.groq.com/openai/v1/chat/completions",
                             headers={"Authorization": f"Bearer {self.groq_key}"},
                             json=payload,
-                            timeout=60,
+                            timeout=45,
                         )
                         if r.status_code == 200:
                             return r.json()["choices"][0]["message"]["content"]
@@ -112,7 +114,7 @@ class LLMClient:
                                 "https://api.groq.com/openai/v1/chat/completions",
                                 headers={"Authorization": f"Bearer {self.groq_key}"},
                                 json=plain,
-                                timeout=60,
+                                timeout=45,
                             )
                             if r2.status_code == 200:
                                 return r2.json()["choices"][0]["message"]["content"]

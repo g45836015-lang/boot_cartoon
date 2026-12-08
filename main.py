@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -137,6 +138,16 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     work_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    # v10.10: ORÇAMENTO DE TEMPO — o run inteiro (todas as tomadas, guardas e gates)
+    # precisa caber no timeout de 90 min do Actions com folga para upload/commit.
+    # Antes de cada fase cara checamos o relógio: se não cabe uma tomada completa
+    # (~15 min), paramos e publicamos a MELHOR tomada já feita (ou registramos o tema).
+    t_start = time.monotonic()
+    budget_min = float(os.getenv("JOB_BUDGET_MINUTES", "72"))
+
+    def min_left() -> float:
+        return budget_min - (time.monotonic() - t_start) / 60.0
+
     llm = LLMClient()
     print(f"[{job_id}] 1/6 Buscando curiosidade verificada com potencial 3D...")
     topic = pick_verified_3d_topic(channel, llm)
@@ -145,7 +156,11 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     print(f"[{job_id}] 2/6 Escrevendo roteiro visual (Regras 1-3: gancho, 2ª pessoa, 1 cena/frase)...")
     script = generate_3d_script(channel, topic, llm)
     # v10.9 Camada 1: roteiro 100% desenhável — tudo que o narrador diz tem prop 3D
-    script = audit_script_drawable(script, channel, llm)
+    # v10.10: pulada se o LLM está em tempestade (last_call_slow) ou o tempo apertou
+    if not getattr(llm, "last_call_slow", False) and min_left() > 8.0:
+        script = audit_script_drawable(script, channel, llm)
+    else:
+        print(f"[{job_id}] Camada 1 pulada (tempestade LLM ou tempo apertado: {min_left():.0f} min restantes).")
 
     print(f"[{job_id}] 3/6 Sintetizando voz + extraindo timestamps exatos palavra por palavra...")
     voice_mp3, total_dur, word_timings, sent_windows = synthesize_and_align_narration(
@@ -171,9 +186,14 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     fallback_floor = float(os.getenv("MIN_FALLBACK_PUBLISH_SCORE", "88.0"))
     excellent_score = float(os.getenv("EXCELLENT_SCORE", "95.0"))
     attempt_scores: Dict[str, float] = {}
+    repair_used = False  # v10.10: auto-reparo de câmera no máximo 1x por run
     best_report, best_mp4, best_plan, audit_feedback = None, None, None, ""
 
     for attempt in range(1, max_attempts + 1):
+        if attempt > 1 and min_left() < 15.0:
+            # v10.10: sem tempo para uma tomada completa (render+gate) -> publica a melhor já feita
+            print(f"[{job_id}] ORÇAMENTO DE TEMPO: {min_left():.0f} min restantes não bastam para a tomada {attempt}. Finalizando com a melhor tomada já produzida.")
+            break
         if attempt > 1:
             print(f"[{job_id}] TOMADA {attempt}/{max_attempts}: re-coreografando com o feedback do Quality Gate...")
             try:
@@ -195,7 +215,8 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
 
         # v10.9 Camada 2: audit fala->cena SÓ-TEXTO antes de gastar o render (1ª tomada).
         # Se achar violações WYHIWYS, re-coreografa (e remonta o áudio com os SFX novos).
-        if attempt == 1:
+        # v10.10: pulada em tempestade LLM ou tempo apertado — nunca segura o vídeo.
+        if attempt == 1 and not getattr(llm, "last_call_slow", False) and min_left() > 10.0:
             pre_feedback = audit_scene_plan_coverage(scene_plan, llm)
             if pre_feedback:
                 try:
@@ -226,8 +247,10 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
                 break
             raise RuntimeError(f"[{job_id}] Quality gate indisponível após 2 tentativas. O MP4 deste run está salvo no artifact 'short-3d-{channel.code}' — nada perdido.")
 
-        # Auto-reparo de câmera se reprovou por tomada obstruída (não consome nova tomada)
-        if not report.approved_to_publish and report.bad_shot_ids:
+        # Auto-reparo de câmera se reprovou por tomada obstruída (não consome nova tomada;
+        # v10.10: no máximo 1 reparo por tomada — sem loop render+audit infinito)
+        if not report.approved_to_publish and report.bad_shot_ids and not repair_used:
+            repair_used = True
             print(f"[{job_id}] Auto-reparando ângulo de câmera das tomadas {report.bad_shot_ids}...")
             if _patch_bad_shots(scene_plan, report.bad_shot_ids):
                 _render_with_remotion(scene_plan, attempt_mp4)

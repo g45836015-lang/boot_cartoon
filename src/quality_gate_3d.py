@@ -84,18 +84,18 @@ def _acoustics(video_path: Path, out_mp3: Path) -> Dict[str, Any]:
 
 
 GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-flash-latest")
-AUDIT_TIMEOUT = 120  # multimodal (contact sheet + áudio) pode demorar; 75s dava ReadTimeout em produção
+AUDIT_TIMEOUT = 90  # v10.10: 120s x 4 modelos x 3 tentativas devorava o orçamento de 90 min do job
 
 
 def _post_audit_with_retries(prompt: str, payload_builder) -> Dict[str, Any]:
-    """POST do audit com retry/backoff: 3 tentativas por modelo Gemini, depois Groq Vision.
+    """POST do audit com retry/backoff: 2 tentativas por modelo Gemini, depois Groq Vision.
     Lança a última exceção somente depois de esgotar tudo (o caller decide)."""
     import time as _t
     last_err: Any = None
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if key:
         for model in GEMINI_MODELS:
-            for attempt in range(3):
+            for attempt in range(2):
                 try:
                     r = requests.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",

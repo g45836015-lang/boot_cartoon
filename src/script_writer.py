@@ -53,8 +53,8 @@ STRICT SCRIPT RULES:
    - `mansion_exterior` for mansions, houses, luxury estates;
    - `bank_counter` for payments, trades, contracts, currency exchanges;
    - `ocean_harbor` for islands, seas, navies; `battlefield` for battles; `space_launch` for rockets; `bakery_shop` for bakeries; `factory_floor` ONLY for factories/warehouses; `office_desk` ONLY for modern >=1950 offices/computers!
-   NEVER put modern offices/computers in pre-1950 stories. For war/naval/battle stories: include at least one `ocean_harbor` sentence showing the fleet and one `battlefield` sentence. EVERY sentence MUST list 1–3 `primary_props` of concrete objects spoken in it (NEVER empty!), and whenever a sentence mentions several people (crowd/soldiers/crew/a number of people), `characters_in_scene` MUST include both "hero" and "npc". Include at least 3 concrete numbers/dates/money values across the story!
-5) ONLY DRAWABLE 3D OBJECTS: Every physical object you name in the script must map to our 3D prop catalog below so the viewer literally sees every object you speak about!
+   NEVER put modern offices/computers in pre-1950 stories. For war/naval/battle stories: include at least one `ocean_harbor` sentence showing the fleet and one `battlefield` sentence. `primary_props` is STAGE DIRECTION metadata picked from the catalog below — NEVER prop codes inside `text`! And whenever a sentence mentions several people (crowd/soldiers/crew/a number of people), `characters_in_scene` MUST include both "hero" and "npc". Include at least 3 concrete numbers/dates/money values across the story!
+5) NATURAL SPOKEN TEXT: `text` is what the narrator SAYS ALOUD — write like a storyteller. WRONG: "você viu um Gold_Underline_Bar" / "gold_bar". RIGHT: "uma barra de ouro brilhante". NEVER write prop identifiers, underscores, the word "underline", or English catalog words inside `text` (a PT script speaks PT!). Pick matching `primary_props` as metadata so the viewer literally sees the objects you narrate.
 
 Available 3D environments:
 ["bank_counter", "vault_room", "street_plaza", "factory_floor", "office_desk", "stage_spotlight", "city_rooftop", "bakery_shop", "ocean_harbor", "palace_throne", "battlefield", "space_launch", "mansion_exterior", "market_square", "underground_mine", "government_hall"]
@@ -96,6 +96,11 @@ Return ONLY this JSON:
     for s in sents:
         if isinstance(s, dict) and s.get("text"):
             s["text"] = re.sub(r"\bsinapse\b|\bsinap\b", "aguardente", s["text"], flags=re.I)
+            # v10.10: scrub determinístico — IDs de prop ("Gold_Underline_Bar") NUNCA
+            # podem chegar ao TTS: remove "underline" e underscores do texto falado
+            t = re.sub(r"(?i)underline", " ", s["text"])
+            t = t.replace("_", " ")
+            s["text"] = re.sub(r"\s{2,}", " ", t).strip()
     if len(sents) < 8:
         raise RuntimeError(f"Roteiro curto demais ({len(sents)} frases)")
     return data

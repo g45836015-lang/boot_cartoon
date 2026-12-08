@@ -10,7 +10,31 @@ Ambas usam 1–2 chamadas LLM baratas e NUNCA bloqueiam produção: qualquer fal
 nelas é benigna (log + segue) — o Quality Gate visual continua como rede final.
 """
 import json
+import re
 from typing import Any, Dict, List
+
+_UNDERLINE_RE = re.compile(r"(?i)underline")
+
+
+def _scrub_spoken_text(text: str) -> str:
+    """Determinístico: IDs de prop nunca são faláveis. 'Gold_Underline_Bar' -> 'Gold Bar'."""
+    t = _UNDERLINE_RE.sub(" ", text)
+    t = t.replace("_", " ")
+    return re.sub(r"\s{2,}", " ", t).strip()
+
+
+def _unnatural_reason(text: str, catalog_ids: List[str]) -> str:
+    """v10.10: detecta códigos técnicos dentro do texto FALADO (a doença do run
+    cancelado: o roteirista colava IDs do catálogo e o TTS dizia 'gold underline bar')."""
+    if "_" in text:
+        return "contém underscore (código técnico)"
+    if _UNDERLINE_RE.search(text):
+        return "contém a palavra 'underline'"
+    low = " " + re.sub(r"\s+", " ", text.lower()) + " "
+    for pid in catalog_ids:
+        if f" {pid.replace('_', ' ')} " in low:
+            return f"contém o código de prop '{pid}' literalmente"
+    return ""
 
 
 def _props_catalog() -> List[str]:
@@ -25,6 +49,14 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm) -> Dict[str, Any
         if not sents:
             return script
         catalog = ", ".join(_props_catalog())
+        # v10.10 GUARDA DE LINGUAGEM (determinística, custa 0): texto falado tem que
+        # ser linguagem natural — sem underscores, sem "underline", sem IDs de prop
+        lang_bad: Dict[int, str] = {}
+        for i, s in enumerate(sents):
+            reason = _unnatural_reason(str(s.get("text", "")), _props_catalog())
+            if reason:
+                lang_bad[i + 1] = reason
+                s["text"] = _scrub_spoken_text(str(s.get("text", "")))
         lines = [f'{i + 1}. {s.get("text", "")}' for i, s in enumerate(sents)]
         user_p = (
             f"3D prop catalog (ONLY these physical objects exist in the 3D engine): {catalog}\n\n"
@@ -49,18 +81,22 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm) -> Dict[str, Any
                         bad_map[idx] = objs
                 except (TypeError, ValueError):
                     continue
-        if not bad_map:
-            print("[scene_guard] Camada 1: roteiro 100% desenhável com o catálogo 3D ✓")
+        if not bad_map and not lang_bad:
+            print("[scene_guard] Camada 1: roteiro 100% desenhável e em linguagem natural ✓")
             return script
+        rewrite_map: Dict[int, str] = {idx: f"not drawable: {', '.join(objs)}" for idx, objs in bad_map.items()}
+        for idx, reason in lang_bad.items():
+            rewrite_map.setdefault(idx, f"unnatural spoken language: {reason}")
         rewrite_lines = [
-            f"{idx}. (not drawable: {', '.join(objs)}) current text: {sents[idx - 1].get('text', '')}"
-            for idx, objs in bad_map.items()
+            f"{idx}. ({reason}) current text: {sents[idx - 1].get('text', '')}"
+            for idx, reason in sorted(rewrite_map.items())
         ]
         res2 = llm.chat_json(
             "You rewrite cartoon script sentences. Return valid JSON only.",
-            "Rewrite ONLY these sentences keeping meaning, rhythm and 2nd person, swapping the "
-            "not-drawable objects for concrete objects from this catalog: " + catalog +
-            ". Keep each sentence under 12 words.\n" + "\n".join(rewrite_lines) +
+            "Rewrite ONLY these sentences keeping meaning, rhythm and 2nd person. For 'not drawable' "
+            "entries swap the objects for concrete objects from this catalog: " + catalog +
+            ". For 'unnatural spoken language' entries rewrite as natural spoken storytelling "
+            "(NO prop codes, NO underscores, NO the word underline). Keep each sentence under 12 words.\n" + "\n".join(rewrite_lines) +
             '\nReturn ONLY JSON: {"sentences": [{"idx": N, "text": "new text"}, ...]}',
             temperature=0.35,
         )
@@ -74,7 +110,7 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm) -> Dict[str, Any
                     n += 1
             except (KeyError, TypeError, ValueError):
                 continue
-        print(f"[scene_guard] Camada 1: {len(bad_map)} frase(s) com objeto(s) não-desenhável(is) -> {n} reescrita(s) para o catálogo 3D")
+        print(f"[scene_guard] Camada 1: {len(rewrite_map)} frase(s) corrigida(s) ({len(lang_bad)} linguagem/ids + {len(bad_map)} desenhabilidade) -> reescritas")
         return script
     except Exception as exc:
         print(f"[scene_guard] Camada 1 pulada (falha benigna): {type(exc).__name__}: {exc}")
