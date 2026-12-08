@@ -116,7 +116,7 @@ def _post_audit_with_retries(prompt: str, payload_builder) -> Dict[str, Any]:
     if groq_key:
         for attempt in range(2):
             try:
-                img_b64 = payload_builder_image_b64()
+                img_b64 = _payload_builder_image_b64()
                 rg = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
                     headers={"Authorization": f"Bearer {groq_key}"},
