@@ -144,47 +144,127 @@
     "label": "2026-12-07_pt_3d"
   },
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
-    "title": "A guerra mais curta da história durou só 38 minutos! ⚔️",
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "De um clipe de papel a uma mansão! 🏠🤯",
     "channel_code": "pt",
-    "total_score": 88.98,
+    "total_score": 84.88,
     "approved_to_publish": false,
     "threshold": 92.0,
     "pillar_scores": {
       "technical": 25.0,
       "visual_3d": 21.88,
-      "safe_zones": 13.5,
-      "audio": 13.5,
-      "story_props": 15.1
+      "safe_zones": 12.0,
+      "audio": 12.0,
+      "story_props": 14.0
     },
     "fatal_issues": [],
     "deductions": [
-      "cenario_repetitivo:street_plaza(9/16)"
+      "gap_visual:shot13:'carro'(19.1s)",
+      "gap_visual:shot14:'carro'(19.1s)",
+      "falta_visual:shot3:mansión 3D gigante",
+      "falta_visual:shot5:espada sword_shield",
+      "falta_visual:shot8:computer_3d",
+      "cenario_repetitivo:street_plaza(5/16)"
     ],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 33.77,
+      "duration_sec": 32.45,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 112.9,
-      "wyhiwys_gaps": [],
+      "min_luma": 135.4,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 13,
+          "word": "carro",
+          "timeSec": 19.05
+        },
+        {
+          "shot_id": 14,
+          "word": "carro",
+          "timeSec": 19.05
+        }
+      ],
       "has_final_cta": true,
       "mean_volume_db": -17.0,
-      "max_volume_db": -3.5,
+      "max_volume_db": -3.6,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
         "visual_3d_quality": 8.5,
         "camera_framing_unobstructed": 9.0,
         "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.0,
-        "story_hook_and_props_score": 8.8,
+        "safe_zone_captions_score": 8.0,
+        "audio_narration_sfx_score": 8.0,
+        "story_hook_and_props_score": 8.5,
         "bad_shot_ids": [],
-        "issues": []
+        "issues": [
+          "falta_visual:shot3:mansión 3D gigante",
+          "falta_visual:shot5:espada sword_shield",
+          "falta_visual:shot8:computer_3d",
+          "cenario_repetitivo:street_plaza(5/16)"
+        ]
       }
     },
-    "evaluated_at": "2026-12-08T04:08:54.983054+00:00",
+    "evaluated_at": "2026-12-08T12:09:03.701228+00:00",
+    "label": "2026-12-08_pt_3d"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a3.mp4",
+    "title": "De um clipe de papel a uma mansão! 🏠🤯",
+    "channel_code": "pt",
+    "total_score": 84.63,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.88,
+      "safe_zones": 12.0,
+      "audio": 12.75,
+      "story_props": 13.0
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot13:'carro'(19.1s)",
+      "gap_visual:shot14:'carro'(19.1s)",
+      "cenario_repetitivo:street_plaza(5/16)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 32.45,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 135.0,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 13,
+          "word": "carro",
+          "timeSec": 19.05
+        },
+        {
+          "shot_id": 14,
+          "word": "carro",
+          "timeSec": 19.05
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.6,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 8.0,
+        "audio_narration_sfx_score": 8.5,
+        "story_hook_and_props_score": 8.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "cenario_repetitivo:street_plaza(5/16)"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T12:36:04.056585+00:00",
     "label": "2026-12-08_pt_3d_a3"
   },
   {
@@ -245,230 +325,63 @@
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
-    "title": "Elegeram um Gato Prefeito por 20 Anos! 🐱",
+    "title": "De um clipe de papel a uma mansão! 🏠🤯",
     "channel_code": "pt",
-    "total_score": 74.0,
+    "total_score": 83.38,
     "approved_to_publish": false,
     "threshold": 92.0,
     "pillar_scores": {
       "technical": 25.0,
-      "visual_3d": 21.25,
+      "visual_3d": 21.88,
       "safe_zones": 13.5,
-      "audio": 9.75,
-      "story_props": 4.5
+      "audio": 12.0,
+      "story_props": 11.0
     },
     "fatal_issues": [],
     "deductions": [
-      "gap_visual:shot1:'Globo'(2.6s)",
-      "gap_visual:shot6:'Crown'(11.1s)",
-      "gap_visual:shot7:'Crown'(11.1s)",
-      "gap_visual:shot7:'Bottle'(12.5s)",
-      "gap_visual:shot9:'Flower'(14.0s)",
-      "cenario_repetitivo:government_hall(6/16)",
-      "falta_visual:shot2:globe",
-      "falta_visual:shot4:cheese_pile",
-      "falta_visual:shot5:cheese_wheel",
-      "falta_visual:shot6:red_button",
-      "falta_visual:shot8:flower_3d",
-      "falta_visual:shot11:mine_cart",
-      "falta_visual:shot15:cannon_3d",
-      "falta_visual:shot16:computer_3d",
-      "tts_quality: Narration reads out literal text underscores like 'Gold Underline Bar' and 'Cratch Underline Stack' instead of natural words."
+      "gap_visual:shot13:'carro'(19.1s)",
+      "gap_visual:shot14:'carro'(19.1s)",
+      "cenario_repetitivo:office_desk(5/16)",
+      "falta_visual:shot3:mansão"
     ],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 39.27,
+      "duration_sec": 32.45,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 114.5,
+      "min_luma": 97.5,
       "wyhiwys_gaps": [
         {
-          "shot_id": 1,
-          "word": "Globo",
-          "timeSec": 2.56
+          "shot_id": 13,
+          "word": "carro",
+          "timeSec": 19.05
         },
         {
-          "shot_id": 6,
-          "word": "Crown",
-          "timeSec": 11.13
-        },
-        {
-          "shot_id": 7,
-          "word": "Crown",
-          "timeSec": 11.13
-        },
-        {
-          "shot_id": 7,
-          "word": "Bottle",
-          "timeSec": 12.52
-        },
-        {
-          "shot_id": 9,
-          "word": "Flower",
-          "timeSec": 13.97
+          "shot_id": 14,
+          "word": "carro",
+          "timeSec": 19.05
         }
       ],
       "has_final_cta": true,
       "mean_volume_db": -17.0,
-      "max_volume_db": -3.4,
+      "max_volume_db": -3.6,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
-        "visual_3d_quality": 8.0,
+        "visual_3d_quality": 8.5,
         "camera_framing_unobstructed": 9.0,
         "no_clipping_or_broken_mesh": true,
         "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 6.5,
-        "story_hook_and_props_score": 4.5,
+        "audio_narration_sfx_score": 8.0,
+        "story_hook_and_props_score": 7.0,
         "bad_shot_ids": [],
         "issues": [
-          "cenario_repetitivo:government_hall(6/16)",
-          "falta_visual:shot2:globe",
-          "falta_visual:shot4:cheese_pile",
-          "falta_visual:shot5:cheese_wheel",
-          "falta_visual:shot6:red_button",
-          "falta_visual:shot8:flower_3d",
-          "falta_visual:shot11:mine_cart",
-          "falta_visual:shot15:cannon_3d",
-          "falta_visual:shot16:computer_3d",
-          "tts_quality: Narration reads out literal text underscores like 'Gold Underline Bar' and 'Cratch Underline Stack' instead of natural words."
+          "cenario_repetitivo:office_desk(5/16)",
+          "falta_visual:shot3:mansão"
         ]
       }
     },
-    "evaluated_at": "2026-12-08T05:33:39.996233+00:00",
+    "evaluated_at": "2026-12-08T12:22:34.094367+00:00",
     "label": "2026-12-08_pt_3d_a2"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "Elegeram um Gato Prefeito por 20 Anos! 🐱",
-    "channel_code": "pt",
-    "total_score": 51.88,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 11.88,
-      "safe_zones": 9.0,
-      "audio": 4.5,
-      "story_props": 1.5
-    },
-    "fatal_issues": [
-      "colisao_ou_malha_quebrada"
-    ],
-    "deductions": [
-      "gap_visual:shot1:'Globo'(2.6s)",
-      "gap_visual:shot2:'Globo'(2.6s)",
-      "gap_visual:shot4:'Cheese'(8.1s)",
-      "gap_visual:shot6:'Crown'(11.1s)",
-      "gap_visual:shot7:'Crown'(11.1s)",
-      "gap_visual:shot7:'Bottle'(12.5s)",
-      "narration_contains_raw_code_artifacts: 'Gold_Underline_Bar', 'Cratch_Underline_Stack', 'Cheese_Underline_Will', 'Red_Underline_Button', 'Crown_Underline_Pedestal', 'Bottle_Underline_3D', 'Cash_Underline_Bundle', 'Vault_Underline_Door', 'Document_Underline_Screw', 'Explosion_Underline_Smoke', 'Tis_Underline_Will'",
-      "falta_visual:shot2:gold_bar",
-      "falta_visual:shot5:cheese_wheel",
-      "falta_visual:shot6:red_button",
-      "falta_visual:shot8:bottle_3d",
-      "falta_visual:shot11:vault_door",
-      "falta_visual:shot15:cannon_3d",
-      "cenario_repetitivo:bank_counter(6/16)",
-      "audio_narration_sfx_score: TTS reads literal underscores and English developer terms ('Underline', 'Will', 'Screw', 'Stack', etc.) in Portuguese narration, ruining immersion"
-    ],
-    "bad_shot_ids": [
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
-      9,
-      10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      16
-    ],
-    "metrics": {
-      "duration_sec": 39.27,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 115.3,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 1,
-          "word": "Globo",
-          "timeSec": 2.56
-        },
-        {
-          "shot_id": 2,
-          "word": "Globo",
-          "timeSec": 2.56
-        },
-        {
-          "shot_id": 4,
-          "word": "Cheese",
-          "timeSec": 8.13
-        },
-        {
-          "shot_id": 6,
-          "word": "Crown",
-          "timeSec": 11.13
-        },
-        {
-          "shot_id": 7,
-          "word": "Crown",
-          "timeSec": 11.13
-        },
-        {
-          "shot_id": 7,
-          "word": "Bottle",
-          "timeSec": 12.52
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -16.9,
-      "max_volume_db": -3.4,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 4.5,
-        "camera_framing_unobstructed": 5.0,
-        "no_clipping_or_broken_mesh": false,
-        "safe_zone_captions_score": 6.0,
-        "audio_narration_sfx_score": 3.0,
-        "story_hook_and_props_score": 3.0,
-        "bad_shot_ids": [
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16
-        ],
-        "issues": [
-          "narration_contains_raw_code_artifacts: 'Gold_Underline_Bar', 'Cratch_Underline_Stack', 'Cheese_Underline_Will', 'Red_Underline_Button', 'Crown_Underline_Pedestal', 'Bottle_Underline_3D', 'Cash_Underline_Bundle', 'Vault_Underline_Door', 'Document_Underline_Screw', 'Explosion_Underline_Smoke', 'Tis_Underline_Will'",
-          "falta_visual:shot2:gold_bar",
-          "falta_visual:shot5:cheese_wheel",
-          "falta_visual:shot6:red_button",
-          "falta_visual:shot8:bottle_3d",
-          "falta_visual:shot11:vault_door",
-          "falta_visual:shot15:cannon_3d",
-          "cenario_repetitivo:bank_counter(6/16)",
-          "audio_narration_sfx_score: TTS reads literal underscores and English developer terms ('Underline', 'Will', 'Screw', 'Stack', etc.) in Portuguese narration, ruining immersion"
-        ]
-      }
-    },
-    "evaluated_at": "2026-12-08T05:16:42.233515+00:00",
-    "label": "2026-12-08_pt_3d"
   }
 ]

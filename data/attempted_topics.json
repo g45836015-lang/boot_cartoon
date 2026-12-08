@@ -5,5 +5,13 @@
     "topic_key": "whisky_war_canada_denmark",
     "best_score": 89.87,
     "status": "blocked"
+  },
+  {
+    "attempted_at": "2026-12-08T12:36:04.060658+00:00",
+    "channel": "pt",
+    "topic_key": "red_paperclip_house_trade",
+    "title": "How a man traded a single red paperclip for a two-story house",
+    "best_score": 84.88,
+    "status": "blocked"
   }
 ]
