@@ -165,6 +165,8 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
 
     max_attempts = max(1, int(os.getenv("MAX_PUBLISH_ATTEMPTS", "2")))
+    fallback_floor = float(os.getenv("MIN_FALLBACK_PUBLISH_SCORE", "88.0"))
+    attempt_scores: Dict[str, float] = {}
     best_report, best_mp4, best_plan, audit_feedback = None, None, None, ""
 
     for attempt in range(1, max_attempts + 1):
@@ -221,13 +223,19 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         (out_dir / f"scene_plan_a{attempt}.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
         record_leaderboard(report, label=f"{job_id}_3d" if attempt == 1 else f"{job_id}_3d_a{attempt}")
 
+        attempt_scores[str(attempt_mp4)] = report.total_score
         if best_report is None or report.total_score > best_report.total_score:
             best_report, best_mp4, best_plan = report, attempt_mp4, scene_plan
         if report.approved_to_publish:
             break
+        if report.total_score >= fallback_floor:
+            # v10.5: já está no piso aceitável -> publica ESTA tomada. Não gera 2º vídeo
+            # quase igual (economiza ~11 min e o artifact fica só com o que será postado).
+            print(f"[{job_id}] Nota {report.total_score:.2f} já está acima do piso {fallback_floor:.0f}: publicando esta tomada (sem nova tomada).")
+            break
         audit_feedback = _build_gate_feedback(report)
         if attempt < max_attempts:
-            print(f"[{job_id}] Nota {report.total_score:.2f} <= {MIN_PUBLISH_QUALITY_SCORE:.0f}: preparando nova tomada com correções dirigidas...")
+            print(f"[{job_id}] Nota {report.total_score:.2f} < piso {fallback_floor:.0f}: preparando nova tomada com correções dirigidas...")
 
     if best_report is None or best_mp4 is None:
         raise RuntimeError(f"[{job_id}] Nenhuma tomada foi auditada com sucesso.")
@@ -236,12 +244,20 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     (out_dir / "scene_plan.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "quality_report.json").write_text(json.dumps(asdict(report), indent=2, ensure_ascii=False), encoding="utf-8")
 
+    # v10.5: artifact limpo — quando uma tomada é publicada, remove os MP4s rejeitados
+    # (abaixo do piso) para não subir "vídeo duplicado" junto. Se NADA for publicado,
+    # mantém todos os MP4s no artifact para revisão manual.
+    if publicar:
+        for mp4_path, sc in list(attempt_scores.items()):
+            if mp4_path != str(out_mp4) and sc < fallback_floor:
+                Path(mp4_path).unlink(missing_ok=True)
+                print(f"[{job_id}] MP4 rejeitado removido do artifact ({sc:.2f} < piso {fallback_floor:.0f}): {Path(mp4_path).name}")
+
     yt_id = ""
     social_ids: Dict[str, str] = {}
     # Política de publicação em degraus: meta 92 (gate) -> publica; se não bater a meta,
     # mas a melhor tomada >= piso (88), PUBLICA MESMO ASSIM — o canal nunca fica sem vídeo.
     # Abaixo do piso, não publica (protege o canal de lixo) e o tema nunca se repete.
-    fallback_floor = float(os.getenv("MIN_FALLBACK_PUBLISH_SCORE", "88.0"))
     publicar = bool(report.approved_to_publish or report.total_score >= fallback_floor)
     if publicar and not report.approved_to_publish:
         print(f"[{job_id}] PISO DE QUALIDADE: nota {report.total_score:.2f} >= piso {fallback_floor:.0f} (meta {MIN_PUBLISH_QUALITY_SCORE:.0f} não batida) — publicando a melhor tomada para o canal não ficar sem vídeo.")
