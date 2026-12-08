@@ -188,55 +188,6 @@
     "label": "2026-12-08_pt_3d_a3"
   },
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
-    "title": "A guerra mais curta da história durou só 38 minutos! ⚔️",
-    "channel_code": "pt",
-    "total_score": 85.28,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 21.88,
-      "safe_zones": 13.5,
-      "audio": 13.8,
-      "story_props": 11.1
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "cenario_repetitivo:government_hall(11/16)",
-      "Environment repetition: the government_hall environment is heavily reused across almost all shots (>70% of the video), violating the scene variety guideline.",
-      "Unrelated props: crate_stack and other generic props appear repeatedly without direct connection to the spoken text (e.g., in shots about palaces, injuries, and flags)."
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 33.77,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 108.3,
-      "wyhiwys_gaps": [],
-      "has_final_cta": true,
-      "mean_volume_db": -16.9,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.5,
-        "camera_framing_unobstructed": 9.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.2,
-        "story_hook_and_props_score": 6.8,
-        "bad_shot_ids": [],
-        "issues": [
-          "Environment repetition: the government_hall environment is heavily reused across almost all shots (>70% of the video), violating the scene variety guideline.",
-          "Unrelated props: crate_stack and other generic props appear repeatedly without direct connection to the spoken text (e.g., in shots about palaces, injuries, and flags)."
-        ]
-      }
-    },
-    "evaluated_at": "2026-12-08T03:38:36.180623+00:00",
-    "label": "2026-12-08_pt_3d"
-  },
-  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d_a2.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
@@ -294,51 +245,230 @@
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
-    "title": "A guerra mais curta da história durou só 38 minutos! ⚔️",
+    "title": "Elegeram um Gato Prefeito por 20 Anos! 🐱",
     "channel_code": "pt",
-    "total_score": 78.88,
+    "total_score": 74.0,
     "approved_to_publish": false,
     "threshold": 92.0,
     "pillar_scores": {
       "technical": 25.0,
-      "visual_3d": 19.38,
+      "visual_3d": 21.25,
       "safe_zones": 13.5,
-      "audio": 13.5,
-      "story_props": 7.5
+      "audio": 9.75,
+      "story_props": 4.5
     },
     "fatal_issues": [],
     "deductions": [
-      "cenario_repetitivo:government_hall(11/16)",
-      "Severe environment repetition: the same palace_throne/government_hall red carpet and blue striped wall background is reused across almost every single shot (over 85% of the video), violating the variety rule.",
-      "Unrelated filler props: wooden crate stacks (crate_stack) are dumped into historical war scenes where crates make no contextual sense."
+      "gap_visual:shot1:'Globo'(2.6s)",
+      "gap_visual:shot6:'Crown'(11.1s)",
+      "gap_visual:shot7:'Crown'(11.1s)",
+      "gap_visual:shot7:'Bottle'(12.5s)",
+      "gap_visual:shot9:'Flower'(14.0s)",
+      "cenario_repetitivo:government_hall(6/16)",
+      "falta_visual:shot2:globe",
+      "falta_visual:shot4:cheese_pile",
+      "falta_visual:shot5:cheese_wheel",
+      "falta_visual:shot6:red_button",
+      "falta_visual:shot8:flower_3d",
+      "falta_visual:shot11:mine_cart",
+      "falta_visual:shot15:cannon_3d",
+      "falta_visual:shot16:computer_3d",
+      "tts_quality: Narration reads out literal text underscores like 'Gold Underline Bar' and 'Cratch Underline Stack' instead of natural words."
     ],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 33.77,
+      "duration_sec": 39.27,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 108.0,
-      "wyhiwys_gaps": [],
+      "min_luma": 114.5,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 1,
+          "word": "Globo",
+          "timeSec": 2.56
+        },
+        {
+          "shot_id": 6,
+          "word": "Crown",
+          "timeSec": 11.13
+        },
+        {
+          "shot_id": 7,
+          "word": "Crown",
+          "timeSec": 11.13
+        },
+        {
+          "shot_id": 7,
+          "word": "Bottle",
+          "timeSec": 12.52
+        },
+        {
+          "shot_id": 9,
+          "word": "Flower",
+          "timeSec": 13.97
+        }
+      ],
       "has_final_cta": true,
-      "mean_volume_db": -17.1,
-      "max_volume_db": -3.5,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.4,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
-        "visual_3d_quality": 6.5,
+        "visual_3d_quality": 8.0,
         "camera_framing_unobstructed": 9.0,
         "no_clipping_or_broken_mesh": true,
         "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.0,
-        "story_hook_and_props_score": 5.0,
+        "audio_narration_sfx_score": 6.5,
+        "story_hook_and_props_score": 4.5,
         "bad_shot_ids": [],
         "issues": [
-          "Severe environment repetition: the same palace_throne/government_hall red carpet and blue striped wall background is reused across almost every single shot (over 85% of the video), violating the variety rule.",
-          "Unrelated filler props: wooden crate stacks (crate_stack) are dumped into historical war scenes where crates make no contextual sense."
+          "cenario_repetitivo:government_hall(6/16)",
+          "falta_visual:shot2:globe",
+          "falta_visual:shot4:cheese_pile",
+          "falta_visual:shot5:cheese_wheel",
+          "falta_visual:shot6:red_button",
+          "falta_visual:shot8:flower_3d",
+          "falta_visual:shot11:mine_cart",
+          "falta_visual:shot15:cannon_3d",
+          "falta_visual:shot16:computer_3d",
+          "tts_quality: Narration reads out literal text underscores like 'Gold Underline Bar' and 'Cratch Underline Stack' instead of natural words."
         ]
       }
     },
-    "evaluated_at": "2026-12-08T03:59:17.285915+00:00",
+    "evaluated_at": "2026-12-08T05:33:39.996233+00:00",
     "label": "2026-12-08_pt_3d_a2"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d.mp4",
+    "title": "Elegeram um Gato Prefeito por 20 Anos! 🐱",
+    "channel_code": "pt",
+    "total_score": 51.88,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 11.88,
+      "safe_zones": 9.0,
+      "audio": 4.5,
+      "story_props": 1.5
+    },
+    "fatal_issues": [
+      "colisao_ou_malha_quebrada"
+    ],
+    "deductions": [
+      "gap_visual:shot1:'Globo'(2.6s)",
+      "gap_visual:shot2:'Globo'(2.6s)",
+      "gap_visual:shot4:'Cheese'(8.1s)",
+      "gap_visual:shot6:'Crown'(11.1s)",
+      "gap_visual:shot7:'Crown'(11.1s)",
+      "gap_visual:shot7:'Bottle'(12.5s)",
+      "narration_contains_raw_code_artifacts: 'Gold_Underline_Bar', 'Cratch_Underline_Stack', 'Cheese_Underline_Will', 'Red_Underline_Button', 'Crown_Underline_Pedestal', 'Bottle_Underline_3D', 'Cash_Underline_Bundle', 'Vault_Underline_Door', 'Document_Underline_Screw', 'Explosion_Underline_Smoke', 'Tis_Underline_Will'",
+      "falta_visual:shot2:gold_bar",
+      "falta_visual:shot5:cheese_wheel",
+      "falta_visual:shot6:red_button",
+      "falta_visual:shot8:bottle_3d",
+      "falta_visual:shot11:vault_door",
+      "falta_visual:shot15:cannon_3d",
+      "cenario_repetitivo:bank_counter(6/16)",
+      "audio_narration_sfx_score: TTS reads literal underscores and English developer terms ('Underline', 'Will', 'Screw', 'Stack', etc.) in Portuguese narration, ruining immersion"
+    ],
+    "bad_shot_ids": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ],
+    "metrics": {
+      "duration_sec": 39.27,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 115.3,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 1,
+          "word": "Globo",
+          "timeSec": 2.56
+        },
+        {
+          "shot_id": 2,
+          "word": "Globo",
+          "timeSec": 2.56
+        },
+        {
+          "shot_id": 4,
+          "word": "Cheese",
+          "timeSec": 8.13
+        },
+        {
+          "shot_id": 6,
+          "word": "Crown",
+          "timeSec": 11.13
+        },
+        {
+          "shot_id": 7,
+          "word": "Crown",
+          "timeSec": 11.13
+        },
+        {
+          "shot_id": 7,
+          "word": "Bottle",
+          "timeSec": 12.52
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -16.9,
+      "max_volume_db": -3.4,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 4.5,
+        "camera_framing_unobstructed": 5.0,
+        "no_clipping_or_broken_mesh": false,
+        "safe_zone_captions_score": 6.0,
+        "audio_narration_sfx_score": 3.0,
+        "story_hook_and_props_score": 3.0,
+        "bad_shot_ids": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "issues": [
+          "narration_contains_raw_code_artifacts: 'Gold_Underline_Bar', 'Cratch_Underline_Stack', 'Cheese_Underline_Will', 'Red_Underline_Button', 'Crown_Underline_Pedestal', 'Bottle_Underline_3D', 'Cash_Underline_Bundle', 'Vault_Underline_Door', 'Document_Underline_Screw', 'Explosion_Underline_Smoke', 'Tis_Underline_Will'",
+          "falta_visual:shot2:gold_bar",
+          "falta_visual:shot5:cheese_wheel",
+          "falta_visual:shot6:red_button",
+          "falta_visual:shot8:bottle_3d",
+          "falta_visual:shot11:vault_door",
+          "falta_visual:shot15:cannon_3d",
+          "cenario_repetitivo:bank_counter(6/16)",
+          "audio_narration_sfx_score: TTS reads literal underscores and English developer terms ('Underline', 'Will', 'Screw', 'Stack', etc.) in Portuguese narration, ruining immersion"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-08T05:16:42.233515+00:00",
+    "label": "2026-12-08_pt_3d"
   }
 ]
