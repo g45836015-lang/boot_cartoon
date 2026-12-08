@@ -32,7 +32,7 @@ VALID_EXPRESSIONS = {
 VALID_PROPS = {
     "cheese_wheel", "cheese_pile", "butter_block", "mallet", "vault_door", "coin_stack", "cash_bundle",
     "wooden_crate", "crate_stack", "earth_layers", "mine_cart", "gold_bar", "briefcase", "bread_loaf", "pastry_cake",
-    "trophy", "cat_3d", "dog_3d", "hourglass", "contract_paper", "newspaper", "stamp_seal",
+    "trophy", "cat_3d", "dog_3d", "custom_3d", "hourglass", "contract_paper", "newspaper", "stamp_seal",
     "globe", "crown_pedestal", "soda_can", "submarine", "ship",
     "warship_fleet", "cannon_3d", "explosion_smoke", "sword_shield",
     "treasure_chest", "document_scroll", "car_3d", "rocket", "computer_3d", "red_button",
@@ -93,6 +93,28 @@ def _infer_outfit(role: str, accessories: List[str]) -> str:
     return "casual"
 
 
+# v10.15: NÚMEROS são átomos — o corte entre palavras NUNCA separa "27,5" de "kg",
+# "261" de "mil", "7000" de "toneladas" (um shot cuja fala inteira é "kg." = vídeo quebrado)
+_UNIT_WORDS = {
+    "kg", "quilos", "tonelada", "toneladas", "mil", "milhao", "milhão", "milhoes", "milhões",
+    "bilhao", "bilhão", "bilhoes", "bilhões", "milha", "milhas", "km", "metro", "metros",
+    "dolar", "dólar", "dolares", "dólares", "reais", "cento", "ano", "anos", "hora", "horas",
+    "dia", "dias", "minuto", "minutos", "segundo", "segundos", "graus", "moeda", "moedas",
+    "barra", "barras", "banco", "bancos", "pessoas", "tonelada", "litros", "litro",
+}
+_NUM_RE = re.compile(r"\d")
+
+
+def _is_num_atom(w: str) -> bool:
+    ww = str(w).lower().strip(".,;:%$!")
+    return bool(_NUM_RE.search(ww)) or ww in _UNIT_WORDS
+
+
+def _cut_inside_number(words: List[Dict[str, Any]], k: int) -> bool:
+    """True se o corte entre k-1 e k separa um número de sua unidade ('27,5|kg')."""
+    return 0 < k < len(words) and _is_num_atom(words[k - 1]["w"]) and _is_num_atom(words[k]["w"])
+
+
 _DANGLING_RE = re.compile(r"([.!?])\s+((?:[\wÀ-ÿ]+(?:[,;]? )?){0,2}[\wÀ-ÿ]+)\s*$")
 
 
@@ -100,6 +122,19 @@ def _rebalance_beat_text(beats: List[Dict[str, Any]]) -> None:
     """v10.14: move fragmento órfão pós-pontuação ('...da água. Você') do beat atual
     para o INÍCIO do próximo beat ('Você espalha...'). Splits no MEIO da frase
     (sem pontuação antes) ficam intocados. Metadados apenas — timings/áudio intactos."""
+    # v10.15: duplicação entre beats consecutivos ("O valor Você... | O valor total...")
+    # -> remove o prefixo comum (>= 2 palavras) do beat ANTERIOR
+    for i in range(len(beats) - 1):
+        w1 = re.sub(r"\s+", " ", str(beats[i].get("text", "")).strip().lower()).split()
+        w2 = re.sub(r"\s+", " ", str(beats[i + 1].get("text", "")).strip().lower()).split()
+        if len(w1) >= 3 and len(w2) >= 3:
+            n = 0
+            while n < len(w1) and n < len(w2) and w1[n] == w2[n]:
+                n += 1
+            if n >= 2:
+                keep = " ".join(str(beats[i].get("text", "")).split()[n:])
+                if keep:
+                    beats[i]["text"] = keep
     for i, b in enumerate(beats):
         m = _DANGLING_RE.search(str(b.get("text", "")))
         if not m:
@@ -115,6 +150,53 @@ def _rebalance_beat_text(beats: List[Dict[str, Any]]) -> None:
             else:
                 beats[i + 1]["text"] = f"{frag} {nxt}".strip()
         b["text"] = clean
+
+
+def _postprocess_beats(beats: List[Dict[str, Any]], total_duration: float) -> None:
+    """v10.15: pós-processamento determinístico dos beats — mata a sensação de vídeo
+    incompleto na FONTE: (1) micro-beats ('kg.', 0.0s) fundem no vizinho; (2) o ÚLTIMO
+    beat cobre até o fim do áudio (final com tempo de tela); (3) piso de duração."""
+    # 1) micro-beats (<0.7s ou <2 palavras) -> fundem no vizinho (o último NUNCA funde:
+    #    é o desfecho e ganha extensão no passo 2)
+    changed = True
+    while changed and len(beats) > 1:
+        changed = False
+        for i, b in enumerate(beats):
+            if i == len(beats) - 1:
+                continue
+            dur = float(b["endSec"]) - float(b["startSec"])
+            words_n = len(str(b.get("text", "")).split())
+            if dur >= 0.7 and words_n >= 2:
+                continue
+            j = i - 1 if i > 0 else i + 1
+            a, nb = beats[i], beats[j]
+            if j < i:
+                # funde no ANTERIOR: ele estende até o fim do micro e absorve o texto
+                nb["endSec"] = a["endSec"]
+                nb["text"] = (str(nb.get("text", "")) + " " + str(a.get("text", ""))).strip()
+                nb["words"] = (nb.get("words") or []) + (a.get("words") or [])
+                nb["number_callout"] = nb.get("number_callout") or a.get("number_callout") or ""
+            else:
+                # funde no PRÓXIMO: ele começa no início do micro e recebe o texto
+                nb["startSec"] = a["startSec"]
+                nb["text"] = (str(a.get("text", "")) + " " + str(nb.get("text", ""))).strip()
+                nb["words"] = (a.get("words") or []) + (nb.get("words") or [])
+                nb["number_callout"] = nb.get("number_callout") or a.get("number_callout") or ""
+            beats.pop(i)
+            changed = True
+            break
+    for k2, b in enumerate(beats):
+        b["id"] = k2 + 1
+    # 2) último beat cobre até o FIM do áudio — o vídeo termina com respiro, não no seco
+    if beats and total_duration and total_duration > 0:
+        last = beats[-1]
+        last["endSec"] = max(float(last.get("endSec", 0.0)), round(float(total_duration) - 0.10, 2))
+        if last["endSec"] - float(last["startSec"]) < 1.0:
+            last["startSec"] = max(0.0, last["endSec"] - 1.2)
+    # 3) qualquer beat com duração ~0 ganha piso de 0.8s
+    for b in beats:
+        if float(b["endSec"]) - float(b["startSec"]) < 0.8:
+            b["endSec"] = round(float(b["startSec"]) + 0.8, 2)
 
 
 def _split_into_visual_beats(
@@ -148,6 +230,12 @@ def _split_into_visual_beats(
                 if prev_w.endswith((",", ".", "?", "!")) or cur_w in pivot_words:
                     mid_idx = k
                     break
+            # v10.15: o corte nunca separa número de unidade ('27,5|kg', '261|mil')
+            if _cut_inside_number(words_in, mid_idx):
+                for k in sorted(range(lo, hi + 1), key=lambda x: abs(x - mid_idx)):
+                    if not _cut_inside_number(words_in, k):
+                        mid_idx = k
+                        break
             split_t = round(words_in[mid_idx]["start"], 3)
             if split_t - sw.start_sec >= 0.95 and sw.end_sec - split_t >= 0.95:
                 part1_txt = " ".join(w["w"] for w in words_in[:mid_idx])
@@ -172,6 +260,7 @@ def _split_into_visual_beats(
                     "callout_style": raw_s.get("callout_style", "sign_board"),
                     "sfx": raw_s.get("sfx", "none"),
                     "words": words_in[:mid_idx],
+                    "custom_object": raw_s.get("custom_object"),
                 })
                 beat_id += 1
                 beats.append({
@@ -189,6 +278,7 @@ def _split_into_visual_beats(
                     "callout_style": raw_s.get("callout_style", "sign_board"),
                     "sfx": raw_s.get("sfx", "none"),
                     "words": words_in[mid_idx:],
+                    "custom_object": raw_s.get("custom_object"),
                 })
                 beat_id += 1
                 continue
@@ -208,9 +298,123 @@ def _split_into_visual_beats(
             "callout_style": raw_s.get("callout_style", "sign_board"),
             "sfx": raw_s.get("sfx", "none"),
             "words": words_in,
+            "custom_object": raw_s.get("custom_object"),
         })
         beat_id += 1
     return beats
+
+
+# v10.15: palavras-chave PT que PROTEGEM um prop de ser trocado (WYHIWYS: se a fala
+# menciona o objeto, ele fica; só ENCHIMENTO repetido é diversificado)
+_SPOKEN_HINTS = {
+    "gold_bar": ("ouro", "barra"), "coin_stack": ("moeda",), "cash_bundle": ("dinheiro", "trouxa"),
+    "crate_stack": ("caixote", "caixa"), "wooden_crate": ("caixote", "caixa", "crate"),
+    "earth_layers": ("camadas", "terra", "subsolo"), "vault_door": ("porta", "cofre"),
+    "contract_paper": ("contrato", "documento", "pergaminho", "papel"), "trophy": ("troféu", "trofeu", "prêmio", "premio"),
+    "butter_block": ("manteiga",), "warship_fleet": ("navio", "esquadra", "frota"), "ship": ("navio", "barco"),
+    "mine_cart": ("carrinho", "vagonete"), "explosion_smoke": ("explos", "fumaça", "fumaca"),
+    "cheese_wheel": ("queijo",), "cheese_pile": ("queijo",), "computer_3d": ("computador",),
+    "newspaper": ("jornal", "notícia", "noticia"), "treasure_chest": ("baú", "bau", "tesouro"),
+    "rocket": ("foguete",), "cannon_3d": ("canh", "artilha"), "car_3d": ("carro",),
+    "flag_3d": ("bandeira",), "flower_3d": ("flor", "flores"), "bulb_3d": ("lâmpada", "lampada", "luz"),
+    "bread_loaf": ("pão", "pao", "padaria"), "pastry_cake": ("bolo", "doce"), "briefcase": ("maleta",),
+    "document_scroll": ("pergaminho", "documento", "carta"), "stamp_seal": ("carimbo", "selo"),
+    "globe": ("globo", "mundo", "planeta"), "soda_can": ("refrigerante", "lata"), "submarine": ("submarino",),
+    "sword_shield": ("espada", "escudo"), "hourglass": ("ampulheta", "tempo"),
+}
+_PROTECTED_TYPES = {"custom_3d", "cat_3d", "dog_3d", "vault_door", "rocket", "warship_fleet"}
+
+
+def _spoken_mention(t: str, txt: str) -> bool:
+    if t in _PROTECTED_TYPES:
+        return True
+    kws = _SPOKEN_HINTS.get(t)
+    if not kws:
+        return True  # sem hint conhecido -> proteger (não arriscar WYHIWYS)
+    return any(k in txt for k in kws)
+
+
+def _diversify_fillers(shots: List[Dict[str, Any]]) -> None:
+    """v10.15 anti-'mais do mesmo': um MESMO prop não pode dominar o vídeo (gold_bar 8x!).
+    Onde ele é ENCHIMENTO (fala não menciona), troca por alternativa visual; onde é falado,
+    fica — mas cenas com único prop repetido ganham um contraste visual."""
+    from collections import Counter
+    cnt = Counter(p.get("type") for s in shots for p in (s.get("props") or []))
+    cap = max(3, int(len(shots) * 0.3))
+    over = {t for t, n in cnt.items() if n > cap}
+    if not over:
+        return
+    ALT = {
+        "gold_bar": ["coin_stack", "cash_bundle", "treasure_chest"],
+        "coin_stack": ["cash_bundle", "gold_bar"], "crate_stack": ["wooden_crate", "treasure_chest"],
+        "wooden_crate": ["crate_stack", "briefcase"], "earth_layers": ["mine_cart", "wooden_crate"],
+        "contract_paper": ["newspaper", "document_scroll"], "butter_block": ["cheese_wheel", "crate_stack"],
+        "trophy": ["crown_pedestal", "treasure_chest"], "crown_pedestal": ["trophy", "flag_3d"],
+    }
+    for s in shots:
+        txt = str(s.get("narrationText", "")).lower()
+        props = s.get("props") or []
+        keep, seen = [], set()
+        for p in props:
+            t = p.get("type")
+            if t in seen:
+                continue  # duplicado dentro do mesmo shot
+            seen.add(t)
+            if t in over and not _spoken_mention(t, txt):
+                alt = next((a for a in ALT.get(t, []) if a not in over and a not in seen), None)
+                if alt:
+                    p = {**p, "type": alt}
+                    t = alt
+                else:
+                    continue  # sem alternativa -> remove (shot fica com o resto)
+            keep.append(p)
+        if not keep:
+            keep = [{"type": "crate_stack", "position": [0.6, 0.0, 0.3], "animate": "bounce_in"}]
+        # cena ficou com UM prop que é o repetido dominante -> adiciona contraste
+        if len(keep) == 1 and keep[0].get("type") in over:
+            alt = next((a for a in ALT.get(keep[0]["type"], []) if a not in over), None)
+            if alt:
+                keep.append({"type": alt, "position": [-0.72, 0.0, 0.28], "animate": "bounce_in"})
+        s["props"] = keep
+
+
+def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[str]:
+    """v10.15: lint estrutural de CÓDIGO PURO (custa 0, não depende de LLM) — os defeitos
+    que o auditor visual NÃO vê: shot 0.0s, fala de 1 palavra ('kg.'), cena vazia,
+    prop dominante, narração duplicada e final que não cobre o áudio."""
+    probs: List[str] = []
+    shots = scene_plan.get("shots") or []
+    for s in shots:
+        sid = s.get("id")
+        dur = float(s.get("endSec", 0)) - float(s.get("startSec", 0))
+        nwords = len(str(s.get("narrationText", "")).split())
+        if dur <= 0.05:
+            probs.append(f"shot {sid}: duração {dur:.2f}s (cena cortada)")
+        if 0 < nwords < 2:
+            probs.append(f"shot {sid}: narração com {nwords} palavra(s)")
+        if not (s.get("props") or []):
+            probs.append(f"shot {sid}: cena sem nenhum objeto")
+    if shots:
+        from collections import Counter
+        cnt = Counter(p.get("type") for s in shots for p in (s.get("props") or []))
+        for t, n in cnt.items():
+            if n > max(3, int(len(shots) * 0.3)):
+                probs.append(f"prop '{t}' em {n}/{len(shots)} shots (monotonia)")
+        texts = [re.sub(r"\s+", " ", str(s.get("narrationText", "")).strip().lower()) for s in shots]
+        for t, n in Counter(texts).items():
+            if n > 1 and len(t) > 10:
+                probs.append(f"narração duplicada em {n} shots: '{t[:40]}'")
+        # v10.15.1: duplicação por PREFIXO entre shots consecutivos ("O valor Você... | O valor total...")
+        for i in range(len(texts) - 1):
+            w1, w2 = texts[i].split(), texts[i + 1].split()
+            n = 0
+            while n < len(w1) and n < len(w2) and w1[n] == w2[n]:
+                n += 1
+            if n >= 2:
+                probs.append(f"prefixo duplicado entre shots {i + 1}/{i + 2}: '{' '.join(w1[:n])}'")
+        if total_duration and total_duration > 0 and float(shots[-1].get("endSec", 0)) < total_duration - 0.5:
+            probs.append(f"final cortado: último shot acaba em {float(shots[-1]['endSec']):.1f}s, áudio vai até {total_duration:.1f}s")
+    return probs
 
 
 def _validate_and_fix_geometry(shots: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -727,6 +931,53 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
         else:
             add_prop("contract_paper", [0.65, 1.08 if env in ("office_desk", "bank_counter") else 0.0, -0.25], "bounce_in")
 
+    # v10.15 DENSIDADE: NENHUM shot vazio — kit ambiental coerente com o cenário
+    # (só entra se a cena ficou pobre; o filtro literal já rodou, então nada aqui
+    # sobrescreve o que a fala pediu — e kit é marcado como repositível)
+    ENV_KIT = {
+        "market_square": ["wooden_crate", "bread_loaf"],
+        "bank_counter": ["coin_stack", "contract_paper"],
+        "vault_room": ["coin_stack", "crate_stack"],
+        "underground_mine": ["wooden_crate", "earth_layers"],
+        "ocean_harbor": ["crate_stack", "wooden_crate"],
+        "government_hall": ["flag_3d", "contract_paper"],
+        "mansion_exterior": ["flower_3d", "wooden_crate"],
+        "battlefield": ["sword_shield", "cannon_3d"],
+        "palace_throne": ["trophy", "flower_3d"],
+        "space_launch": ["crate_stack", "computer_3d"],
+        "office_desk": ["computer_3d", "newspaper"],
+        "city_rooftop": ["flag_3d", "bulb_3d"],
+        "stage_spotlight": ["bulb_3d", "trophy"],
+        "factory_floor": ["crate_stack", "wooden_crate"],
+        "street_plaza": ["bread_loaf", "newspaper"],
+        "bakery_shop": ["bread_loaf", "pastry_cake"],
+    }
+    kit_added = set(sh.get("_kit_props") or [])
+    kit = [t for t in ENV_KIT.get(env, []) if t not in existing_types]
+    if len(props) == 0 and kit:
+        add_prop(kit[0], [0.6, 0.0, 0.35], "bounce_in")
+        kit_added.add(kit[0])
+        if len(kit) > 1:
+            add_prop(kit[1], [-0.72, 0.0, 0.28], "bounce_in")
+            kit_added.add(kit[1])
+    elif len(props) == 1 and kit:
+        add_prop(kit[0], [-0.72, 0.0, 0.28], "bounce_in")
+        kit_added.add(kit[0])
+    sh["_kit_props"] = sorted(kit_added)
+    # v10.15 OBJETO ÚNICO paramétrico: o beat pode descrever o objeto exclusivo da
+    # história (obelisco/urna/estátua... com nome gravado) — desenhado pelo motor
+    co = beat.get("custom_object") or {}
+    if isinstance(co, dict) and co.get("shape"):
+        props.append({
+            "type": "custom_3d",
+            "position": [0.0, 0.0, -0.9],
+            "animate": "bounce_in",
+            "shape": str(co.get("shape", "monument")),
+            "finish": str(co.get("finish", "marble")),
+            "label": str(co.get("label", ""))[:14],
+            "scale": min(2.0, max(0.6, float(co.get("scale") or 1.0))),
+        })
+        existing_types.add("custom_3d")
     sh["props"] = props
 
     # Limpa infoProps vazios e evita placa duplicada entre metade 1/2 e metade 2/2 da mesma frase!
@@ -830,6 +1081,7 @@ def build_scene_plan(
     # da PRÓXIMA frase no fim do beat ("...da água. Você"). Legendas são imunes (vêm do
     # áudio), mas o narrationText alimenta audits/callouts: fragmento vai para o beat certo.
     _rebalance_beat_text(beats)
+    _postprocess_beats(beats, total_duration)
     # v10.9: payload ENXUTO para o LLM — os arrays `words` (timestamps palavra a palavra)
     # eram ~40% do prompt e NÃO são usados pelo diretor: o beat.text já contém as palavras
     # faladas e o pipeline reancora startSec/endSec dos shots no final. O payload gigante
@@ -966,6 +1218,7 @@ Return ONLY JSON:
                 "accentColor": "#facc15",
             }]
         _inject_literal_visuals(shots[i], b, story_ctx)
+    shots = _diversify_fillers(shots)
 
     shots = _validate_and_fix_geometry(shots)
     # v10.8: equilíbrio de cenários — NENHUM ambiente pode dominar o vídeo (cap ~38%)

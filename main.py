@@ -25,7 +25,7 @@ from src.quality_gate_3d import evaluate_3d_short, record_leaderboard
 from src.script_writer import generate_3d_script
 from src.sfx_mixer import mix_voice_and_sfx
 from src.scene_guard import audit_script_drawable, audit_scene_plan_coverage
-from src.storyboard_director import VALID_CAMERAS, build_scene_plan
+from src.storyboard_director import VALID_CAMERAS, build_scene_plan, structural_lint
 from src.topic_engine import pick_verified_3d_topic, record_attempted_topic
 from src.voice_engine import synthesize_and_align_narration
 from src.warmup import should_post_today
@@ -156,13 +156,13 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     print(f"[{job_id}] 2/6 Escrevendo roteiro visual (Regras 1-3: gancho, 2ª pessoa, 1 cena/frase)...")
     script = generate_3d_script(channel, topic, llm)
     # v10.9 Camada 1: roteiro 100% desenhável — tudo que o narrador diz tem prop 3D
-    # v10.10: pulada se o LLM está em tempestade (last_call_slow) ou o tempo apertou
     # v10.14: fatos verificados entram na auditoria (caça de nomes próprios inventados)
-    if not getattr(llm, "last_call_slow", False) and min_left() > 8.0:
+    # v10.15: só orçamento decide (a guarda é benigna por si — nunca mais pula com 70 min de folga)
+    if min_left() > 8.0:
         facts_text = f"{topic.get('title_en', '')} {topic.get('core_facts', '')} {str(topic.get('web_context', ''))[:400]}"
         script = audit_script_drawable(script, channel, llm, facts_text=facts_text)
     else:
-        print(f"[{job_id}] Camada 1 pulada (tempestade LLM ou tempo apertado: {min_left():.0f} min restantes).")
+        print(f"[{job_id}] Camada 1 pulada (tempo apertado: {min_left():.0f} min restantes).")
 
     print(f"[{job_id}] 3/6 Sintetizando voz + extraindo timestamps exatos palavra por palavra...")
     voice_mp3, total_dur, word_timings, sent_windows = synthesize_and_align_narration(
@@ -215,12 +215,17 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             mix_mp3 = ENGINE_DIR / "public" / audio_rel
             mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
 
-        # v10.9 Camada 2: audit fala->cena SÓ-TEXTO antes de gastar o render (1ª tomada).
-        # Se achar violações WYHIWYS, re-coreografa (e remonta o áudio com os SFX novos).
-        # v10.10: pulada em tempestade LLM ou tempo apertado — nunca segura o vídeo.
-        if attempt == 1 and not getattr(llm, "last_call_slow", False) and min_left() > 10.0:
+        # v10.15 LINT estrutural (código puro): shot 0.0s, fala de 1 palavra, cena vazia,
+        # prop dominante, narração duplicada, final cortado — o que o auditor visual não vê
+        lint_probs = structural_lint(scene_plan, total_dur)
+        if lint_probs:
+            print(f"[{job_id}] LINT estrutural: {len(lint_probs)} problema(s) -> {'; '.join(lint_probs[:6])}")
+        # v10.9 Camada 2: audit fala->cena SÓ-TEXTO + LINT -> UMA re-coreografia antes do render
+        if attempt == 1 and min_left() > 10.0:
             pre_feedback = audit_scene_plan_coverage(scene_plan, llm)
-            if pre_feedback:
+            lint_feedback = "\n".join(f"- {p}" for p in lint_probs[:8])
+            combined = "\n".join(x for x in (pre_feedback, f"PROBLEMAS ESTRUTURAIS no plano (corrija TODOS):\n{lint_feedback}" if lint_feedback else "") if x)
+            if combined:
                 try:
                     scene_plan = build_scene_plan(
                         channel=channel,
@@ -230,7 +235,7 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
                         word_timings=word_timings,
                         sentence_windows=sent_windows,
                         llm=llm,
-                        extra_guidance=pre_feedback,
+                        extra_guidance=combined,
                     )
                     mix_mp3 = ENGINE_DIR / "public" / audio_rel
                     mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)

@@ -120,6 +120,11 @@ export interface CharacterPoseInShot {
   expressionAltSec?: number;
   extra?: FaceExtra;
   heldProp?: ScenePropSpec['type'];
+  // v10.15: objeto ÚNICO paramétrico (forma × acabamento × etiqueta gravada)
+  shape?: string;
+  finish?: string;
+  label?: string;
+  scale?: number;
   heldHand?: 'right' | 'left' | 'both';
   walkEndPosition?: [number, number, number];
 }
@@ -140,6 +145,7 @@ export interface ScenePropSpec {
     | 'trophy'
     | 'cat_3d'
     | 'dog_3d'
+    | 'custom_3d'
     | 'hourglass'
     | 'contract_paper'
     | 'newspaper'

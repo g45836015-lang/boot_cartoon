@@ -42,6 +42,33 @@ function getGlobeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+let cachedLabelTex: THREE.CanvasTexture | null = null;
+// v10.15: etiqueta GRAVADA no objeto (nome da história, data) — identidade visual única
+function makeLabelTexture(label: string): THREE.CanvasTexture {
+  if (cachedLabelTex) return cachedLabelTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 496, 112);
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 64px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const txt = label.slice(0, 14).toUpperCase();
+  const size = ctx.measureText(txt).width > 440 ? 44 : 64;
+  ctx.font = `bold ${size}px sans-serif`;
+  ctx.fillText(txt, 256, 66);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedLabelTex = tex;
+  return tex;
+}
+
 let cachedBillTex: THREE.CanvasTexture | null = null;
 function getBillTexture(): THREE.CanvasTexture {
   if (cachedBillTex) return cachedBillTex;
@@ -343,6 +370,103 @@ export function buildSceneProp(
       tail.position.set(-0.36, 0.44, 0);
       tail.rotation.z = 0.6;
       g.add(body, head, snout, earL, earR, eyeL, eyeR, tail);
+      break;
+    }
+    // v10.15: OBJETO ÚNICO paramétrico — forma × acabamento × etiqueta gravada.
+    // Dá identidade visual própria a cada história (urna do Haji Ali, obelisco,
+    // placa com nome) sem virar 'mais do mesmo' do catálogo genérico.
+    case 'custom_3d': {
+      const finishes: Record<string, THREE.MeshStandardMaterialParameters> = {
+        gold: { color: '#facc15', roughness: 0.18, metalness: 0.88 },
+        silver: { color: '#cbd5e1', roughness: 0.22, metalness: 0.85 },
+        marble: { color: '#e5e7eb', roughness: 0.35, metalness: 0.05 },
+        bronze: { color: '#b45309', roughness: 0.5, metalness: 0.6 },
+        neon: { color: '#22d3ee', roughness: 0.3, emissive: '#22d3ee', emissiveIntensity: 0.75 },
+      };
+      const fMat = new THREE.MeshStandardMaterial(finishes[spec.finish || 'marble'] || finishes.marble);
+      const darkMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 });
+      const shape = spec.shape || 'monument';
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.16, 0.7), darkMat);
+      plinth.position.y = 0.08;
+      g.add(plinth);
+      if (shape === 'obelisk' || shape === 'monument') {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, 1.5, 4), fMat);
+        shaft.position.y = 0.95;
+        shaft.rotation.y = Math.PI / 4;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 4), fMat);
+        tip.position.y = 1.8;
+        tip.rotation.y = Math.PI / 4;
+        g.add(shaft, tip);
+      } else if (shape === 'column') {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 1.5, 18), fMat);
+        col.position.y = 0.9;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.42), fMat);
+        cap.position.y = 1.7;
+        g.add(col, cap);
+      } else if (shape === 'statue') {
+        const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 6, 14), fMat);
+        torso.position.y = 0.75;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), fMat);
+        head.position.y = 1.25;
+        const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.4, 4, 8), fMat);
+        armL.position.set(-0.24, 0.85, 0);
+        armL.rotation.z = 0.5;
+        const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.4, 4, 8), fMat);
+        armR.position.set(0.24, 0.85, 0);
+        armR.rotation.z = -0.5;
+        g.add(torso, head, armL, armR);
+      } else if (shape === 'urn') {
+        const bodyU = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), fMat);
+        bodyU.position.y = 0.62;
+        bodyU.scale.y = 1.15;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.2, 16), fMat);
+        neck.position.y = 1.02;
+        const lid = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), fMat);
+        lid.position.y = 1.18;
+        const handleGeo = new THREE.TorusGeometry(0.1, 0.02, 8, 14, Math.PI);
+        const hL = new THREE.Mesh(handleGeo, fMat);
+        hL.position.set(-0.3, 0.72, 0);
+        hL.rotation.z = Math.PI / 2;
+        const hR = new THREE.Mesh(handleGeo, fMat);
+        hR.position.set(0.3, 0.72, 0);
+        hR.rotation.z = Math.PI / 2;
+        g.add(bodyU, neck, lid, hL, hR);
+      } else if (shape === 'tower') {
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.6, 0.44), fMat);
+        b1.position.y = 0.45;
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.6, 0.34), fMat);
+        b2.position.y = 1.05;
+        const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.5, 0.24), fMat);
+        b3.position.y = 1.6;
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.4, 10), fMat);
+        spire.position.y = 2.05;
+        g.add(b1, b2, b3, spire);
+      } else if (shape === 'arch') {
+        const colGeo = new THREE.CylinderGeometry(0.12, 0.14, 1.3, 14);
+        const cL = new THREE.Mesh(colGeo, fMat);
+        cL.position.set(-0.34, 0.8, 0);
+        const cR = new THREE.Mesh(colGeo, fMat);
+        cR.position.set(0.34, 0.8, 0);
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 10, 20, Math.PI), fMat);
+        arc.position.y = 1.45;
+        g.add(cL, cR, arc);
+      } else {
+        // 'plaque' e qualquer valor desconhecido
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.6, 0.08), fMat);
+        slab.position.y = 0.85;
+        slab.rotation.x = -0.12;
+        g.add(slab);
+      }
+      if (spec.label) {
+        const lblTex = makeLabelTexture(spec.label);
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.56, 0.14),
+          new THREE.MeshBasicMaterial({ map: lblTex, transparent: false })
+        );
+        sign.position.set(0, 0.3, 0.36);
+        g.add(sign);
+      }
+      g.scale.setScalar(Math.min(1.8, Math.max(0.6, spec.scale ?? 1)));
       break;
     }
     case 'hourglass': {

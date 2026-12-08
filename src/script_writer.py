@@ -64,6 +64,7 @@ Available 3D props:
 ["cheese_wheel", "cheese_pile", "butter_block", "mallet", "vault_door", "coin_stack", "cash_bundle", "wooden_crate", "crate_stack", "earth_layers", "mine_cart", "gold_bar", "briefcase", "bread_loaf", "pastry_cake", "trophy", "cat_3d", "dog_3d", "hourglass", "contract_paper", "newspaper", "stamp_seal", "globe", "crown_pedestal", "soda_can", "submarine", "ship", "warship_fleet", "cannon_3d", "explosion_smoke", "sword_shield", "treasure_chest", "document_scroll", "car_3d", "rocket", "computer_3d", "red_button", "bottle_3d", "flag_3d", "flower_3d", "bulb_3d", "mansion_3d", "chart_up", "chart_down"]
 
 6) ANIMAL & IDENTITY PROTECTION: animals ARE drawable (`cat_3d` = cat/gato, `dog_3d` = dog/cachorro) — if the story's protagonist or any character is an animal, KEEP the animal in `text` and list the animal prop in `primary_props`. NEVER swap a person/animal/species for an object (a cat mayor stays "gato" — NEVER becomes "trophy" or "cake"). Use EXACT proper names from Verified facts, letter by letter — never misspell, never invent a similar name ("Talkeetna" is NEVER "Talquetna"; if a name is not in the facts, use the generic term: "o santo", "o mercador", "a cidade").
+7) UNIQUE HERO OBJECT (parametric): when the sentence's key object is UNIQUE to this story (a monument, shrine, tomb, statue, urn, obelisk, tower, arch, plaque), describe it with `custom_object` instead of reusing a generic prop: {"shape": "obelisk|column|statue|urn|tower|arch|plaque|monument", "finish": "gold|silver|marble|bronze|neon", "label": "short text written ON the object (max 12 chars, use the story's name when natural, e.g. HAJI ALI)", "scale": 1.0}. Vary shapes/finishes across the story — each video must have its own visual identity, never the same generic objects everywhere!
 
 Return ONLY this JSON:
 {{
@@ -86,6 +87,7 @@ Return ONLY this JSON:
       "environment": "vault_room",
       "characters_in_scene": ["hero"],
       "primary_props": ["vault_door", "cheese_pile"],
+      "custom_object": {"shape": "plaque", "finish": "bronze", "label": "1933", "scale": 1.0},
       "visual_action": "hero pushes open huge vault door revealing glowing cheese pile inside",
       "number_callout": "optional short label like 400.000 or $70K or 1 ANO or empty string",
       "callout_style": "sign_board | calendar_3d | counter_3d",
