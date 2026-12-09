@@ -40,6 +40,48 @@
     "label": "2026-11-30_pt_3d"
   },
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a2.mp4",
+    "title": "Uma onda gigante de cerveja invadiu Londres em 1814! 🍺",
+    "channel_code": "pt",
+    "total_score": 95.73,
+    "approved_to_publish": true,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.38,
+      "safe_zones": 14.7,
+      "audio": 14.25,
+      "story_props": 18.4
+    },
+    "fatal_issues": [],
+    "deductions": [],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 36.42,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 191.8,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.1,
+      "max_volume_db": -3.3,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.2,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.8,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 9.2,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-09T04:19:12.237739+00:00",
+    "label": "2026-12-09_pt_3d_a2"
+  },
+  {
     "video_path": "/home/user/cartoon-3d-factory/output/2026-12-01/pt/2026-12-01_pt_short_3d.mp4",
     "title": "O segredo do governo: Uma caverna cheia de queijo! 🧀",
     "channel_code": "pt",
@@ -84,6 +126,48 @@
     },
     "evaluated_at": "2026-12-01T03:17:49.272786+00:00",
     "label": "2026-12-01_pt_3d"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d.mp4",
+    "title": "Uma onda gigante de cerveja invadiu Londres em 1814! 🍺",
+    "channel_code": "pt",
+    "total_score": 94.13,
+    "approved_to_publish": true,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 23.38,
+      "safe_zones": 13.5,
+      "audio": 14.25,
+      "story_props": 18.0
+    },
+    "fatal_issues": [],
+    "deductions": [],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 36.42,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 194.9,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.1,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 9.2,
+        "camera_framing_unobstructed": 9.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.5,
+        "story_hook_and_props_score": 9.0,
+        "bad_shot_ids": [],
+        "issues": []
+      }
+    },
+    "evaluated_at": "2026-12-09T04:13:52.629209+00:00",
+    "label": "2026-12-09_pt_3d"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
@@ -290,130 +374,6 @@
     },
     "evaluated_at": "2026-12-08T23:37:08.636806+00:00",
     "label": "2026-12-08_pt_3d"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d.mp4",
-    "title": "A moeda gigante de 20 quilos que quase quebrou a Suécia! 🪙",
-    "channel_code": "pt",
-    "total_score": 87.05,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 22.25,
-      "safe_zones": 13.8,
-      "audio": 13.5,
-      "story_props": 12.5
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot7:'dinheiro'(11.8s)",
-      "gap_visual:shot13:'dinheiro'(21.4s)",
-      "gap_visual:shot19:'placas'(30.7s)"
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 32.98,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 106.5,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 7,
-          "word": "dinheiro",
-          "timeSec": 11.84
-        },
-        {
-          "shot_id": 13,
-          "word": "dinheiro",
-          "timeSec": 21.35
-        },
-        {
-          "shot_id": 19,
-          "word": "placas",
-          "timeSec": 30.69
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.2,
-      "max_volume_db": -3.4,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.8,
-        "camera_framing_unobstructed": 9.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.2,
-        "audio_narration_sfx_score": 9.0,
-        "story_hook_and_props_score": 8.5,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-09T03:14:18.572253+00:00",
-    "label": "2026-12-09_pt_3d"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a2.mp4",
-    "title": "A moeda gigante de 20 quilos que quase quebrou a Suécia! 🪙",
-    "channel_code": "pt",
-    "total_score": 85.63,
-    "approved_to_publish": false,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 21.88,
-      "safe_zones": 13.5,
-      "audio": 12.75,
-      "story_props": 12.5
-    },
-    "fatal_issues": [],
-    "deductions": [
-      "gap_visual:shot7:'dinheiro'(11.8s)",
-      "gap_visual:shot13:'dinheiro'(21.4s)",
-      "gap_visual:shot19:'placas'(30.7s)"
-    ],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 32.98,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 133.1,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 7,
-          "word": "dinheiro",
-          "timeSec": 11.84
-        },
-        {
-          "shot_id": 13,
-          "word": "dinheiro",
-          "timeSec": 21.35
-        },
-        {
-          "shot_id": 19,
-          "word": "placas",
-          "timeSec": 30.69
-        }
-      ],
-      "has_final_cta": true,
-      "mean_volume_db": -17.3,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 8.5,
-        "camera_framing_unobstructed": 9.0,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 8.5,
-        "story_hook_and_props_score": 8.5,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-09T03:22:48.150655+00:00",
-    "label": "2026-12-09_pt_3d_a2"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d_a2.mp4",

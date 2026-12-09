@@ -79,3 +79,11 @@ O manto real feito com peles de pinguim! 🐧👑 #shorts #animacao3d #curiosida
 A moeda gigante de 20 quilos que quase quebrou a Suécia! 🪙 #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 11. [2026-12-09 04:19] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261209-1796789952/2026-12-09_pt_short_3d_a2.mp4
+- **Legenda (copiar/colar):**
+```
+Uma onda gigante de cerveja invadiu Londres em 1814! 🍺 #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
