@@ -346,5 +346,260 @@
     },
     "evaluated_at": "2026-12-08T00:04:05.105090+00:00",
     "label": "2026-12-07_pt_3d_a2"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d.mp4",
+    "title": "O manto real feito com peles de pinguim! 🐧👑",
+    "channel_code": "pt",
+    "total_score": 83.38,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.88,
+      "safe_zones": 13.5,
+      "audio": 13.5,
+      "story_props": 9.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot3:'flor.'(2.9s)",
+      "gap_visual:shot3:'rei'(5.1s)",
+      "gap_visual:shot4:'rei'(5.1s)",
+      "gap_visual:shot5:'coroa'(8.9s)",
+      "gap_visual:shot6:'coroa'(8.9s)",
+      "gap_visual:shot9:'flor'(15.7s)",
+      "falta_visual:shot2:mansão pesada",
+      "falta_visual:shot6:coroa real com 400 flores óticas",
+      "falta_visual:shot10:flor do Atlântico Sul",
+      "falta_visual:shot11:flor bizarra",
+      "cenario_repetitivo:government_hall(5/16)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 27.29,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 127.0,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 3,
+          "word": "flor.",
+          "timeSec": 2.9
+        },
+        {
+          "shot_id": 3,
+          "word": "rei",
+          "timeSec": 5.13
+        },
+        {
+          "shot_id": 4,
+          "word": "rei",
+          "timeSec": 5.13
+        },
+        {
+          "shot_id": 5,
+          "word": "coroa",
+          "timeSec": 8.95
+        },
+        {
+          "shot_id": 6,
+          "word": "coroa",
+          "timeSec": 8.95
+        },
+        {
+          "shot_id": 9,
+          "word": "flor",
+          "timeSec": 15.74
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.6,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 7.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "falta_visual:shot2:mansão pesada",
+          "falta_visual:shot6:coroa real com 400 flores óticas",
+          "falta_visual:shot10:flor do Atlântico Sul",
+          "falta_visual:shot11:flor bizarra",
+          "cenario_repetitivo:government_hall(5/16)"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-09T02:29:51.549984+00:00",
+    "label": "2026-12-09_pt_3d"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a3.mp4",
+    "title": "O manto real feito com peles de pinguim! 🐧👑",
+    "channel_code": "pt",
+    "total_score": 78.87,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 20.62,
+      "safe_zones": 11.25,
+      "audio": 13.5,
+      "story_props": 8.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot3:'flor.'(2.9s)",
+      "gap_visual:shot3:'rei'(5.1s)",
+      "gap_visual:shot5:'coroa'(8.9s)",
+      "gap_visual:shot9:'flor'(15.7s)",
+      "falta_visual:shot2:mansao",
+      "falta_visual:shot5:pedestal",
+      "falta_visual:shot11:flor bizarra",
+      "cenario_repetitivo:mansion_exterior(4/16)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 27.29,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 127.3,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 3,
+          "word": "flor.",
+          "timeSec": 2.9
+        },
+        {
+          "shot_id": 3,
+          "word": "rei",
+          "timeSec": 5.13
+        },
+        {
+          "shot_id": 5,
+          "word": "coroa",
+          "timeSec": 8.95
+        },
+        {
+          "shot_id": 9,
+          "word": "flor",
+          "timeSec": 15.74
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.6,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.0,
+        "camera_framing_unobstructed": 8.5,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 7.5,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 6.5,
+        "bad_shot_ids": [],
+        "issues": [
+          "falta_visual:shot2:mansao",
+          "falta_visual:shot5:pedestal",
+          "falta_visual:shot11:flor bizarra",
+          "cenario_repetitivo:mansion_exterior(4/16)"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-09T02:38:54.452343+00:00",
+    "label": "2026-12-09_pt_3d_a3"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a2.mp4",
+    "title": "O manto real feito com peles de pinguim! 🐧👑",
+    "channel_code": "pt",
+    "total_score": 77.0,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.25,
+      "safe_zones": 13.5,
+      "audio": 12.75,
+      "story_props": 4.5
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "gap_visual:shot3:'flor.'(2.9s)",
+      "gap_visual:shot3:'rei'(5.1s)",
+      "gap_visual:shot4:'rei'(5.1s)",
+      "gap_visual:shot5:'coroa'(8.9s)",
+      "gap_visual:shot9:'flor'(15.7s)",
+      "cenario_repetitivo:government_hall(5/16)",
+      "falta_visual:shot2:mansão pesada",
+      "falta_visual:shot9:cruza isso",
+      "falta_visual:shot11:flor bizarra",
+      "falta_visual:shot13:desfila",
+      "cenario_repetitivo:mansion_exterior(4/16)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 27.29,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 116.1,
+      "wyhiwys_gaps": [
+        {
+          "shot_id": 3,
+          "word": "flor.",
+          "timeSec": 2.9
+        },
+        {
+          "shot_id": 3,
+          "word": "rei",
+          "timeSec": 5.13
+        },
+        {
+          "shot_id": 4,
+          "word": "rei",
+          "timeSec": 5.13
+        },
+        {
+          "shot_id": 5,
+          "word": "coroa",
+          "timeSec": 8.95
+        },
+        {
+          "shot_id": 9,
+          "word": "flor",
+          "timeSec": 15.74
+        }
+      ],
+      "has_final_cta": true,
+      "mean_volume_db": -16.9,
+      "max_volume_db": -3.4,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.0,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 8.5,
+        "story_hook_and_props_score": 4.5,
+        "bad_shot_ids": [],
+        "issues": [
+          "cenario_repetitivo:government_hall(5/16)",
+          "falta_visual:shot2:mansão pesada",
+          "falta_visual:shot9:cruza isso",
+          "falta_visual:shot11:flor bizarra",
+          "falta_visual:shot13:desfila",
+          "cenario_repetitivo:mansion_exterior(4/16)"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-09T02:34:25.700343+00:00",
+    "label": "2026-12-09_pt_3d_a2"
   }
 ]
