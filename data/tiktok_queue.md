@@ -55,3 +55,11 @@ O cofre mais secreto do mundo com 7.000 toneladas de ouro! 💰 #shorts #animaca
 O trem que parava por apenas UMA garota! 🚂 #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 8. [2026-12-09 00:02] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261209-1796774524/2026-12-08_pt_short_3d_a2.mp4
+- **Legenda (copiar/colar):**
+```
+O dia que o exército perdeu para os emus! 🪖🇦🇺 #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
