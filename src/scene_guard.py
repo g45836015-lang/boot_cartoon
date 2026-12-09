@@ -1,8 +1,12 @@
 """v10.9: guarda-costas WYHIWYS UNIVERSAL — as 2 camadas baratas ANTES do render.
 
 Camada 1 (roteiro): valida que TUDO que o narrador diz é desenhável com o catálogo 3D.
-    Se o roteirista falar de um objeto que não existe no motor (ex.: trem, catedral),
-    a frase é reescrita para um objeto do catálogo ANTES da voz ser sintetizada.
+    v10.20: desde o motor de `custom_object parts` (v10.19) QUALQUER objeto é desenhável
+    (manto, penas, coroa, tucano, trem, máquina...), então a Camada 1 NUNCA MAIS reescreve
+    vocabulário de objetos — só corrige NOMES PRÓPRIOS inventados (checagem de fatos).
+    A reescrita de nomes tem guarda de sobreposição de palavras (>=60%) — se o LLM
+    reescrever demais, a frase original é mantida. Isso elimina a corrupção
+    'manto'->'mansão', 'penas'->'flor' da run v10.19.
 Camada 2 (plano): audita fala->cena shot por shot (só texto, sem vídeo) ANTES do render.
     Retorna feedback dirigido para re-coreografar (custa segundos, não 11 minutos).
 
@@ -44,9 +48,12 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm, facts_text: str 
             "\n\nTask: for EACH sentence, list concrete physical objects it mentions that CANNOT be "
             "drawn with the catalog above. Abstract concepts, feelings, numbers, places, people, "
             "job titles (mayor/king/president) and ANIMALS (cat_3d/dog_3d exist!) do NOT count. "
-            "DOMAIN OBJECTS (train, wagon, tram, station, ferry, mine elevator, story-specific "
-            "vehicles/structures) are DRAWABLE via the parametric custom_object — do NOT report "
-            "them either. NEVER report the story's protagonist or any character/species as not "
+            "v10.20: ALL story-specific objects ARE drawable via the parametric custom_object with "
+            "primitive parts — clothing (manto, capa, manto real), feathers (penas), crowns (coroa), "
+            "birds (tucano), machines, trains, wagons, monuments: NEVER report them as not drawable. "
+            "ONLY report objects that are IMPOSSIBLE to show as a physical 3D object in the scene. "
+            "When in doubt, do NOT report. "
+            "NEVER report the story's protagonist or any character/species as not "
             "drawable — swapping the protagonist (person/animal) for an object destroys the story. "
             + (f"\nVerified facts: {facts_text[:500]}\nALSO: list under \"names\" every capitalized proper name "
                "in the sentences that is NOT present in the Verified facts (invented or misspelled "
@@ -87,47 +94,53 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm, facts_text: str 
         if not bad_map and not name_map:
             print(f"[scene_guard] Camada 1: {lang_fixed} frase(s) limpa(s) pelo dicionário PT ✓ | roteiro desenhável ✓")
             return script
-        # v10.11: reescrita LLM SÓ para desenhabilidade (máx 5 — o auditor flash-lite
-        # marcou 10/16 numa run: reescrita em massa virou vetor da doença) e com o
-        # catálogo em PALAVRAS PT — o modelo de reescrita nunca vê IDs para colar!
-        rewrite_map2: Dict[int, str] = {idx: f"not drawable: {', '.join(objs)}" for idx, objs in bad_map.items()}
-        for nidx, nm in name_map.items():
-            rewrite_map2[nidx] = f'"{nm}" is an invented/misspelled proper name — replace it with the fact-verified name or a generic term'
-        rewrite_items = sorted(rewrite_map2.items())[:5]
-        rewrite_lines = [
-            f"{idx}. ({reason}) current text: {sents[idx - 1].get('text', '')}"
-            for idx, reason in rewrite_items
-        ]
-        res2 = llm.chat_json(
-            "You rewrite cartoon script sentences. Return valid JSON only.",
-            "Rewrite ONLY these sentences keeping meaning, rhythm and 2nd person, swapping the "
-            "not-drawable objects for concrete objects from this catalog (write ONLY natural "
-            "spoken words in the script's language): " + pt_catalog_phrase() +
-            ". NEVER write identifiers like stamp_seal or gold_bar, NEVER the word underline, "
-            "NEVER underscores. NEVER change the sentence's subject/protagonist identity "
-            "(a person or animal stays the same — only swap the impossible OBJECT). "
-            "NEVER swap a DOMAIN object for an unrelated one: a train station stays a station, "
-            "a wagon stays a wagon (rephrase naturally; do NOT write mansion/car instead). "
-            "For invented/misspelled proper names, use the exact verified name or a generic term. "
-            "Keep each sentence under 12 words.\n" + "\n".join(rewrite_lines) +
-            '\nReturn ONLY JSON: {"sentences": [{"idx": N, "text": "new text"}, ...]}',
-            temperature=0.35,
-        )
-        rewritten = res2.get("sentences") if isinstance(res2, dict) else []
+        # v10.20 HARD RULE: objetos "não desenháveis" NUNCA MAIS reescrevem o texto!
+        # Desde o v10.19 qualquer objeto vira custom_3d com primitivas — reescrever
+        # vocabulário corrompia a história ('manto'->'mansão', 'penas'->'flor').
+        # O relatório de objetos fica apenas INFORMATIVO (log); a reescrita LLM só
+        # existe para NOMES PRÓPRIOS inventados (checagem de fatos, v10.14).
+        if bad_map:
+            print(f"[scene_guard] Camada 1: objetos marcados pelo auditor ficam SEM reescrita (desenháveis via custom_object): "
+                  f"{sorted({o for objs in bad_map.values() for o in objs})}")
         n = 0
-        for rw in (rewritten or []):
-            try:
-                idx = int(rw["idx"])
-                if 1 <= idx <= len(sents) and str(rw.get("text", "")).strip():
-                    novo = scrub_spoken(str(rw["text"]).strip())
-                    if unnatural_reason(novo):
-                        # v10.11: reescrita VEIO DOENTE -> descarta e mantém a original limpa
-                        continue
-                    sents[idx - 1]["text"] = novo
-                    n += 1
-            except (KeyError, TypeError, ValueError):
-                continue
-        print(f"[scene_guard] Camada 1: {lang_fixed} limpa(s) pelo dicionário PT + {n}/{len(rewrite_items)} reescrita(s) LLM (desenhabilidade/nomes) — tudo pós-scrub ✓")
+        if name_map:
+            rewrite_lines = [
+                f'{idx}. current text: {sents[idx - 1].get("text", "")} -> replace the invented/misspelled name with "{nm}"'
+                for idx, nm in sorted(name_map.items())
+            ]
+            res2 = llm.chat_json(
+                "You rewrite cartoon script sentences. Return valid JSON only.",
+                "For each sentence below, change ONLY the invented/misspelled proper name indicated — keep EVERY other "
+                "word EXACTLY as written (same nouns, same verbs, same order). Do NOT paraphrase, do NOT simplify, "
+                "do NOT swap any object word. Keep each sentence under 14 words.\n" + "\n".join(rewrite_lines) +
+                '\nReturn ONLY JSON: {"sentences": [{"idx": N, "text": "new text"}, ...]}',
+                temperature=0.0,
+            )
+            rewritten = res2.get("sentences") if isinstance(res2, dict) else []
+
+            def _overlap_ok(orig: str, novo: str) -> bool:
+                """v10.20: guarda anti-corrupção — a reescrita tem que manter >=60% das
+                palavras de conteúdo da original; senão é reescrita criativa -> descarta."""
+                ow = {w.lower()[:20] for w in re.findall(r"[a-záàâãéèêíïóôõöúçñ]{4,}", orig, re.IGNORECASE)}
+                nw = {w.lower()[:20] for w in re.findall(r"[a-záàâãéèêíïóôõöúçñ]{4,}", novo, re.IGNORECASE)}
+                if not ow:
+                    return True
+                return len(ow & nw) / len(ow) >= 0.6
+
+            for rw in (rewritten or []):
+                try:
+                    idx = int(rw["idx"])
+                    if 1 <= idx <= len(sents) and str(rw.get("text", "")).strip():
+                        novo = scrub_spoken(str(rw["text"]).strip())
+                        orig = str(sents[idx - 1].get("text", ""))
+                        if unnatural_reason(novo) or not _overlap_ok(orig, novo):
+                            # v10.11/v10.20: reescrita doente ou criativa demais -> mantém a original
+                            continue
+                        sents[idx - 1]["text"] = novo
+                        n += 1
+                except (KeyError, TypeError, ValueError):
+                    continue
+        print(f"[scene_guard] Camada 1: {lang_fixed} limpa(s) pelo dicionário PT + {n} nome(s) corrigido(s) | vocabulário de objetos INTOCATO (v10.20) ✓")
         return script
     except Exception as exc:
         print(f"[scene_guard] Camada 1 pulada (falha benigna): {type(exc).__name__}: {exc}")

@@ -1078,6 +1078,11 @@ export function buildInfoProp3D(
   g.position.set(...info.position);
   g.position.y += Math.sin(shotTimeSec * 2.5) * 0.03;
   g.rotation.y = info.rotationY ?? 0;
-  g.scale.setScalar(Math.max(0.001, s * 0.85));
+  if (info.style === 'stamp_banner') {
+    // v10.20 (4): banner do CTA ACHATADO no terço inferior — não cobre rosto/tronco
+    g.scale.set(Math.max(0.001, s), Math.max(0.001, s * 0.55), Math.max(0.001, s));
+  } else {
+    g.scale.setScalar(Math.max(0.001, s * 0.85));
+  }
   return g;
 }

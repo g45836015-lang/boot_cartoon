@@ -1,3 +1,4 @@
+import copy
 import json
 import re
 from pathlib import Path
@@ -53,8 +54,8 @@ SAFE_CHIP_POS_BY_ENV: Dict[str, List[float]] = {
     "bank_counter":     [0.15, 2.75, -0.4],   # v10 "MOEDA TEMPORÁRIA" visível (pan_left)
 }
 DEFAULT_CHIP_POS = [0.0, 3.22, 0.25]
-# CTA em end-card (primeiro plano, borda inferior) — grande, estável e legível em qualquer câmera
-CTA_ENDCARD_POS = [0.0, 0.5, 1.35]
+# CTA em end-card (primeiro plano, TERÇO INFERIOR) — não cobre rosto/tronco do boneco
+CTA_ENDCARD_POS = [0.0, 0.32, 1.3]
 CTA_TEXTS = {"pt": ("INSCREVA-SE!", "mais histórias assim"), "en": ("SUBSCRIBE!", "more wild stories")}
 
 
@@ -67,7 +68,8 @@ def inject_final_cta(shots: List[Dict[str, Any]], language: str) -> None:
     if any(any(k in str(ip.get("title", "")).lower() for k in cta_words) for ip in (last.get("infoProps") or [])):
         return  # LLM já colocou um CTA
     title, sub = CTA_TEXTS.get(language, CTA_TEXTS["en"])
-    trig = round(max(float(last.get("startSec", 0.0)) + 0.3, float(last.get("endSec", 2.0)) - 1.8), 2)
+    # v10.20 (4): banner surge nos ÚLTIMOS 1.2s (após a narração terminar)
+    trig = round(max(float(last.get("startSec", 0.0)) + 0.3, float(last.get("endSec", 2.0)) - 1.2), 2)
     last.setdefault("infoProps", []).append({
         "style": "stamp_banner",
         "title": title,
@@ -448,7 +450,8 @@ def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[s
             probs.append(f"shot {sid}: duração {dur:.2f}s (cena cortada)")
         if 0 < nwords < 2:
             probs.append(f"shot {sid}: narração com {nwords} palavra(s)")
-        if not (s.get("props") or []):
+        # v10.20: multidão também é conteúdo de cena (gente citada != cena vazia)
+        if not (s.get("props") or []) and not (s.get("crowds") or []):
             probs.append(f"shot {sid}: cena sem nenhum objeto")
         for c in (s.get("crowds") or []):
             try:
@@ -634,7 +637,9 @@ def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
     txt = str(s.get("narrationText", "")).lower()
     env = str(s.get("environment") or "")
     mood = str(s.get("lightingMood") or "").lower()
-    dark = "night" in mood or "dark" in mood or "dramatic" in mood or "vault" in mood
+    # v10.20 (3): ESCURO APENAS com citação EXPLÍCITA de noite/espaço na fala —
+    # o mood do LLM não escurece mais o mundo (bug: 'calor do Rio' ganhou céu noturno)
+    dark = bool(re.search(r"\b(noite|noturno|meia-noite|madrugada|estrela\w*|espaço|espaco|space|galáxia|galaxia|constelação|constelacao)\b", txt))
 
     def atm(sky: str, fog: str, dens: float, amb: str, key: str, indoor: bool) -> Dict[str, Any]:
         return {"skyColor": sky, "fogColor": fog, "fogDensity": dens, "ambientColor": amb, "directionalColor": key, "isIndoor": indoor}
@@ -648,7 +653,8 @@ def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
     if dark:
         sky_out, fog_out, dens_out, amb_out, key_out = ("#0f172a", "#1e3a8a", 0.02, "#c7d7f0", "#93c5fd")
     else:
-        sky_out, fog_out, dens_out, amb_out, key_out = ("#7ec3ef", "#dbeafe", 0.016, "#fffaf0", "#fff5e6")
+        # v10.20 (3): céu AZUL CLARO garantido para cenas diurnas/tropicais + sol quente
+        sky_out, fog_out, dens_out, amb_out, key_out = ("#87CEEB", "#dbeafe", 0.016, "#fffaf0", "#fff2d0")
 
     # DOMÍNIO pela fala (vence o ambiente): ferrovia, fazenda, mar, deserto, guerra...
     if re.search(r"\b(trem|estação|estacao|trilho|trilhos|vagão|vagao|locomotiva|plataforma|ferrovia|ferroviári)\w*\b", txt):
@@ -670,7 +676,17 @@ def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
                 sc("deciduous_tree", "#3f8f3f", "#356b2f", 8, 0.9, 1.7, "horizon_ring"),
             ],
         }
-    if re.search(r"\b(mar|oceano|navio|frota|barco|praia|porto|costa|ilha|embarca|sea|ocean|ship|fleet|harbor)\b", txt):
+    # v10.20 (3): PRAIA/TROPICAL (Rio, calor, verão) — areia + céu azul, NUNCA neve/noite
+    if re.search(r"\b(praia|praias|rio de janeiro|calor|caloroso|tropical|verão|verao|verão intenso|sol\b|ensolarado|beach|tropic|summer|heat)\b", txt):
+        return {
+            "atmosphere": atm("#87CEEB", "#e0f2fe", 0.014, "#fff7ed", "#fff2d0", False),
+            "ground": ground("sand", "#d9b06c", "#c9a05f", "sand_dunes"),
+            "perimeterScatter": [
+                sc("ocean_wave", "#e0f2fe", "#93c5fd", 10, 0.9, 1.7, "horizon_ring"),
+                sc("deciduous_tree", "#3f8f3f", "#356b2f", 5, 0.9, 1.5, "both_sides"),
+            ],
+        }
+    if re.search(r"\b(mar|oceano|navio|frota|barco|porto|costa|ilha|embarca|sea|ocean|ship|fleet|harbor)\b", txt):
         return {
             "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
             "ground": ground("water", "#1d5e8f", "#2f7fb5", "water_waves"),
@@ -705,7 +721,8 @@ def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
         }
     if env == "space_launch":
         return {
-            "atmosphere": atm("#0b1230", "#1e293b", 0.02, "#cbd5e1", "#dbeafe", False),
+            # v10.20 (3): lançamento DIA tem céu azul; noite/espaço citados é que escurecem
+            "atmosphere": atm("#0b1230" if dark else "#87CEEB", "#1e293b" if dark else "#e0f2fe", 0.02, "#cbd5e1" if dark else "#fff7ed", "#dbeafe" if dark else "#fff2d0", False),
             "ground": ground("launchpad", "#4b5563", "#3c4653", "plain"),
             "perimeterScatter": [sc("rock_formation", "#5b6472", "#495260", 6, 0.8, 1.4, "horizon_ring")],
         }
@@ -770,12 +787,14 @@ def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
             "ground": ground("stage", "#4a3a56", "#3a2d44", "wood_planks"),
             "perimeterScatter": [],
         }
-    # Padrão: rua/vila genérica ao ar livre (ou interior se dark)
+    # Padrão: rua/vila genérica ao ar livre — DIA com céu azul (ou interior se dark)
     if dark:
         return {
-            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, True),
-            "ground": ground("wood", "#8a6a48", "#6d5138", "wood_planks"),
-            "perimeterScatter": [],
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("grass", "#4a6b3d", "#3d5c33", "plain"),
+            "perimeterScatter": [
+                sc("deciduous_tree", "#356b2f", "#2d5c28", 7, 0.9, 1.6, "horizon_ring"),
+            ],
         }
     return {
         "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
@@ -1092,7 +1111,8 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
                 "count": int(min(120, max(8, n))),
                 "formation": formation,
                 "triggerSec": float(beat.get("startSec", 0.0)),
-                "position": [0.0, 0.0, -1.9],
+                # v10.20 (2): multidão mais ao FUNDO (z < -3) — profundidade real
+                "position": [0.0, 0.0, -3.4],
                 "theme": _crowd_theme(txt),
             })
         else:
@@ -1583,7 +1603,9 @@ Return ONLY JSON:
     raw_plan = llm.chat_json(sys_p, user_p, temperature=0.45)
     shots = raw_plan if isinstance(raw_plan, list) else (raw_plan.get("shots") or [])
     while len(shots) < len(beats):
-        base = dict(shots[-1]) if shots else {
+        # v10.20: DEEPCOPY — o raso compartilhava props/crowds/characters entre shots
+        # preenchidos (mutação num shot aparecia nos seguintes — bug latente de aliasing)
+        base = copy.deepcopy(shots[-1]) if shots else {
             "environment": "street_plaza",
             "lightingMood": "sunny_plaza",
             "cameraMove": "dolly_in",
@@ -1652,6 +1674,40 @@ Return ONLY JSON:
         for c in (s.get("crowds") or []):
             if c.get("theme") not in ("civilians", "military", "students", "workers", "animals"):
                 c["theme"] = _crowd_theme(_txt_low)
+        # v10.20 (3): lightingMood sanitizado — clima escuro SOMENTE com noite/espaço citados
+        _MOODS_OK = {"warm_studio", "dramatic_vault", "sunny_plaza", "cool_night"}
+        _night_txt = bool(re.search(r"\b(noite|noturno|meia-noite|madrugada|estrela\w*|espaço|espaco|space|galáxia|galaxia)\b", _txt_low))
+        _env0 = str(s.get("environment") or "")
+        if _night_txt:
+            s["lightingMood"] = "cool_night"
+        elif s.get("lightingMood") not in _MOODS_OK or s.get("lightingMood") in ("cool_night", "dramatic_vault"):
+            s["lightingMood"] = (
+                "dramatic_vault" if _env0 == "vault_room"
+                else "sunny_plaza" if _env0 in ("street_plaza", "market_square", "mansion_exterior", "ocean_harbor", "battlefield", "city_rooftop", "space_launch")
+                else "warm_studio"
+            )
+        # v10.20 (2): dinheiro/caixas APENAS quando a fala cita literalmente (fim do
+        # maço de notas/caixa de papelão decorativo em cena que não fala disso)
+        _MONEY_RE = re.compile(r"(?i)\b(dinheiro|notas|cédulas|cedulas|moedas?|pagar|pagou|pagam|pagamento|comprar|compra|comprou|comprando|vender|vendeu|vendendo|salário|salario|fortuna|tesouro|riqueza|milhões|milhoes|money|cash|paid|coins?|treasure|fortune)\b")
+        _CRATE_RE = re.compile(r"(?i)\b(caixas?|caixote|encomendas?|papelão|papelao|cardboard|crates?|boxes?|package)\b")
+        s["props"] = [
+            p for p in (s.get("props") or []) if not isinstance(p, dict)
+            or p.get("type") not in ("cash_bundle", "coin_stack", "gold_bar", "wooden_crate", "crate_stack")
+            or (p.get("type") in ("cash_bundle", "coin_stack", "gold_bar") and _MONEY_RE.search(_txt_low))
+            or (p.get("type") in ("wooden_crate", "crate_stack") and _CRATE_RE.search(_txt_low))
+        ]
+        # v10.20 (4): props GRANDES nascem ATRÁS do boneco (z <= -1.6), nunca
+        # atravessando o corpo (bug do cofre cruzando o personagem)
+        _BIG_PROPS = {"vault_door", "mansion_3d", "warship_fleet", "rocket", "crate_stack", "cheese_pile", "earth_layers", "submarine", "ship", "mine_cart", "custom_3d"}
+        for p in (s.get("props") or []):
+            if not isinstance(p, dict) or not p.get("position"):
+                continue
+            try:
+                _is_big = p.get("type") in _BIG_PROPS or float(p.get("scale") or 1.0) >= 1.2
+                if _is_big:
+                    p["position"][2] = min(float(p["position"][2]), -1.6)
+            except (TypeError, ValueError):
+                continue
         for c in (s.get("crowds") or []):
             try:
                 c["count"] = int(min(120, max(4, int(c.get("count") or 12))))
@@ -1720,7 +1776,7 @@ Return ONLY JSON:
                     c["position"] = [_THIRDS[ci % 3], 0.0, 0.45]
             for c in (s.get("crowds") or []):
                 if isinstance(c, dict) and c.get("formation") != "on_prop" and not c.get("anchorPropId"):
-                    c["position"] = [0.0, 0.0, -2.6]
+                    c["position"] = [0.0, 0.0, -3.3]
 
     shots = _validate_and_fix_geometry(shots)
     # v10.8: equilíbrio de cenários — NENHUM ambiente pode dominar o vídeo (cap ~38%)

@@ -68,11 +68,13 @@ export function buildCrowd3D(
 
   const theme = THEMES[crowd.theme || 'civilians'] || THEMES.civilians;
   const n = Math.max(4, Math.min(120, Math.round(crowd.count || 12)));
-  const bodyGeo = new THREE.CapsuleGeometry(0.16, 0.34, 4, 10);
-  const headGeo = new THREE.SphereGeometry(theme.animal ? 0.125 : 0.145, 10, 8);
-  const hairGeo = new THREE.SphereGeometry(0.148, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.52);
-  const eyeGeo = new THREE.SphereGeometry(0.024, 6, 5);
-  const beakGeo = new THREE.ConeGeometry(0.045, 0.14, 6);
+  // v10.20 (2): escala base 1.0 = MESMA ALTURA dos protagonistas (~1.3-1.5 unidades);
+  // acabou a multidão "do tamanho do joelho"
+  const bodyGeo = new THREE.CapsuleGeometry(0.19, 0.5, 4, 10);
+  const headGeo = new THREE.SphereGeometry(theme.animal ? 0.15 : 0.175, 10, 8);
+  const hairGeo = new THREE.SphereGeometry(0.178, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  const eyeGeo = new THREE.SphereGeometry(0.028, 6, 5);
+  const beakGeo = new THREE.ConeGeometry(0.05, 0.15, 6);
 
   const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.55 }), n);
   const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), n);
@@ -115,11 +117,11 @@ export function buildCrowd3D(
     const r1 = hash(i);
     const r2 = hash(i + 99);
     if (crowd.formation === 'line') {
-      x = (i % 8 - 3.5) * 0.44 + (r1 - 0.5) * 0.08;
-      z = -Math.floor(i / 8) * 0.52 + (r2 - 0.5) * 0.08;
+      x = (i % 8 - 3.5) * 0.5 + (r1 - 0.5) * 0.08;
+      z = -Math.floor(i / 8) * 0.56 + (r2 - 0.5) * 0.08;
     } else if (crowd.formation === 'circle') {
       const ang = (i / n) * Math.PI * 2;
-      const rad = 1.55 + (r1 - 0.5) * 0.2;
+      const rad = 1.8 + (r1 - 0.5) * 0.2;
       x = Math.cos(ang) * rad;
       z = Math.sin(ang) * rad;
     } else if (onProp) {
@@ -128,22 +130,22 @@ export function buildCrowd3D(
     } else {
       // 'crowd': dispersão orgânica em espiral de ângulo áureo
       const ang = i * 2.399963;
-      const rad = 1.7 * Math.sqrt((i + 0.5) / n);
+      const rad = 2.0 * Math.sqrt((i + 0.5) / n);
       x = Math.cos(ang) * rad + (r1 - 0.5) * 0.18;
       z = Math.sin(ang) * rad + (r2 - 0.5) * 0.18;
     }
-    const s = 0.82 + hash(i + 7) * 0.3;
+    const s = 1.0 + hash(i + 7) * 0.25;
     const bob = Math.sin(shotTimeSec * 4 + i * 1.37) * 0.04;
     const cheer = i % 3 === 0 ? Math.max(0, Math.sin(shotTimeSec * 3 + i * 2.1)) * 0.16 : 0;
     const y = baseY + bob + cheer;
     q.setFromAxisAngle(up, hash(i + 13) * Math.PI * 2);
-    pos.set(x, y + 0.4 * s, z);
+    pos.set(x, y + 0.52 * s, z);
     scl.set(s, s, s);
     m.compose(pos, q, scl);
     bodies.setMatrixAt(i, m);
     color.set(theme.shirts[i % theme.shirts.length]);
     bodies.setColorAt(i, color);
-    const headY = y + (theme.animal ? 0.88 : 0.78) * s;
+    const headY = y + (theme.animal ? 1.12 : 1.05) * s;
     pos.set(x, headY, z);
     m.compose(pos, q, scl);
     heads.setMatrixAt(i, m);
@@ -151,20 +153,20 @@ export function buildCrowd3D(
     heads.setColorAt(i, color);
     if (theme.animal) {
       // bico no eixo frontal da cabeça
-      off.set(0, -0.005, 0.15).applyQuaternion(q).multiplyScalar(s);
+      off.set(0, -0.006, 0.165).applyQuaternion(q).multiplyScalar(s);
       pos.set(x + off.x, headY + off.y, z + off.z);
       m.compose(pos, q, scl);
       caps.setMatrixAt(i, m);
     } else {
       // cabelo (casca superior) + 2 olhos
-      off.set(0, 0.032, -0.014).applyQuaternion(q).multiplyScalar(s);
+      off.set(0, 0.036, -0.016).applyQuaternion(q).multiplyScalar(s);
       pos.set(x + off.x, headY + off.y, z + off.z);
       m.compose(pos, q, scl);
       caps.setMatrixAt(i, m);
       color.set(theme.hair[i % theme.hair.length]);
       caps.setColorAt(i, color);
       for (const ex of [-1, 1]) {
-        off.set(0.052 * ex, 0.028, 0.122).applyQuaternion(q).multiplyScalar(s);
+        off.set(0.062 * ex, 0.032, 0.148).applyQuaternion(q).multiplyScalar(s);
         pos.set(x + off.x, headY + off.y, z + off.z);
         m.compose(pos, q, scl);
         eyes.setMatrixAt(eyeIdx++, m);

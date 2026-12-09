@@ -307,7 +307,7 @@ export interface BuiltWorld {
 export function buildDynamicWorld3D(world: WorldSpec): BuiltWorld {
   const group = new THREE.Group();
   const atm = world.atmosphere || {
-    skyColor: '#7ec3ef',
+    skyColor: '#87CEEB',
     fogColor: '#dbeafe',
     fogDensity: 0.018,
     ambientColor: '#fffaf0',
@@ -421,7 +421,7 @@ export function mapEnvironmentToWorld(env: string, mood?: string): WorldSpec {
   const base = LEGACY_WORLDS[env] || LEGACY_WORLDS.street_plaza;
   const isDark = (mood || '').includes('night') || (mood || '').includes('dark');
   const atm = {
-    skyColor: '#7ec3ef',
+    skyColor: '#87CEEB',
     fogColor: '#dbeafe',
     fogDensity: 0.018,
     ambientColor: '#fffaf0',
