@@ -248,6 +248,122 @@ export function buildCustomPartsMeshes(g: THREE.Group, parts: Custom3DPart[]): v
 // (cor/escala parametrizáveis) que substituem primitivas soltas mal-formadas do LLM.
 export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage']);
 
+// ---------- v10.23 (2): SILHUETAS COMPOSTAS ----------
+// Shapes do LLM que antes caíam no fallback (placa/pilar cinza) ganham anatomia
+// própria e reconhecível: navio com proa pontiaguda/cabine/chaminé, tesoura com
+// lâminas cruzadas em X, canhão com cano articulado em elevação.
+function buildShipBoat(g: THREE.Group, spec: ScenePropSpec): void {
+  const hullCol = spec.color || '#6b4a2f';
+  const hullMat = new THREE.MeshStandardMaterial({ color: hullCol, roughness: 0.7 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.5, metalness: 0.4 });
+  // casco alongado + PROA PONTIAGUDA (cone deitado apontando +x, rotação ASSADA
+  // na geometria para evitar ambiguidade de ordem de Euler)
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.72), hullMat);
+  hull.position.y = 0.34;
+  hull.castShadow = true;
+  const bowGeo = new THREE.ConeGeometry(0.34, 0.85, 4);
+  bowGeo.rotateY(Math.PI / 4); // seção em losango
+  bowGeo.rotateZ(-Math.PI / 2); // eixo do cone -> +x (proa para frente)
+  bowGeo.scale(1, 1, 0.62); // achata a seção
+  const bow = new THREE.Mesh(bowGeo, hullMat);
+  bow.position.set(1.28, 0.38, 0);
+  bow.castShadow = true;
+  const keel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.5), hullMat);
+  keel.position.y = 0.08;
+  // cabine BRANCA com janelas acesas + chaminé
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.56), whiteMat);
+  cabin.position.set(-0.45, 0.76, 0);
+  cabin.castShadow = true;
+  const winMat = new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#fbbf24', emissiveIntensity: 0.5, roughness: 0.3 });
+  for (const wx of [-0.62, -0.45, -0.28]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.02), winMat);
+    win.position.set(wx, 0.82, 0.29);
+    g.add(win);
+  }
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.5, 10), new THREE.MeshStandardMaterial({ color: '#b3413a', roughness: 0.6 }));
+  funnel.position.set(0.18, 1.0, 0);
+  const funnelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 10), darkMat);
+  funnelCap.position.set(0.18, 1.27, 0);
+  // mastro com verga
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.045, 1.4, 6), hullMat);
+  mast.position.set(0.62, 1.08, 0);
+  const yard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.95), hullMat);
+  yard.position.set(0.62, 1.62, 0);
+  g.add(hull, bow, keel, cabin, funnel, funnelCap, mast, yard);
+}
+
+function buildGiantScissors(g: THREE.Group, spec: ScenePropSpec): void {
+  const steelMat = new THREE.MeshStandardMaterial({ color: spec.color || '#d7e2ee', roughness: 0.28, metalness: 0.85 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.45, metalness: 0.55 });
+  const gripMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.55 });
+  // LÂMINAS CRUZADAS EM X (dicas afiadas para cima, pivot no cruzamento).
+  // Geometria alinhada ao pivot (0, 0.72): dir_s = (s·sin 0.42, cos 0.42)
+  const pivotY = 0.72;
+  const sinA = Math.sin(0.42), cosA = Math.cos(0.42);
+  for (const s of [1, -1]) {
+    const dirX = s * sinA, dirY = cosA;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.2, 0.035), steelMat);
+    blade.rotation.z = -s * 0.42;
+    blade.position.set(dirX * 0.28, pivotY + dirY * 0.28, 0);
+    blade.castShadow = true;
+    g.add(blade);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.32, 6), steelMat);
+    tip.rotation.z = -s * 0.42;
+    tip.position.set(dirX * 1.04, pivotY + dirY * 1.04, 0);
+    g.add(tip);
+    // cabos/argolas colineares NO LADO OPOSTO ao fio (tesoura real)
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.55, 0.045), gripMat);
+    grip.rotation.z = -s * 0.42;
+    grip.position.set(-dirX * 0.30, pivotY - dirY * 0.30, 0);
+    g.add(grip);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 18), gripMat);
+    ring.position.set(-dirX * 0.68, pivotY - dirY * 0.68, 0);
+    ring.rotation.z = -s * 0.42;
+    g.add(ring);
+  }
+  const pivot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), darkMat);
+  pivot.position.set(0, pivotY, 0);
+  g.add(pivot);
+}
+
+function buildArticulatedCannon(g: THREE.Group, spec: ScenePropSpec): void {
+  const steelMat = new THREE.MeshStandardMaterial({ color: spec.color || '#374151', roughness: 0.4, metalness: 0.75 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.5, metalness: 0.5 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 0.72 });
+  // carreta com rodas (reaproveita a linguagem do wheeled_carriage)
+  const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.52), woodMat);
+  carriage.position.y = 0.44;
+  carriage.castShadow = true;
+  g.add(carriage);
+  for (const wz of [0.28, -0.28]) {
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.075, 8, 16), darkMat);
+    wheel.position.set(0.05, 0.3, wz);
+    wheel.rotation.y = Math.PI / 2;
+    g.add(wheel);
+  }
+  // CANO ARTICULADO: culatra curta + junta esférica + tubo longo em elevação ~19°
+  // (rotation.z NEGATIVO: +y vira +x·sin|θ| — cano aponta PARA FRENTE/cima)
+  const breech = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.48, 12), steelMat);
+  breech.rotation.z = -1.25;
+  breech.position.set(-0.18, 0.86, 0);
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), darkMat);
+  joint.position.set(0.03, 1.0, 0);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 1.05, 12), steelMat);
+  tube.rotation.z = -1.25;
+  tube.position.set(0.6, 1.14, 0);
+  tube.castShadow = true;
+  const muzzle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 8, 16), darkMat);
+  muzzle.rotation.y = Math.PI / 2;
+  muzzle.position.set(1.1, 1.3, 0);
+  g.add(breech, joint, tube, muzzle);
+}
+
+const SILHOUETTE_BUILDERS: Record<string, (g: THREE.Group, spec: ScenePropSpec) => void> = {};
+for (const k of ['ship_boat', 'boat', 'sailboat', 'fishing_boat', 'vessel', 'ship', 'barco', 'navio']) SILHOUETTE_BUILDERS[k] = buildShipBoat;
+for (const k of ['scissors', 'tesoura', 'shears', 'giant_scissors']) SILHOUETTE_BUILDERS[k] = buildGiantScissors;
+for (const k of ['cannon', 'canhao', 'canhão', 'artillery']) SILHOUETTE_BUILDERS[k] = buildArticulatedCannon;
+
 function buildLiquidWave(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
   // Onda gigante que AVANÇA em direção à câmera durante o shot (tsunami/cerveja/lava)
   const waveCol = spec.color || '#1E90FF';
@@ -599,6 +715,23 @@ export function buildSceneProp(
         else if (spec.shape === 'collapsible_building') buildCollapsibleBuilding(g, spec, shotTimeSec);
         else if (spec.shape === 'quadruped_animal') buildQuadrupedAnimal(g, spec);
         else buildWheeledCarriage(g, spec, shotTimeSec);
+        if (spec.label) {
+          const lblTex = makeLabelTexture(spec.label);
+          const sign = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.5, 0.13),
+            new THREE.MeshBasicMaterial({ map: lblTex, transparent: false })
+          );
+          sign.position.set(0, 0.12, 0.34);
+          g.add(sign);
+        }
+        sc = Math.min(1.8, Math.max(0.6, spec.scale ?? 1));
+        break;
+      }
+      // v10.23 item 2: SILHUETAS COMPOSTAS reconhecíveis (navio/tesoura/canhão) —
+      // antes shapes desconhecidos viravam pilar/placa cinza com etiqueta
+      const silKey = String(spec.shape || '').toLowerCase();
+      if (SILHOUETTE_BUILDERS[silKey]) {
+        SILHOUETTE_BUILDERS[silKey](g, spec);
         if (spec.label) {
           const lblTex = makeLabelTexture(spec.label);
           const sign = new THREE.Mesh(
@@ -1259,8 +1392,9 @@ export function buildInfoProp3D(
   g.position.y += Math.sin(shotTimeSec * 2.5) * 0.03;
   g.rotation.y = info.rotationY ?? 0;
   if (info.style === 'stamp_banner') {
-    // v10.20 (4): banner do CTA ACHATADO no terço inferior — não cobre rosto/tronco
-    g.scale.set(Math.max(0.001, s), Math.max(0.001, s * 0.55), Math.max(0.001, s));
+    // v10.23 (5): banner ACHATADO e MENOR na faixa inferior — topo projetado <=584px
+    // (antes 616-700px = colidia com as legendas em bottom 615px); não cobre rosto/tronco
+    g.scale.set(Math.max(0.001, s * 0.72), Math.max(0.001, s * 0.42), Math.max(0.001, s * 0.72));
   } else {
     g.scale.setScalar(Math.max(0.001, s * 0.85));
   }

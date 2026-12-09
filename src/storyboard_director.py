@@ -55,7 +55,11 @@ SAFE_CHIP_POS_BY_ENV: Dict[str, List[float]] = {
 }
 DEFAULT_CHIP_POS = [0.0, 3.22, 0.25]
 # CTA em end-card (primeiro plano, TERÇO INFERIOR) — não cobre rosto/tronco do boneco
-CTA_ENDCARD_POS = [0.0, 0.32, 1.3]
+# v10.23 (5): banner DESCE e ENCOLHE — projeção real (fov 46, cam y 1.7-3.2, z 6.9-10):
+# com y 0.32/z 1.3 o topo do banner caía em 616-700px, exatamente na faixa das legendas
+# (bottom 615px). Com y 0.05/z 1.7 + escala vertical 0.42 o topo fica <=584px em TODAS
+# as famílias de câmera (dolly/wide/crane) — nunca sobre as palavras amarelas.
+CTA_ENDCARD_POS = [0.0, 0.05, 1.7]
 CTA_TEXTS = {"pt": ("INSCREVA-SE!", "mais histórias assim"), "en": ("SUBSCRIBE!", "more wild stories")}
 
 
@@ -2075,12 +2079,32 @@ Return ONLY JSON:
                     c["position"] = [_THIRDS[ci % 3], 0.0, 0.45]
             for c in (s.get("crowds") or []):
                 if isinstance(c, dict) and c.get("formation") != "on_prop" and not c.get("anchorPropId"):
-                    c["position"] = [0.0, 0.0, -3.3]
+                    # v10.23 (1): sobre o MAR a multidão fica em FILEIRA no convés —
+                    # a formação 'crowd' espalha x ±6.8 / z −7 (cairia na água fora
+                    # do deck); 'line' mantém todo mundo na madeira
+                    if str(s.get("environment")) == "ocean_harbor" and c.get("formation") == "crowd":
+                        c["formation"] = "line"
+                    c["position"] = [0.0, 0.0, -0.9 if str(s.get("environment")) == "ocean_harbor" else -3.3]
         # v10.22 fix: _prev_cam só é atualizado no FIM do shot (depois das regras
         # v10.18 E v10.19) — atualizar no meio fazia a regra de câmera aberta
         # comparar com a câmera intermediária do PRÓPRIO shot e reescolher a
         # câmera do shot anterior (repetição 7→8 na bateria Dilúvio)
         _prev_cam = s.get("cameraMove")
+
+    # v10.23 (4): CONTINUIDADE DE CENÁRIO — shots consecutivos da MESMA locação
+    # compartilham o ground (fim do mar azul/areia/quadriculado alternando dentro
+    # da mesma cena marítima: o _build_world_spec deriva o chão da fala de CADA
+    # shot, então 'mar' e 'areia' em frases vizinhas trocavam o chão). A atmosphere
+    # herda quando o mood sanitizado também coincide (preserva noite legítima).
+    for _i in range(1, len(shots)):
+        if str(shots[_i].get("environment")) != str(shots[_i - 1].get("environment")):
+            continue
+        _prev_ws = shots[_i - 1].get("worldSpec") or {}
+        _cur_ws = shots[_i].setdefault("worldSpec", {})
+        if _prev_ws.get("ground"):
+            _cur_ws["ground"] = dict(_prev_ws["ground"])
+        if _prev_ws.get("atmosphere") and shots[_i].get("lightingMood") == shots[_i - 1].get("lightingMood"):
+            _cur_ws["atmosphere"] = dict(_prev_ws["atmosphere"])
 
     shots = _validate_and_fix_geometry(shots)
     # v10.8: equilíbrio de cenários — NENHUM ambiente pode dominar o vídeo (cap ~38%)

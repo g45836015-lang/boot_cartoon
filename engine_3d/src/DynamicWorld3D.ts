@@ -266,6 +266,16 @@ function makeScatterGeometry(shapeType: string): { geo: THREE.BufferGeometry; ex
       head.translate(0, 2.82, 0);
       return { geo, extra: head };
     }
+    case 'cloud_puff': {
+      // v10.23 (3): nuvem FOFA CENTRADA na origem — a ALTURA vem do loop de scatter
+      // (y 7.0-9.2, no céu). Antes caía no `default` = cubo 0.4m na cintura dos bonecos!
+      const geo = new THREE.SphereGeometry(0.85, 10, 8);
+      geo.scale(1.55, 0.8, 1.0);
+      const extra = new THREE.SphereGeometry(0.6, 10, 8);
+      extra.scale(1.3, 0.85, 1.0);
+      extra.translate(0.85, 0.18, 0.1);
+      return { geo, extra };
+    }
     default: {
       const geo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
       geo.translate(0, 0.2, 0);
@@ -340,6 +350,46 @@ export function buildDynamicWorld3D(world: WorldSpec): BuiltWorld {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
+  // v10.23 (1): REGRA MARÍTIMA — boneco NUNCA em pé sobre a água. Com chão
+  // 'water', o plano desce para y=-0.22 e um CONVÉS de madeira (topo em y=0,
+  // onde ficam os pés) aparece sob os personagens, com amurada de metal; dois
+  // navios silhueta ao fundo (z < -6) completam o mar aberto.
+  if (g.surfaceType === 'water') {
+    ground.position.y = -0.22;
+    const deckWood = new THREE.MeshStandardMaterial({ color: '#8a6a48', roughness: 0.75 });
+    const deckDark = new THREE.MeshStandardMaterial({ color: '#5b3d23', roughness: 0.8 });
+    const railMetal = new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.45, metalness: 0.55 });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.3, 10.5), deckWood);
+    deck.position.set(0, -0.15, -3.35); // topo em y=0; cobre z +1.9 .. -8.6 (multidão em fileira cabe)
+    deck.receiveShadow = true;
+    group.add(deck);
+    for (const [rx, rz, rw, rd] of [[-2.55, -3.35, 0.1, 10.5], [2.55, -3.35, 0.1, 10.5], [0, -8.55, 5.2, 0.1]] as Array<[number, number, number, number]>) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.07, rd), railMetal);
+      rail.position.set(rx, 0.82, rz);
+      group.add(rail);
+    }
+    for (let pi = 0; pi < 12; pi++) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.85, 6), deckDark);
+      post.position.set(pi % 2 === 0 ? -2.55 : 2.55, 0.42, -0.4 - Math.floor(pi / 2) * 1.45);
+      group.add(post);
+    }
+    for (const [sx, sz, ss, sry] of [[-7.6, -11.2, 2.0, 0.4], [7.4, -12.8, 2.4, -0.3]] as Array<[number, number, number, number]>) {
+      const ship = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 0.8), deckDark);
+      hull.position.y = 0.28;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.6), new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.6 }));
+      cab.position.set(-0.3, 0.75, 0);
+      const fun = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.55, 8), new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6 }));
+      fun.position.set(0.35, 1.05, 0);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.5, 6), deckDark);
+      mast.position.set(0.75, 1.15, 0);
+      ship.add(hull, cab, fun, mast);
+      ship.position.set(sx, 0, sz);
+      ship.rotation.y = sry;
+      ship.scale.setScalar(ss);
+      group.add(ship);
+    }
+  }
 
   // Cenografia de perímetro — 1 InstancedMesh por tipo (+ extra para torre/tronco)
   for (const item of world.perimeterScatter || []) {
@@ -368,7 +418,8 @@ export function buildDynamicWorld3D(world: WorldSpec): BuiltWorld {
       const s = (item.minScale || 0.8) + (item.maxScale || 1.2 - (item.minScale || 0.8)) * rng();
       const sc = Math.max(0.35, Math.min(4.5, s));
       q.setFromAxisAngle(up, rng() * Math.PI * 2);
-      pos.set(x, 0, z);
+      // v10.23 (3): cloud_puff nasce NO CÉU (y >= 7) — nunca na altura da cintura
+      pos.set(x, item.shapeType === 'cloud_puff' ? 7.0 + rng() * 2.2 : 0, z);
       scl.set(sc, sc, sc);
       m.compose(pos, q, scl);
       inst.setMatrixAt(i, m);
