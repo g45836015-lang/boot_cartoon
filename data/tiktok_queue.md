@@ -87,3 +87,11 @@ A moeda gigante de 20 quilos que quase quebrou a Suécia! 🪙 #shorts #animacao
 Uma onda gigante de cerveja invadiu Londres em 1814! 🍺 #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 12. [2026-12-09 05:38] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261209-1796794690/2026-12-09_pt_short_3d_a3.mp4
+- **Legenda (copiar/colar):**
+```
+Como a Islândia derrotou a Marinha Real com tesouras! ✂️ #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.

@@ -40,48 +40,6 @@
     "label": "2026-11-30_pt_3d"
   },
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a2.mp4",
-    "title": "Uma onda gigante de cerveja invadiu Londres em 1814! 🍺",
-    "channel_code": "pt",
-    "total_score": 95.73,
-    "approved_to_publish": true,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 23.38,
-      "safe_zones": 14.7,
-      "audio": 14.25,
-      "story_props": 18.4
-    },
-    "fatal_issues": [],
-    "deductions": [],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 36.42,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 191.8,
-      "wyhiwys_gaps": [],
-      "has_final_cta": true,
-      "mean_volume_db": -17.1,
-      "max_volume_db": -3.3,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 9.2,
-        "camera_framing_unobstructed": 9.5,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.8,
-        "audio_narration_sfx_score": 9.5,
-        "story_hook_and_props_score": 9.2,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-09T04:19:12.237739+00:00",
-    "label": "2026-12-09_pt_3d_a2"
-  },
-  {
     "video_path": "/home/user/cartoon-3d-factory/output/2026-12-01/pt/2026-12-01_pt_short_3d.mp4",
     "title": "O segredo do governo: Uma caverna cheia de queijo! 🧀",
     "channel_code": "pt",
@@ -126,48 +84,6 @@
     },
     "evaluated_at": "2026-12-01T03:17:49.272786+00:00",
     "label": "2026-12-01_pt_3d"
-  },
-  {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d.mp4",
-    "title": "Uma onda gigante de cerveja invadiu Londres em 1814! 🍺",
-    "channel_code": "pt",
-    "total_score": 94.13,
-    "approved_to_publish": true,
-    "threshold": 92.0,
-    "pillar_scores": {
-      "technical": 25.0,
-      "visual_3d": 23.38,
-      "safe_zones": 13.5,
-      "audio": 14.25,
-      "story_props": 18.0
-    },
-    "fatal_issues": [],
-    "deductions": [],
-    "bad_shot_ids": [],
-    "metrics": {
-      "duration_sec": 36.42,
-      "resolution": "1080x1920",
-      "fps": 30.0,
-      "min_luma": 194.9,
-      "wyhiwys_gaps": [],
-      "has_final_cta": true,
-      "mean_volume_db": -17.1,
-      "max_volume_db": -3.5,
-      "max_silence_sec": 0.0,
-      "dead_silence_count": 0,
-      "gemini_raw": {
-        "visual_3d_quality": 9.2,
-        "camera_framing_unobstructed": 9.5,
-        "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.0,
-        "audio_narration_sfx_score": 9.5,
-        "story_hook_and_props_score": 9.0,
-        "bad_shot_ids": [],
-        "issues": []
-      }
-    },
-    "evaluated_at": "2026-12-09T04:13:52.629209+00:00",
-    "label": "2026-12-09_pt_3d"
   },
   {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-08/pt/2026-12-08_pt_short_3d_a2.mp4",
@@ -376,6 +292,120 @@
     "label": "2026-12-08_pt_3d"
   },
   {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a3.mp4",
+    "title": "Como a Islândia derrotou a Marinha Real com tesouras! ✂️",
+    "channel_code": "pt",
+    "total_score": 86.23,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.88,
+      "safe_zones": 14.25,
+      "audio": 13.5,
+      "story_props": 11.6
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "sequencia_longa_mesmo_cenario:4",
+      "falta_visual:shot2:tesoura",
+      "falta_visual:shot9:tesouras de aço gigantes",
+      "falta_visual:shot11:cortar as redes de pesca",
+      "falta_visual:shot15:arma secreta",
+      "cenario_repetitivo:ocean_harbor(6/20)"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 45.76,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 180.6,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.5,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.5,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.5,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 6.8,
+        "bad_shot_ids": [],
+        "issues": [
+          "falta_visual:shot2:tesoura",
+          "falta_visual:shot9:tesouras de aço gigantes",
+          "falta_visual:shot11:cortar as redes de pesca",
+          "falta_visual:shot15:arma secreta",
+          "cenario_repetitivo:ocean_harbor(6/20)"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-09T05:38:10.362321+00:00",
+    "label": "2026-12-09_pt_3d_a3"
+  },
+  {
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a2.mp4",
+    "title": "Como a Islândia derrotou a Marinha Real com tesouras! ✂️",
+    "channel_code": "pt",
+    "total_score": 85.25,
+    "approved_to_publish": false,
+    "threshold": 92.0,
+    "pillar_scores": {
+      "technical": 25.0,
+      "visual_3d": 21.25,
+      "safe_zones": 13.5,
+      "audio": 13.5,
+      "story_props": 12.0
+    },
+    "fatal_issues": [],
+    "deductions": [
+      "sequencia_longa_mesmo_cenario:4",
+      "cenario_repetitivo:ocean_harbor(7/20)",
+      "falta_visual:shot1:warship_fleet",
+      "falta_visual:shot2:warship_fleet",
+      "falta_visual:shot4:warship_fleet",
+      "falta_visual:shot8:warship_fleet",
+      "falta_visual:shot13:warship_fleet",
+      "falta_visual:shot14:warship_fleet"
+    ],
+    "bad_shot_ids": [],
+    "metrics": {
+      "duration_sec": 45.76,
+      "resolution": "1080x1920",
+      "fps": 30.0,
+      "min_luma": 175.0,
+      "wyhiwys_gaps": [],
+      "has_final_cta": true,
+      "mean_volume_db": -17.0,
+      "max_volume_db": -3.4,
+      "max_silence_sec": 0.0,
+      "dead_silence_count": 0,
+      "gemini_raw": {
+        "visual_3d_quality": 8.0,
+        "camera_framing_unobstructed": 9.0,
+        "no_clipping_or_broken_mesh": true,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.0,
+        "story_hook_and_props_score": 7.0,
+        "bad_shot_ids": [],
+        "issues": [
+          "cenario_repetitivo:ocean_harbor(7/20)",
+          "falta_visual:shot1:warship_fleet",
+          "falta_visual:shot2:warship_fleet",
+          "falta_visual:shot4:warship_fleet",
+          "falta_visual:shot8:warship_fleet",
+          "falta_visual:shot13:warship_fleet",
+          "falta_visual:shot14:warship_fleet"
+        ]
+      }
+    },
+    "evaluated_at": "2026-12-09T05:32:33.842901+00:00",
+    "label": "2026-12-09_pt_3d_a2"
+  },
+  {
     "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-07/pt/2026-12-07_pt_short_3d_a2.mp4",
     "title": "A guerra mais educada da história: Whisky e Ilhas! 🥃",
     "channel_code": "pt",
@@ -432,74 +462,76 @@
     "label": "2026-12-07_pt_3d_a2"
   },
   {
-    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d_a3.mp4",
-    "title": "A moeda gigante de 20 quilos que quase quebrou a Suécia! 🪙",
+    "video_path": "/home/runner/work/boot_cartoon/boot_cartoon/output/2026-12-09/pt/2026-12-09_pt_short_3d.mp4",
+    "title": "Como a Islândia derrotou a Marinha Real com tesouras! ✂️",
     "channel_code": "pt",
-    "total_score": 82.5,
+    "total_score": 83.92,
     "approved_to_publish": false,
     "threshold": 92.0,
     "pillar_scores": {
       "technical": 25.0,
-      "visual_3d": 21.25,
-      "safe_zones": 14.25,
-      "audio": 13.5,
-      "story_props": 8.5
+      "visual_3d": 20.62,
+      "safe_zones": 13.5,
+      "audio": 13.8,
+      "story_props": 11.0
     },
     "fatal_issues": [],
     "deductions": [
-      "gap_visual:shot7:'dinheiro'(11.8s)",
-      "gap_visual:shot13:'dinheiro'(21.4s)",
-      "gap_visual:shot19:'placas'(30.7s)",
-      "cenario_repetitivo:market_square(6/20)",
-      "falta_visual:shot3:underground_mine",
-      "falta_visual:shot15:vault_room",
-      "falta_visual:shot16:vault_room"
+      "sequencia_longa_mesmo_cenario:4",
+      "cenario_repetitivo:ocean_harbor(7/20)",
+      "falta_visual:shot1:warship_fleet",
+      "falta_visual:shot2:tesoura",
+      "falta_visual:shot3:sword_shield",
+      "falta_visual:shot4:warship_fleet",
+      "falta_visual:shot5:ship",
+      "falta_visual:shot8:warship_fleet",
+      "falta_visual:shot10:ship",
+      "falta_visual:shot11:sword_shield",
+      "falta_visual:shot13:warship_fleet",
+      "falta_visual:shot15:contract_paper",
+      "falta_visual:shot16:contract_paper",
+      "falta_visual:shot17:contract_paper",
+      "falta_visual:shot18:contract_paper"
     ],
     "bad_shot_ids": [],
     "metrics": {
-      "duration_sec": 32.98,
+      "duration_sec": 45.76,
       "resolution": "1080x1920",
       "fps": 30.0,
-      "min_luma": 133.0,
-      "wyhiwys_gaps": [
-        {
-          "shot_id": 7,
-          "word": "dinheiro",
-          "timeSec": 11.84
-        },
-        {
-          "shot_id": 13,
-          "word": "dinheiro",
-          "timeSec": 21.35
-        },
-        {
-          "shot_id": 19,
-          "word": "placas",
-          "timeSec": 30.69
-        }
-      ],
+      "min_luma": 176.2,
+      "wyhiwys_gaps": [],
       "has_final_cta": true,
-      "mean_volume_db": -17.2,
+      "mean_volume_db": -17.0,
       "max_volume_db": -3.6,
       "max_silence_sec": 0.0,
       "dead_silence_count": 0,
       "gemini_raw": {
         "visual_3d_quality": 8.0,
-        "camera_framing_unobstructed": 9.0,
+        "camera_framing_unobstructed": 8.5,
         "no_clipping_or_broken_mesh": true,
-        "safe_zone_captions_score": 9.5,
-        "audio_narration_sfx_score": 9.0,
+        "safe_zone_captions_score": 9.0,
+        "audio_narration_sfx_score": 9.2,
         "story_hook_and_props_score": 6.5,
         "bad_shot_ids": [],
         "issues": [
-          "cenario_repetitivo:market_square(6/20)",
-          "falta_visual:shot3:underground_mine",
-          "falta_visual:shot15:vault_room",
-          "falta_visual:shot16:vault_room"
+          "cenario_repetitivo:ocean_harbor(7/20)",
+          "falta_visual:shot1:warship_fleet",
+          "falta_visual:shot2:tesoura",
+          "falta_visual:shot3:sword_shield",
+          "falta_visual:shot4:warship_fleet",
+          "falta_visual:shot5:ship",
+          "falta_visual:shot8:warship_fleet",
+          "falta_visual:shot10:ship",
+          "falta_visual:shot11:sword_shield",
+          "falta_visual:shot13:warship_fleet",
+          "falta_visual:shot15:contract_paper",
+          "falta_visual:shot16:contract_paper",
+          "falta_visual:shot17:contract_paper",
+          "falta_visual:shot18:contract_paper"
         ]
       }
     },
-    "evaluated_at": "2026-12-09T03:31:15.058361+00:00",
-    "label": "2026-12-09_pt_3d_a3"
+    "evaluated_at": "2026-12-09T05:26:48.803227+00:00",
+    "label": "2026-12-09_pt_3d"
   }
 ]
