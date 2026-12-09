@@ -42,10 +42,59 @@ function getGlobeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-let cachedLabelTex: THREE.CanvasTexture | null = null;
+// v10.23.1 FASE 1 (auditoria): cache de rótulos POR TEXTO — antes um único slot
+// (`cachedLabelTex`) devolvia a PRIMEIRA textura para TODAS as chamadas seguintes,
+// independente do texto (todo rótulo do vídeo exibia o texto do primeiro!). A chave
+// é EXATAMENTE a string desenhada (`slice(0,14).toUpperCase()`, sem trim) — mesma
+// chave ⇔ mesmo conteúdo renderizado; textos visualmente diferentes nunca colapsam.
+// ARQUITETURA DE DUAS RESPONSABILIDADES (v10.23.1 FASE 1, revisão GPU #2):
+// 1) LRU DE SERVIÇÃO (labelServeOrder, teto 256) — quais CHAVES o cache serve para
+//    reuso; eviction remove a chave APENAS daqui (nunca faz dispose).
+// 2) REGISTRO COMPLETO (labelTexRegistry) — TODA textura criada pelo sistema fica
+//    aqui com seu lastFrame ATÉ o dispose definitivo. Texturas removidas do LRU
+//    CONTINUAM registradas e monitoradas — a versão anterior tinha o buraco de
+//    órfãs: sair do Map do cache fazia o prune nunca mais encontrá-las (VRAM sem
+//    gestão). O REGISTRO é a ÚNICA estrutura que dispõe; ao dispor, a entrada sai
+//    dele -> cada textura recebe dispose EXATAMENTE UMA VEZ e não sobra referência
+//    permanente. Fetch de textura evictada ainda-viva a PROMOVE de volta ao LRU
+//    (mesmo objeto, sem duplicar textura).
+// CONTAGEM DE REFERÊNCIAS POR GERAÇÃO: todo material com rótulo vive em tempNodes,
+// reconstruído A CADA FRAME pelo ThreeSceneCanvas (rigs/mundos memoizados não usam
+// labels) — "em uso hoje" ⇔ "foi buscado neste frame". pruneLabelTextureCache roda
+// 1× por frame ANTES dos builds, percorre o REGISTRO e faz dispose SOMENTE de
+// entradas não buscadas há > idleFrames frames (cena de frame antigo já não existe)
+// — libera VRAM deterministicamente sem nunca derrubar textura em uso. Segurança
+// residual: mesmo num material persistente hipotético, dispose() não invalida o
+// objeto Texture (canvas vive via material.map.image) — three.js re-uploda no
+// próximo uso. Liberação total determinística: disposeLabelTextureCache() percorre
+// o REGISTRO inteiro (inclusive evictadas do LRU) — chamar SOMENTE sem objetos de
+// cena vivos. Textura é imutável após o desenho e cada sign cria SEU material
+// (map por instância) — compartilhar a MESMA textura entre textos iguais é seguro.
+// (Diagnóstico GPU: GC não libera VRAM; 1 contexto WebGL = 1 página Remotion = 1
+// vídeo; o prune cobre o DENTRO do render, o fim da página cobre o resto.)
+const labelTexRegistry = new Map<string, { tex: THREE.CanvasTexture; lastFrame: number }>();
+const labelServeOrder = new Map<string, true>();
+const LABEL_CACHE_CAP = 256;
+let _labelFrameId = 0;
+
+function labelCacheKey(label: string): string {
+  // idêntica à derivação do texto DESENHADO (txt) lá embaixo — não "normalizar"
+  // além disso: trim/casefolding extra fariam textos diferentes parecerem iguais
+  return String(label ?? '').slice(0, 14).toUpperCase();
+}
+
 // v10.15: etiqueta GRAVADA no objeto (nome da história, data) — identidade visual única
-function makeLabelTexture(label: string): THREE.CanvasTexture {
-  if (cachedLabelTex) return cachedLabelTex;
+// v10.23.1 FASE 1: exportada para uso direto pelos testes do cache
+export function makeLabelTexture(label: string): THREE.CanvasTexture {
+  const key = labelCacheKey(label);
+  const reg = labelTexRegistry.get(key);
+  if (reg) {
+    // hit — servida OU evictada-ainda-viva: re-sela a geração e (re)assume o LRU
+    labelServeOrder.delete(key);
+    labelServeOrder.set(key, true);
+    reg.lastFrame = _labelFrameId;
+    return reg.tex;
+  }
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 128;
@@ -65,8 +114,53 @@ function makeLabelTexture(label: string): THREE.CanvasTexture {
   ctx.fillText(txt, 256, 66);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  cachedLabelTex = tex;
+  labelTexRegistry.set(key, { tex, lastFrame: _labelFrameId });
+  labelServeOrder.set(key, true);
+  if (labelServeOrder.size > LABEL_CACHE_CAP) {
+    // EVICTION LRU: a chave sai APENAS da ordem de SERVIÇÃO — o REGISTRO mantém
+    // {tex, lastFrame}, então o prune continua monitorando e a disporá quando
+    // ociosa (>2 frames sem fetch). Nunca dispose aqui: pode estar em uso.
+    const oldestKey = labelServeOrder.keys().next().value as string;
+    labelServeOrder.delete(oldestKey);
+  }
   return tex;
+}
+
+// v10.23.1 FASE 1 (revisão GPU): RECONCILIAÇÃO POR GERAÇÃO — a "contagem de
+// referências" implícita do pipeline. Chamar 1× POR FRAME, ANTES dos builds de
+// props (ThreeSceneCanvas é o único caller de produção). Percorre o REGISTRO
+// COMPLETO (não só o LRU — evictadas continuam aqui) e faz dispose apenas de
+// entradas não buscadas há > idleFrames frames; cada entrada dispensada sai do
+// registro e do LRU -> dispose EXATAMENTE uma vez, sem órfãs e sem duplo-descarte.
+export function pruneLabelTextureCache(idleFrames = 2): number {
+  _labelFrameId++;
+  let disposed = 0;
+  for (const [key, entry] of labelTexRegistry) {
+    if (_labelFrameId - entry.lastFrame > idleFrames) {
+      entry.tex.dispose();
+      labelTexRegistry.delete(key);
+      labelServeOrder.delete(key);
+      disposed++;
+    }
+  }
+  return disposed;
+}
+
+// v10.23.1 FASE 1: liberação DETERMINÍSTICA de TODAS as rótulos (flush). Percorre
+// o REGISTRO COMPLETO — inclusive texturas removidas do LRU — e limpa as duas
+// estruturas. CONTRATO: chamar apenas quando NENHUM material/objeto de cena vivo
+// referencia as texturas (fim do render / entre vídeos). Em produção NÃO há caller
+// (o Remotion reusa o cache entre frames por design); existe para testes e
+// liberação explícita.
+export function disposeLabelTextureCache(): void {
+  for (const entry of labelTexRegistry.values()) entry.tex.dispose();
+  labelTexRegistry.clear();
+  labelServeOrder.clear();
+}
+
+// v10.23.1 FASE 1: introspecção para testes (tamanhos reais das duas estruturas)
+export function labelRegistryStats(): { registry: number; served: number; frameId: number } {
+  return { registry: labelTexRegistry.size, served: labelServeOrder.size, frameId: _labelFrameId };
 }
 
 let cachedBillTex: THREE.CanvasTexture | null = null;

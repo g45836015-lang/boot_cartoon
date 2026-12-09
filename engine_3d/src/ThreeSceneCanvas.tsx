@@ -15,7 +15,7 @@ import {
   ShotPhysicsBake,
   simulateShotPhysics,
 } from './PhysicsWorld';
-import { buildInfoProp3D, buildSceneProp } from './Props3D';
+import { buildInfoProp3D, buildSceneProp, pruneLabelTextureCache, disposeLabelTextureCache } from './Props3D';
 import { buildCrowd3D } from './Crowd3D';
 import { CameraMoveType, ScenePlan, ShotSpec } from './types';
 
@@ -169,6 +169,15 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     }
     return () => {
       // mantém renderer durante renderizações de frames
+      // v10.23.1 FASE 1 (aut. A): encerramento do ciclo de vida — flush DETERMINÍSTICO
+      // do registro de rótulos (LRU + evictadas, cada textura EXATAMENTE 1x). NÃO roda
+      // entre frames: deps [width,height] são fixas por composição (plan 1080x1920,
+      // calculateMetadata idêntico) -> só dispara no UNMOUNT. No unmount a cena do
+      // último frame já é unreachable (o efeito de frame não tem cleanup nem refs
+      // persistentes) -> não existe textura "necessária". Remontagem re-busca e
+      // recria determinísticamente (mesmo texto => mesmo desenho). Seguro com registro
+      // vazio (itera Map vazio = no-op). renderer NÃO é tocado aqui (fora do escopo).
+      disposeLabelTextureCache();
     };
   }, [width, height]);
 
@@ -176,6 +185,13 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
   useLayoutEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
+
+    // v10.23.1 FASE 1 (revisão GPU): reconciliação por geração — ANTES dos builds
+    // deste frame. Todo material com rótulo é reconstruído abaixo (tempNodes por
+    // frame) e re-sela sua textura como "em uso"; entradas sem fetch há >2 frames
+    // não têm material vivo e são descartadas da VRAM (dispose). Único caller
+    // de produção; contrato completo em Props3D.ts (pruneLabelTextureCache).
+    pruneLabelTextureCache();
 
     const scene = new THREE.Scene();
     // v10.19 item 1: MUNDO DINÂMICO — céu, chão procedural e perímetro vêm do worldSpec
