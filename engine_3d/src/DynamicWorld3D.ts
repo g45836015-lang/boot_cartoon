@@ -396,6 +396,52 @@ export function buildDynamicWorld3D(world: WorldSpec): BuiltWorld {
   };
 }
 
+// ---------- v10.21 (2): NORMALIZAÇÃO — NUNCA céu preto / chão branco ----------
+// worldSpec incompleto herda o do shot anterior (continuidade de cenário) ou cai
+// no cenário diurno padrão (céu #87CEEB + chão texturizado).
+const DAY_ATMOSPHERE: WorldSpec['atmosphere'] = {
+  skyColor: '#87CEEB',
+  fogColor: '#dbeafe',
+  fogDensity: 0.016,
+  ambientColor: '#fffaf0',
+  directionalColor: '#fff2d0',
+  isIndoor: false,
+};
+const DAY_GROUND: WorldSpec['ground'] = {
+  surfaceType: 'grass',
+  primaryColor: '#5a7a4a',
+  secondaryColor: '#4a6b3d',
+  pattern: 'plain',
+};
+const BLACK_SKIES = new Set(['#000000', '#000', '#0b0b14', '#1a1a2e', '#111111', '#0a0a12']);
+const WHITE_GROUNDS = new Set(['#ffffff', '#fff', '#f8fafc', '#f5f5f5', '#e5e7eb', '#eef2ff']);
+
+export function normalizeWorldSpec(world: WorldSpec | undefined, prev?: WorldSpec): WorldSpec {
+  const empty = !world || (!world.atmosphere && !world.ground);
+  if (empty) {
+    if (prev) return prev;
+    return {
+      atmosphere: { ...DAY_ATMOSPHERE },
+      ground: { ...DAY_GROUND, pattern: 'stone_floor', primaryColor: '#a8998a', secondaryColor: '#8a7d6d', surfaceType: 'cobblestone' },
+      perimeterScatter: [],
+    };
+  }
+  const atmosphere = { ...(prev?.atmosphere || DAY_ATMOSPHERE), ...(world!.atmosphere || {}) };
+  const ground = { ...(prev?.ground || DAY_GROUND), ...(world!.ground || {}) };
+  const perimeter =
+    world!.perimeterScatter && world!.perimeterScatter.length > 0 ? world!.perimeterScatter : prev?.perimeterScatter || [];
+  if (BLACK_SKIES.has((atmosphere.skyColor || '').toLowerCase())) atmosphere.skyColor = '#87CEEB';
+  if (BLACK_SKIES.has((atmosphere.fogColor || '').toLowerCase())) atmosphere.fogColor = '#dbeafe';
+  if (!atmosphere.fogDensity || atmosphere.fogDensity <= 0) atmosphere.fogDensity = 0.016;
+  if (WHITE_GROUNDS.has((ground.primaryColor || '').toLowerCase())) {
+    ground.primaryColor = '#a8998a';
+    ground.secondaryColor = '#8a7d6d';
+    ground.surfaceType = 'cobblestone';
+    if (ground.pattern === 'plain') ground.pattern = 'stone_floor';
+  }
+  return { atmosphere, ground, perimeterScatter: perimeter };
+}
+
 // ---------- Fallback: planos antigos (sem worldSpec) continuam renderizando ----------
 
 const LEGACY_WORLDS: Record<string, Partial<WorldSpec>> = {
@@ -407,13 +453,13 @@ const LEGACY_WORLDS: Record<string, Partial<WorldSpec>> = {
   city_rooftop: { ground: { surfaceType: 'concrete', primaryColor: '#6b7280', secondaryColor: '#575f6b', pattern: 'stone_floor' }, atmosphere: { skyColor: '#38618c', fogColor: '#7aa3c4', fogDensity: 0.02, ambientColor: '#e2ecff', directionalColor: '#ffe9c4', isIndoor: false }, perimeterScatter: [{ shapeType: 'building_block', color: '#8d99a8', secondaryColor: '#6e7b8a', count: 12, minScale: 1.4, maxScale: 2.6, distribution: 'horizon_ring' }] },
   space_launch: { ground: { surfaceType: 'launchpad', primaryColor: '#4b5563', secondaryColor: '#3c4653', pattern: 'plain' }, atmosphere: { skyColor: '#0b1230', fogColor: '#1e293b', fogDensity: 0.02, ambientColor: '#cbd5e1', directionalColor: '#dbeafe', isIndoor: false }, perimeterScatter: [{ shapeType: 'rock_formation', color: '#5b6472', secondaryColor: '#495260', count: 6, minScale: 0.8, maxScale: 1.4, distribution: 'horizon_ring' }] },
   underground_mine: { ground: { surfaceType: 'rock', primaryColor: '#57534e', secondaryColor: '#44403c', pattern: 'stone_floor' }, atmosphere: { skyColor: '#1c1917', fogColor: '#292524', fogDensity: 0.03, ambientColor: '#d6d3d1', directionalColor: '#fbbf24', isIndoor: true }, perimeterScatter: [{ shapeType: 'rock_formation', color: '#57534e', secondaryColor: '#3f3c38', count: 10, minScale: 0.8, maxScale: 1.6, distribution: 'both_sides' }] },
-  vault_room: { ground: { surfaceType: 'marble', primaryColor: '#9aa0a8', secondaryColor: '#858b94', pattern: 'stone_floor' }, atmosphere: { skyColor: '#1e293b', fogColor: '#312e46', fogDensity: 0.026, ambientColor: '#e2e8f0', directionalColor: '#fde68a', isIndoor: true }, perimeterScatter: [] },
-  bank_counter: { ground: { surfaceType: 'marble', primaryColor: '#a8adb5', secondaryColor: '#949aa2', pattern: 'stone_floor' }, atmosphere: { skyColor: '#27303f', fogColor: '#3a4356', fogDensity: 0.024, ambientColor: '#e8edf5', directionalColor: '#fff3d6', isIndoor: true }, perimeterScatter: [] },
-  office_desk: { ground: { surfaceType: 'wood', primaryColor: '#a16b3b', secondaryColor: '#8a5a30', pattern: 'wood_planks' }, atmosphere: { skyColor: '#2b3140', fogColor: '#3c4557', fogDensity: 0.024, ambientColor: '#eef2ff', directionalColor: '#fff5e6', isIndoor: true }, perimeterScatter: [] },
-  government_hall: { ground: { surfaceType: 'marble', primaryColor: '#b0b6bd', secondaryColor: '#9ca2aa', pattern: 'stone_floor' }, atmosphere: { skyColor: '#2c3444', fogColor: '#404c60', fogDensity: 0.024, ambientColor: '#eef2ff', directionalColor: '#ffe9c4', isIndoor: true }, perimeterScatter: [] },
-  palace_throne: { ground: { surfaceType: 'marble', primaryColor: '#a8998f', secondaryColor: '#8f8177', pattern: 'stone_floor' }, atmosphere: { skyColor: '#31202a', fogColor: '#4a3040', fogDensity: 0.026, ambientColor: '#ffe4e6', directionalColor: '#fde68a', isIndoor: true }, perimeterScatter: [] },
-  bakery_shop: { ground: { surfaceType: 'wood', primaryColor: '#b07a45', secondaryColor: '#96653a', pattern: 'wood_planks' }, atmosphere: { skyColor: '#3a2d24', fogColor: '#50402f', fogDensity: 0.026, ambientColor: '#fff7ed', directionalColor: '#ffd8a8', isIndoor: true }, perimeterScatter: [] },
-  factory_floor: { ground: { surfaceType: 'concrete', primaryColor: '#6b7280', secondaryColor: '#585f6b', pattern: 'stone_floor' }, atmosphere: { skyColor: '#2a313c', fogColor: '#3b4450', fogDensity: 0.028, ambientColor: '#e5e7eb', directionalColor: '#ffe9c4', isIndoor: true }, perimeterScatter: [] },
+  vault_room: { ground: { surfaceType: 'cobblestone', primaryColor: '#a8998a', secondaryColor: '#8a7d6d', pattern: 'stone_floor' }, atmosphere: { skyColor: '#e8e2d6', fogColor: '#e8e2d6', fogDensity: 0.02, ambientColor: '#f5efe4', directionalColor: '#ffe9c4', isIndoor: true }, perimeterScatter: [] },
+  bank_counter: { ground: { surfaceType: 'cobblestone', primaryColor: '#a8998a', secondaryColor: '#8a7d6d', pattern: 'stone_floor' }, atmosphere: { skyColor: '#e8e2d6', fogColor: '#e8e2d6', fogDensity: 0.02, ambientColor: '#f5efe4', directionalColor: '#ffe9c4', isIndoor: true }, perimeterScatter: [] },
+  office_desk: { ground: { surfaceType: 'wood', primaryColor: '#a16b3b', secondaryColor: '#8a5a30', pattern: 'wood_planks' }, atmosphere: { skyColor: '#d7dbe2', fogColor: '#d7dbe2', fogDensity: 0.02, ambientColor: '#eef2ff', directionalColor: '#fff5e6', isIndoor: true }, perimeterScatter: [] },
+  government_hall: { ground: { surfaceType: 'cobblestone', primaryColor: '#a8998a', secondaryColor: '#8a7d6d', pattern: 'stone_floor' }, atmosphere: { skyColor: '#e8e2d6', fogColor: '#e8e2d6', fogDensity: 0.02, ambientColor: '#eef2ff', directionalColor: '#ffe9c4', isIndoor: true }, perimeterScatter: [] },
+  palace_throne: { ground: { surfaceType: 'cobblestone', primaryColor: '#a8998a', secondaryColor: '#8a7d6d', pattern: 'stone_floor' }, atmosphere: { skyColor: '#e8e2d6', fogColor: '#e8e2d6', fogDensity: 0.02, ambientColor: '#ffe4e6', directionalColor: '#fde68a', isIndoor: true }, perimeterScatter: [] },
+  bakery_shop: { ground: { surfaceType: 'wood', primaryColor: '#b07a45', secondaryColor: '#96653a', pattern: 'wood_planks' }, atmosphere: { skyColor: '#eddcc3', fogColor: '#eddcc3', fogDensity: 0.02, ambientColor: '#fff7ed', directionalColor: '#ffd8a8', isIndoor: true }, perimeterScatter: [] },
+  factory_floor: { ground: { surfaceType: 'concrete', primaryColor: '#8a8f98', secondaryColor: '#767b84', pattern: 'stone_floor' }, atmosphere: { skyColor: '#d7dbe2', fogColor: '#d7dbe2', fogDensity: 0.022, ambientColor: '#e5e7eb', directionalColor: '#ffe9c4', isIndoor: true }, perimeterScatter: [] },
   stage_spotlight: { ground: { surfaceType: 'stage', primaryColor: '#4a3a56', secondaryColor: '#3a2d44', pattern: 'wood_planks' }, atmosphere: { skyColor: '#171320', fogColor: '#241d30', fogDensity: 0.03, ambientColor: '#f3e8ff', directionalColor: '#fde68a', isIndoor: true }, perimeterScatter: [] },
 };
 

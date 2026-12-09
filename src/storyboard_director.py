@@ -465,7 +465,7 @@ def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[s
         # história — reaparecer não é monotonia; só props genéricos repetidos são flag
         cnt = Counter(
             p.get("type") for s in shots for p in (s.get("props") or [])
-            if not (p.get("type") == "custom_3d" and (p.get("parts") or (p.get("label") and str(p.get("label")).lower()[:5] in str(s.get("narrationText", "")).lower())))
+            if not (p.get("_noun") or (p.get("type") == "custom_3d" and (p.get("parts") or (p.get("label") and str(p.get("label")).lower()[:5] in str(s.get("narrationText", "")).lower()))))
         )
         for t, n in cnt.items():
             if n > max(3, int(len(shots) * 0.3)):
@@ -554,7 +554,7 @@ def _cap_custom_hero(shots: List[Dict[str, Any]], max_hero: int = 3) -> None:
 # que NÃO tem case nativo no Props3D (trem, vagão, avião, emu, moinho), o objeto aparece
 # MESMO SE o LLM falhar: custom_3d com primitivas leves, em destaque no chão.
 _DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
-    r"\b(trem|locomotiva|train|locomotive)\b": {
+    r"\b(trem|trens|locomotiva|locomotivas|trains?|locomotives?)\b": {
         "scale": 1.4,
         "parts": [
             {"shape": "box", "size": [1.55, 0.52, 0.52], "pos": [0.0, 0.55, 0.0], "color": "#8f3b2e"},
@@ -567,7 +567,7 @@ _DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
             {"shape": "cone", "size": [0.3, 0.34, 0.3], "pos": [0.95, 0.26, 0.0], "rot": [0.0, 0.0, -1.5708], "color": "#3b4148"},
         ],
     },
-    r"\b(vagão|vagao|wagon|carriage)\b": {
+    r"\b(vag[ãa]o|vagao|vag[õo]es|wagons?|carriages?)\b": {
         "scale": 1.3,
         "parts": [
             {"shape": "box", "size": [1.15, 0.6, 0.52], "pos": [0.0, 0.55, 0.0], "color": "#7a5230"},
@@ -578,7 +578,7 @@ _DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
             {"shape": "cylinder", "size": [0.15, 0.15, 0.08], "pos": [-0.38, 0.16, -0.29], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
         ],
     },
-    r"\b(avião|aviao|plane|airplane|aeroplano)\b": {
+    r"\b(avi[ãa]o|aviao|avi[õo]es|planes?|airplanes?|aeroplano)\b": {
         "scale": 1.35,
         "parts": [
             {"shape": "cylinder", "size": [0.16, 0.16, 1.3], "pos": [0.0, 0.62, 0.0], "rot": [0.0, 0.0, 1.5708], "color": "#4a6b8f", "metal": True},
@@ -614,7 +614,134 @@ _DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
             {"shape": "box", "size": [0.5, 0.3, 0.4], "pos": [0.0, 0.15, 0.0], "color": "#6d5138"},
         ],
     },
+    # v10.21: receitas dos SUBSTANTIVOS-CHAVE da auditoria (cavalo, placa de cobre,
+    # carrinho de mão) — validador de cobertura injeta quando o LLM omite!
+    r"\b(cavalos?|horses?)\b": {
+        "scale": 1.35,
+        "parts": [
+            {"shape": "sphere", "size": [0.6, 0.3, 0.32], "pos": [0.0, 0.82, 0.0], "color": "#7a5230"},
+            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [0.3, 0.28, 0.14], "color": "#5b3d23"},
+            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [0.3, 0.28, -0.14], "color": "#5b3d23"},
+            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [-0.28, 0.28, 0.14], "color": "#5b3d23"},
+            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [-0.28, 0.28, -0.14], "color": "#5b3d23"},
+            {"shape": "cylinder", "size": [0.09, 0.11, 0.45], "pos": [0.5, 1.08, 0.0], "rot": [0.0, 0.0, -0.7], "color": "#7a5230"},
+            {"shape": "box", "size": [0.3, 0.15, 0.15], "pos": [0.74, 1.3, 0.0], "color": "#6b4426"},
+            {"shape": "cone", "size": [0.06, 0.34, 0.06], "pos": [-0.64, 1.0, 0.0], "rot": [0.0, 0.0, 0.7], "color": "#5b3d23"},
+        ],
+    },
+    r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b": {
+        "scale": 1.25,
+        "parts": [
+            {"shape": "box", "size": [0.9, 0.68, 0.08], "pos": [-0.08, 0.55, 0.0], "color": "#B87333", "metal": True},
+            {"shape": "box", "size": [0.46, 0.32, 0.03], "pos": [-0.08, 0.58, 0.055], "color": "#facc15", "metal": True},
+            {"shape": "box", "size": [0.82, 0.6, 0.07], "pos": [0.72, 0.42, -0.12], "rot": [0.0, 0.42, 0.06], "color": "#a4622b", "metal": True},
+        ],
+    },
+    r"\b(carrinhos? de m[ãa]o|carrinhos?|wheelbarrows?)\b": {
+        "scale": 1.2,
+        "parts": [
+            {"shape": "box", "size": [0.72, 0.28, 0.52], "pos": [0.0, 0.46, 0.0], "rot": [0.0, 0.0, 0.16], "color": "#8a6a48"},
+            {"shape": "cylinder", "size": [0.2, 0.2, 0.07], "pos": [0.44, 0.2, 0.0], "rot": [0.0, 0.0, 1.5708], "color": "#5b3d23"},
+            {"shape": "cylinder", "size": [0.035, 0.035, 0.85], "pos": [-0.34, 0.5, 0.17], "rot": [0.0, 0.0, -0.14], "color": "#6d5138"},
+            {"shape": "cylinder", "size": [0.035, 0.035, 0.85], "pos": [-0.34, 0.5, -0.17], "rot": [0.0, 0.0, -0.14], "color": "#6d5138"},
+            {"shape": "cylinder", "size": [0.03, 0.03, 0.36], "pos": [-0.3, 0.18, 0.2], "color": "#5b3d23"},
+            {"shape": "cylinder", "size": [0.03, 0.03, 0.36], "pos": [-0.3, 0.18, -0.2], "color": "#5b3d23"},
+        ],
+    },
 }
+
+
+# v10.21: VALIDAÇÃO DE COBERTURA DE SUBSTANTIVOS — cada entrada é um substantivo-chave;
+# se a fala cita e o shot não tem o objeto (nativo ou custom_3d da receita), INJETA.
+# prop_types: tipos nativos que satisfazem | recipe: chave de _DOMAIN_RECIPES (custom_3d)
+_NOUN_COVERAGE: List[Dict[str, Any]] = [
+    {"pat": r"\b(cavalos?|horses?)\b", "prop_types": set(), "recipe": r"\b(cavalos?|horses?)\b"},
+    {"pat": r"\b(carrinhos? de m[ãa]o|carrinhos?|wheelbarrows?)\b", "prop_types": set(), "recipe": r"\b(carrinhos? de m[ãa]o|carrinhos?|wheelbarrows?)\b"},
+    {"pat": r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b", "family": "placa", "prop_types": set(), "recipe": r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b"},
+    {"pat": r"\bplacas?\b", "family": "placa", "prop_types": set(), "recipe": r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b"},
+    {"pat": r"\b(trem|trens|locomotiva|locomotivas|trains?|locomotives?)\b", "prop_types": set(), "recipe": r"\b(trem|trens|locomotiva|locomotivas|trains?|locomotives?)\b"},
+    {"pat": r"\b(vag[ãa]o|vagao|vag[õo]es|wagons?|carriages?)\b", "prop_types": set(), "recipe": r"\b(vag[ãa]o|vagao|vag[õo]es|wagons?|carriages?)\b"},
+    {"pat": r"\b(avi[ãa]o|aviao|avi[õo]es|planes?|airplanes?|aeroplano)\b", "prop_types": set(), "recipe": r"\b(avi[ãa]o|aviao|avi[õo]es|planes?|airplanes?|aeroplano)\b"},
+    {"pat": r"\b(emu|emus|ema|emas|avestruz|ostrich)\b", "prop_types": set(), "recipe": r"\bemu\b|\bemus\b|\bema\b|\bemas\b|avestruz|ostrich"},
+    {"pat": r"\b(moinho|windmill|mill)\b", "prop_types": set(), "recipe": r"\b(moinho|windmill|mill)\b"},
+    {"pat": r"\b(navios?|embarca\w*|frotas?|ships?|fleets?)\b", "prop_types": {"warship_fleet", "ship"}, "recipe": None},
+    {"pat": r"\b(canh[õo]es|canh[ãa]os?|canhaos?|cannons?)\b", "prop_types": {"cannon_3d"}, "recipe": None},
+    {"pat": r"\b(p[ãa]es?|paos?|breads?)\b", "prop_types": {"bread_loaf"}, "recipe": None},
+    {"pat": r"\b(moedas?|coins?)\b", "prop_types": {"coin_stack", "gold_bar"}, "recipe": None},
+]
+
+
+def _front_slot(s: Dict[str, Any], state: List[int]) -> List[float]:
+    """v10.21 (3): posição EM DESTAQUE ao lado dos bonecos (x ±1.55, z 0.35),
+    desviando da posição dos personagens; alterna de lado quando ocupado."""
+    occ = []
+    for c in (s.get("characters") or []):
+        if isinstance(c, dict):
+            try:
+                occ.append(abs(float((c.get("position") or [0, 0, 0])[0])))
+            except (TypeError, ValueError, IndexError):
+                continue
+    x = None
+    for cand in (1.0, -1.0):
+        if all(abs(oc - cand * 1.55) > 0.6 for oc in occ):
+            x = cand * 1.55
+            break
+    if x is None:
+        x = 1.55 if state[0] % 2 == 0 else -1.55
+    state[0] += 1
+    return [x, 0.0, 0.35]
+
+
+def _ensure_noun_coverage(s: Dict[str, Any], state: List[int]) -> None:
+    """v10.21 (1): GARANTIA de 100% dos substantivos visuais na tela — extrai os
+    substantivos-chave do narrationText e verifica se existe prop correspondente;
+    se o LLM omitiu, injeta o prop nativo ou um custom_3d da receita em destaque."""
+    txt = str(s.get("narrationText", "")).lower()
+    props = [p for p in (s.get("props") or []) if isinstance(p, dict)]
+    _fam_of = {e["pat"]: e.get("family", e["pat"]) for e in _NOUN_COVERAGE}
+    changed = False
+    env = str(s.get("environment") or "")
+    for entry in _NOUN_COVERAGE:
+        pat = entry["pat"]
+        if not re.search(pat, txt):
+            continue
+        fam = entry.get("family", pat)
+        covered = False
+        for p in props:
+            p_fam = _fam_of.get(p.get("_noun") or "", None)
+            if p_fam is not None and p_fam == fam:
+                covered = True
+                break
+            if p.get("type") != "custom_3d" and p.get("type") in (entry.get("prop_types") or set()):
+                covered = True
+                break
+        if not covered and entry.get("recipe") is None and env in ("ocean_harbor",) and "navi" in pat:
+            covered = True  # cenário portuário cobre navio genérico
+        if covered:
+            continue
+        natives = (entry.get("prop_types") or set()) - {"custom_3d"}
+        if entry.get("recipe"):
+            recipe = _DOMAIN_RECIPES[entry["recipe"]]
+            props.append({
+                "type": "custom_3d",
+                "position": _front_slot(s, state),
+                "animate": "bounce_in",
+                "shape": "monument",
+                "finish": "bronze",
+                "label": "",
+                "scale": float(recipe.get("scale") or 1.3),
+                "parts": _sanitize_parts(recipe.get("parts")),
+                "_noun": pat,
+            })
+            changed = True
+            print(f"[coverage] shot {s.get('id')}: substantivo citado sem visual -> custom_3d injetado ({pat[:28]})")
+        elif natives:
+            ntype = sorted(natives)[0]
+            props.append({"type": ntype, "position": _front_slot(s, state), "animate": "bounce_in", "scale": 1.15, "_noun": pat})
+            changed = True
+            print(f"[coverage] shot {s.get('id')}: substantivo citado sem visual -> {ntype} injetado")
+    if changed:
+        s["props"] = props
 
 
 # v10.19 item 3: IDENTIDADE DA MULTIDÃO — tema detectado pela fala (soldados -> militar,
@@ -704,7 +831,7 @@ def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
                 sc("mountain_peak", "#c9a05f", "#b08e68", 3, 1.0, 1.8, "horizon_ring"),
             ],
         }
-    if re.search(r"\b(batalha|guerra|soldados|exército|exercito|trincheira|canhão|canhao|battle|war|army|trench)\w*\b", txt):
+    if re.search(r"\b(batalha|guerra|soldados|exército|exercito|trincheira|battlefield|war\b|army|trench)\w*\b", txt):
         return {
             "atmosphere": atm("#9db3c8", "#c8d3dd", 0.02, "#e8edf5", "#ffe9c4", False),
             "ground": ground("dirt", "#7a6a55", "#655944", "plain"),
@@ -768,16 +895,17 @@ def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
             "ground": ground("dirt", "#7a6a55", "#655944", "plain"),
             "perimeterScatter": [sc("rock_formation", "#6b7280", "#575f6b", 8, 0.7, 1.5, "horizon_ring")],
         }
-    # Interiores
+    # Interiores — v10.21 (2): CLAROS e quentes (fim do 'céu preto + chão branco':
+    # o azul-acinzentado escuro + mármore branco lixavam a cena)
     if env in ("vault_room", "bank_counter", "government_hall", "palace_throne"):
         return {
-            "atmosphere": atm("#27303f", "#3a4356", 0.024, "#e8edf5", "#fff3d6", True),
-            "ground": ground("marble", "#a8adb5", "#949aa2", "stone_floor"),
+            "atmosphere": atm("#e8e2d6", "#e8e2d6", 0.02, "#f5efe4", "#ffe9c4", True),
+            "ground": ground("cobblestone", "#a8998a", "#8a7d6d", "stone_floor"),
             "perimeterScatter": [],
         }
     if env in ("office_desk", "bakery_shop"):
         return {
-            "atmosphere": atm("#2b3140", "#3c4557", 0.024, "#fff7ed", "#ffd8a8", True),
+            "atmosphere": atm("#d7dbe2", "#d7dbe2" if env == "office_desk" else "#eddcc3", 0.02, "#fff7ed", "#ffd8a8", True),
             "ground": ground("wood", "#a16b3b", "#8a5a30", "wood_planks"),
             "perimeterScatter": [],
         }
@@ -928,11 +1056,37 @@ def _validate_and_fix_geometry(shots: List[Dict[str, Any]]) -> List[Dict[str, An
                 pr = {"type": pr, "position": [0.7, 0.0, -0.4], "animate": "none"}
             if not isinstance(pr, dict) or pr.get("type") not in VALID_PROPS:
                 continue
-            # Navios só no mar! Nunca flutuando em calçada/telhado
+            # v10.17: Navios só no mar! v10.21: MAS o mar agora é o CHÃO do worldSpec
+            # (water_waves) e o navio citado pela fala é objeto-herói (_noun) — remove
+            # apenas se não houver domínio marítimo nem citação
             if pr["type"] in ("ship", "warship_fleet") and env != "ocean_harbor":
-                continue
+                _ground_pat = str(((sh.get("worldSpec") or {}).get("ground") or {}).get("pattern") or "")
+                if not (
+                    pr.get("_noun")
+                    or _ground_pat == "water_waves"
+                    or re.search(r"(?i)\b(navio|navios|frota|barcos?|embarca\w*|ship|fleet)", str(sh.get("narrationText", "")).lower())
+                ):
+                    continue
             ppos = list(pr.get("position") or [0.0, 0.0, 0.0])
-            if env in ("bank_counter", "bakery_shop") and pr["type"] not in ("vault_door", "vault_shelves") and abs(ppos[2] + 0.4) < 0.7:
+            # v10.21: objeto-herói (_noun) mantém a posição EM DESTAQUE (x ±1.55, z 0.35);
+            # canhão CITADO pela fala também é herói (o default antigo o escondia no canto)
+            _cannon_cited = pr["type"] == "cannon_3d" and bool(
+                re.search(r"(?i)\b(canh[õo]es|canh[ãa]os?|canhaos?|cannons?)\b", str(sh.get("narrationText", "")).lower())
+            )
+            if pr.get("_noun") or _cannon_cited:
+                if _cannon_cited and not pr.get("_noun") and abs(float(ppos[0])) < 1.2:
+                    _occ = []
+                    for _c in chars:
+                        try:
+                            _occ.append(abs(float((_c.get("position") or [0, 0, 0])[0])))
+                        except (TypeError, ValueError, IndexError):
+                            continue
+                    _side = 1.0 if all(abs(oc - 1.55) > 0.6 for oc in _occ) else -1.0
+                    ppos = [_side * 1.55, max(0.0, float(ppos[1])), 0.35]
+                ppos[1] = max(0.0, ppos[1])
+                ppos[0] = max(-2.3, min(2.3, ppos[0]))
+                ppos[2] = max(-2.6, min(0.8, ppos[2]))
+            elif env in ("bank_counter", "bakery_shop") and pr["type"] not in ("vault_door", "vault_shelves") and abs(ppos[2] + 0.4) < 0.7:
                 ppos[1] = max(ppos[1], 1.13)
                 ppos[2] = -0.35
             elif env == "office_desk" and abs(ppos[2] + 0.4) < 0.7:
@@ -1384,6 +1538,7 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
                     "label": "",
                     "scale": float(recipe.get("scale") or 1.35),
                     "parts": _sanitize_parts(recipe.get("parts")),
+                    "_noun": pat,
                 })
                 existing_types.add("custom_3d")
                 break
@@ -1543,6 +1698,8 @@ def build_scene_plan(
         "v10.18 ENVIRONMENT = STORY DOMAIN: the environment set must match the story's world — a railway/village story uses street_plaza/market_square/government_hall/mansion_exterior (station, town, offices), NEVER vault_room/battlefield/space_launch/palace_throne unless the story actually involves them! "
         "v10.19 WORLD ENGINE: sky, ground and perimeter scenery are AUTO-GENERATED from the story domain (dynamic worldSpec per shot) — you do NOT choose sky/ground scenery; focus ONLY on props/characters/crowds/camera. "
         "v10.19 STORY OBJECTS ARE SACRED: `custom_object` now accepts `parts` primitives (max 8: box|cylinder|sphere|cone|torus with size/pos/rot/color) so ANY object the catalog lacks (train, wagon, plane, emu, windmill) is drawn LITERALLY — NEVER substitute a story object with wooden_crate/vault_door/cheese_wheel! "
+        "v10.21 ANACHRONISM: stories before ~1650 have NO paper banknotes — NEVER use cash_bundle (green dollar bills) in coin/copper-plate/historical stories; money = coin_stack (metal coins) or gold_bar. "
+        "v10.21 KEY OBJECT RULE: the sentence's key object (cavalo/horse, placas de cobre/copper plates, carrinho de mão/wheelbarrow, trem, navio, canhão, pão...) MUST exist as a prop in EVERY shot whose narration names it — NEVER omit it! Place key objects BESIDE the characters (x ±1.4, z 0.3-0.5) at visible scale, NEVER hidden behind them. Recipes: cavalo = sphere corpo alongado marrom #7a5230 + 4 cylinder pernas + cylinder pescoço inclinado + box cabeça + cone cauda; placa de cobre = box vertical achatado #B87333 + box dourado #facc15 gravado no centro; carrinho de mão = box caçamba inclinada + cylinder roda frontal + 2 cylinder cabos traseiros. "
         "v10.17 DIREÇÃO DE ESCALA: grupos de pessoas usam a array `crowds` por shot (InstancedMesh: 8–120 bonecos em 2 draw calls) em vez de multiplicar characters! "
         "Objetos grandes (navios, mansões, monumentos) e grupos (count >= 5) EXIGEM cameraMove ABERTO (wide_establishing, crane_up ou dolly_out) para tudo caber no quadro! "
         "You can spawn up to 3 characters per shot (e.g. `hero` + `npc` + `npc`) for official/crowd/soldier scenes. Output valid JSON only."
@@ -1618,6 +1775,8 @@ Return ONLY JSON:
         shots.append(base)
     shots = shots[:len(beats)]
     story_ctx = f"{script.get('youtube_title', '')} " + " ".join(s.get("text", "") for s in script.get("sentences", []))
+    # v10.21: ano mínimo da história — pré-1650 = sem papel-moeda (moedas metálicas!)
+    _story_min_year = min([int(y) for y in re.findall(r"\b(1\d{3}|20\d\d)\b", story_ctx)] or [9999])
     for i, b in enumerate(beats):
         shots[i]["id"] = b["id"]
         shots[i]["startSec"] = b["startSec"]
@@ -1686,8 +1845,8 @@ Return ONLY JSON:
                 else "sunny_plaza" if _env0 in ("street_plaza", "market_square", "mansion_exterior", "ocean_harbor", "battlefield", "city_rooftop", "space_launch")
                 else "warm_studio"
             )
-        # v10.20 (2): dinheiro/caixas APENAS quando a fala cita literalmente (fim do
-        # maço de notas/caixa de papelão decorativo em cena que não fala disso)
+        # v10.20 (2) + v10.21: dinheiro/caixas APENAS com citação literal + ANACRONISMO —
+        # antes de ~1650 não existia papel-moeda: maço de notas VERDES vira MOEDA metálica
         _MONEY_RE = re.compile(r"(?i)\b(dinheiro|notas|cédulas|cedulas|moedas?|pagar|pagou|pagam|pagamento|comprar|compra|comprou|comprando|vender|vendeu|vendendo|salário|salario|fortuna|tesouro|riqueza|milhões|milhoes|money|cash|paid|coins?|treasure|fortune)\b")
         _CRATE_RE = re.compile(r"(?i)\b(caixas?|caixote|encomendas?|papelão|papelao|cardboard|crates?|boxes?|package)\b")
         s["props"] = [
@@ -1696,11 +1855,42 @@ Return ONLY JSON:
             or (p.get("type") in ("cash_bundle", "coin_stack", "gold_bar") and _MONEY_RE.search(_txt_low))
             or (p.get("type") in ("wooden_crate", "crate_stack") and _CRATE_RE.search(_txt_low))
         ]
-        # v10.20 (4): props GRANDES nascem ATRÁS do boneco (z <= -1.6), nunca
-        # atravessando o corpo (bug do cofre cruzando o personagem)
-        _BIG_PROPS = {"vault_door", "mansion_3d", "warship_fleet", "rocket", "crate_stack", "cheese_pile", "earth_layers", "submarine", "ship", "mine_cart", "custom_3d"}
+        if _story_min_year < 1650:
+            for p in (s.get("props") or []):
+                if isinstance(p, dict) and p.get("type") == "cash_bundle":
+                    p["type"] = "coin_stack"
+                    print(f"[v10.21] shot {s.get('id')}: cash_bundle -> coin_stack (história pré-1650: sem papel-moeda)")
+        # v10.21: dedupe (type, _noun) — kit do ambiente + anacronismo podiam duplicar
+        _seen_pt = set()
+        _dedup = []
         for p in (s.get("props") or []):
-            if not isinstance(p, dict) or not p.get("position"):
+            _key = (p.get("type") if isinstance(p, dict) else p, p.get("_noun") if isinstance(p, dict) else None)
+            if _key in _seen_pt:
+                continue
+            _seen_pt.add(_key)
+            _dedup.append(p)
+        s["props"] = _dedup
+        # v10.21 (1): VALIDAÇÃO DE SUBSTANTIVOS-CHAVE — cavalo citado SEM cavalo na cena
+        # é omissão proibida: injeta prop nativo ou custom_3d da receita, em destaque
+        _cov_state = [0]
+        _ensure_noun_coverage(s, _cov_state)
+        # v10.21 (3): objeto-CHAVE (custom_3d com parts) AO LADO dos bonecos (x ±1.55,
+        # z 0.35), escala visível — NUNCA escondido atrás das pernas
+        for p in (s.get("props") or []):
+            if not isinstance(p, dict) or p.get("type") != "custom_3d" or not p.get("parts"):
+                continue
+            pos = p.get("position") or [0.0, 0.0, 0.0]
+            try:
+                if abs(float(pos[0])) < 1.2 or abs(float(pos[2])) > 0.9:
+                    p["position"] = _front_slot(s, _cov_state)
+                p["scale"] = max(1.05, float(p.get("scale") or 1.2))
+            except (TypeError, ValueError):
+                continue
+        # v10.20 (4): props GRANDES passivos ATRÁS do boneco — custom_3d com `parts` é
+        # objeto-herói (fica ao lado, regra acima) e NÃO entra nesta regra
+        _BIG_PROPS = {"vault_door", "mansion_3d", "warship_fleet", "rocket", "crate_stack", "cheese_pile", "earth_layers", "submarine", "ship", "mine_cart"}
+        for p in (s.get("props") or []):
+            if not isinstance(p, dict) or not p.get("position") or p.get("type") == "custom_3d":
                 continue
             try:
                 _is_big = p.get("type") in _BIG_PROPS or float(p.get("scale") or 1.0) >= 1.2

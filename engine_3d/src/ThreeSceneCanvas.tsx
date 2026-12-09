@@ -9,7 +9,7 @@ import {
   clearHeldProps,
   RiggedCharacter,
 } from './Character3D';
-import { buildDynamicWorld3D, mapEnvironmentToWorld } from './DynamicWorld3D';
+import { buildDynamicWorld3D, mapEnvironmentToWorld, normalizeWorldSpec } from './DynamicWorld3D';
 import {
   resolveCharacterPositions,
   ShotPhysicsBake,
@@ -113,18 +113,20 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
   }, [plan.charactersCatalog]);
 
   // v10.19: cache de MUNDOS dinâmicos — worldSpec por shot; planos antigos caem
-  // no mapeamento determinístico do ambiente legado (compatibilidade total)
+  // no mapeamento determinístico do ambiente legado (compatibilidade total).
+  // v10.21 (2): normalizeWorldSpec HERDA o mundo do shot anterior quando o worldSpec
+  // vem incompleto — NUNCA céu preto/chão branco por padrão.
   const worldCache = useMemo(() => {
     const cache = new Map<string, ReturnType<typeof buildDynamicWorld3D>>();
+    let prevWorld: ReturnType<typeof normalizeWorldSpec> | undefined;
     for (const s of plan.shots) {
       const key = `w${s.id}_${s.lightingMood || 'warm_studio'}`;
       if (!cache.has(key)) {
-        cache.set(
-          key,
-          s.worldSpec
-            ? buildDynamicWorld3D(s.worldSpec)
-            : buildDynamicWorld3D(mapEnvironmentToWorld(s.environment, s.lightingMood))
-        );
+        const normalized = s.worldSpec
+          ? normalizeWorldSpec(s.worldSpec, prevWorld)
+          : normalizeWorldSpec(mapEnvironmentToWorld(s.environment, s.lightingMood), prevWorld);
+        prevWorld = normalized;
+        cache.set(key, buildDynamicWorld3D(normalized));
       }
     }
     return cache;
