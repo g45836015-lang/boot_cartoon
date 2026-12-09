@@ -95,3 +95,11 @@ Uma onda gigante de cerveja invadiu Londres em 1814! 🍺 #shorts #animacao3d #c
 Como a Islândia derrotou a Marinha Real com tesouras! ✂️ #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 13. [2026-12-09 14:47] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261209-1796827664/2026-12-09_pt_short_3d.mp4
+- **Legenda (copiar/colar):**
+```
+O que esconde o Arquivo Secreto do Vaticano? 📜 #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
