@@ -340,16 +340,21 @@ def _spoken_mention(t: str, txt: str) -> bool:
     return any(k in txt for k in kws)
 
 
-def _diversify_fillers(shots: List[Dict[str, Any]]) -> None:
+def _diversify_fillers(shots: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """v10.15 anti-'mais do mesmo': um MESMO prop não pode dominar o vídeo (gold_bar 8x!).
     Onde ele é ENCHIMENTO (fala não menciona), troca por alternativa visual; onde é falado,
-    fica — mas cenas com único prop repetido ganham um contraste visual."""
+    fica — mas cenas com único prop repetido ganham um contraste visual.
+    v10.22.1 FIX (run 48234495240): o early `return` do `if not over:` retornava None e
+    o caller reatribuía `shots = _diversify_fillers(shots)` -> shots virava None ->
+    TypeError 'NoneType' object is not iterable no _cap_custom_hero. Disparava quando
+    NENHUM prop dominava (história com props variados, ex. Arquivos Secretos do Vaticano).
+    A correção da v10.17 só arrumou o return FINAL; este early return ficou para trás."""
     from collections import Counter
     cnt = Counter(p.get("type") for s in shots for p in (s.get("props") or []))
     cap = max(3, int(len(shots) * 0.3))
     over = {t for t, n in cnt.items() if n > cap}
     if not over:
-        return
+        return shots
     ALT = {
         "gold_bar": ["coin_stack", "cash_bundle", "treasure_chest"],
         "coin_stack": ["cash_bundle", "gold_bar"], "crate_stack": ["wooden_crate", "treasure_chest"],
