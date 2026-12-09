@@ -1,6 +1,6 @@
 import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
-import { buildSceneProp } from './Props3D';
+import { buildSceneProp, ARCHETYPE_SHAPES } from './Props3D';
 import { CharacterPoseInShot, EnvironmentType, ScenePropSpec, ShotSpec } from './types';
 
 export interface StaticColliderBox {
@@ -127,6 +127,15 @@ export function resolveCharacterPositions(
 }
 
 function isSpecialNonPhysicsProp(prop: ScenePropSpec): boolean {
+  // v10.22 fix: ARQUÉTIPOS COMPOSTOS têm coreografia DETERMINÍSTICA própria
+  // (onda avança, prédio desaba, rodas giram — via shotTimeSec) e NÃO podem
+  // receber corpo dinâmico do cannon-es: o prédio cairia em cima do PRÓPRIO
+  // collider estático e a onda quicaria no chão em vez de avançar. Os dois
+  // físicos (collapsible_building/giant_barrel) ganham APENAS colliders
+  // estáticos (loop abaixo) para props dinâmicos batarem neles.
+  if (prop.type === 'custom_3d' && ARCHETYPE_SHAPES.has(prop.shape || '')) {
+    return true;
+  }
   if (
     prop.type === 'vault_door' ||
     prop.type === 'warship_fleet' ||
@@ -212,6 +221,24 @@ export function simulateShotPhysics(shot: ShotSpec, fps: number): ShotPhysicsBak
     });
     b.addShape(new CANNON.Box(new CANNON.Vec3(box.halfExtents[0], box.halfExtents[1], box.halfExtents[2])));
     world.addBody(b);
+  }
+
+  // v10.22 item 1: arquétipos COMPOSTOS registrados no mundo cannon-es —
+  // collapsible_building (blocos derrubáveis) e giant_barrel viram colisores
+  // estáticos: props dinâmicos (destroços, marteladas, onda) batem neles de verdade
+  for (const pr of shot.props || []) {
+    if (!pr || pr.type !== 'custom_3d' || !pr.shape) continue;
+    if (pr.shape !== 'collapsible_building' && pr.shape !== 'giant_barrel') continue;
+    const p0 = pr.position || [0, 0, 0];
+    const scl = Math.max(0.6, Math.min(1.8, pr.scale ?? 1));
+    const half = pr.shape === 'giant_barrel' ? [0.75, 1.3, 0.75] : [0.85, 1.0, 0.72];
+    const bb = new CANNON.Body({
+      mass: 0,
+      material: defaultMat,
+      position: new CANNON.Vec3(p0[0], (half[1] * scl), p0[2]),
+    });
+    bb.addShape(new CANNON.Box(new CANNON.Vec3(half[0] * scl, half[1] * scl, half[2] * scl)));
+    world.addBody(bb);
   }
 
   // Corpos cinemáticos para os personagens (evita qualquer prop entrar dentro de personagem!)

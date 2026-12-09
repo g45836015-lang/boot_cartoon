@@ -24,7 +24,7 @@ from src.llm_client import LLMClient
 from src.quality_gate_3d import evaluate_3d_short, record_leaderboard
 from src.script_writer import generate_3d_script
 from src.sfx_mixer import mix_voice_and_sfx
-from src.scene_guard import audit_script_drawable, audit_scene_plan_coverage
+from src.scene_guard import audit_script_drawable, audit_scene_plan_coverage, phonetic_tts_overrides
 from src.storyboard_director import VALID_CAMERAS, build_scene_plan, structural_lint
 from src.topic_engine import pick_verified_3d_topic, record_attempted_topic
 from src.voice_engine import synthesize_and_align_narration
@@ -165,8 +165,12 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         print(f"[{job_id}] Camada 1 pulada (tempo apertado: {min_left():.0f} min restantes).")
 
     print(f"[{job_id}] 3/6 Sintetizando voz + extraindo timestamps exatos palavra por palavra...")
+    # v10.22 (4): nomes próprios estrangeiros transliterados FONETICAMENTE só no texto
+    # do edge-tts (pronúncia certa); legendas/tela mantêm a grafia original
+    tts_map = phonetic_tts_overrides(script["sentences"], llm)
+    tts_texts = [tts_map.get(i, str(s.get("text", ""))) for i, s in enumerate(script["sentences"])]
     voice_mp3, total_dur, word_timings, sent_windows = synthesize_and_align_narration(
-        channel, script["sentences"], work_dir
+        channel, script["sentences"], work_dir, tts_texts=tts_texts
     )
 
     print(f"[{job_id}] 4/6 Coreografando cenas 3D, expressões e gestos antecipados...")

@@ -65,11 +65,14 @@ async def _synth_sentences_async(
     voice: str,
     base_rate: str,
     work_dir: Path,
+    tts_texts: List[str] | None = None,
 ) -> List[Tuple[Path, float, List[Tuple[str, float, float]]]]:
     results: List[Tuple[Path, float, List[Tuple[str, float, float]]]] = []
     n = len(sentences)
     for idx, s in enumerate(sentences):
-        txt = str(s.get("text", "")).strip()
+        # v10.22 (4): texto FONÉTICO (transliteração dos nomes próprios) vai SÓ ao
+        # edge-tts — a grafia original fica nas legendas/tela (SentenceWindow usa s["text"])
+        txt = str((tts_texts[idx] if tts_texts and idx < len(tts_texts) and tts_texts[idx] else s.get("text", ""))).strip()
         if not txt:
             continue
         rate, pitch, pause_after = _sentence_prosody(idx, n, txt, base_rate)
@@ -140,6 +143,7 @@ def synthesize_and_align_narration(
     channel: Channel3DConfig,
     sentences: List[Dict[str, Any]],
     work_dir: Path,
+    tts_texts: List[str] | None = None,
 ) -> Tuple[Path, float, List[WordTiming], List[SentenceWindow]]:
     """
     1) Sintetiza frase por frase com variação prosódica de contador de histórias.
@@ -148,7 +152,7 @@ def synthesize_and_align_narration(
     4) Extrai timestamps palavra-por-palavra via Groq Whisper.
     """
     work_dir.mkdir(parents=True, exist_ok=True)
-    seg_pairs = asyncio.run(_synth_sentences_async(sentences, channel.voice, channel.voice_rate, work_dir))
+    seg_pairs = asyncio.run(_synth_sentences_async(sentences, channel.voice, channel.voice_rate, work_dir, tts_texts=tts_texts))
 
     # Concatena convertendo para WAV 44.1kHz com trim suave nas bordas de cada frase + micro-pausa intencional
     trimmed_wavs: List[Path] = []

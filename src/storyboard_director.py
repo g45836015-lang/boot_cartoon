@@ -535,13 +535,15 @@ def _cap_custom_hero(shots: List[Dict[str, Any]], max_hero: int = 3) -> None:
             if p.get("type") != "custom_3d":
                 continue
             cited = bool(p.get("label")) and str(p.get("label")).lower()[:5] in txt
-            domain = bool(p.get("parts")) or cited
+            # v10.22: _noun (objeto-herói do validador de cobertura/arquétipos) é DOMÍNIO —
+            # o teto NUNCA aparou a onda/placa/cavalo que a história exige!
+            domain = bool(p.get("parts")) or bool(p.get("_noun")) or cited
             entries.append((0 if domain else 1, i, p))
     domain_e = [e for e in entries if e[0] == 0]
     plain_e = [e for e in entries if e[0] == 1]
     drop: List[Tuple[int, int, Dict[str, Any]]] = []
-    if len(domain_e) > 8:
-        drop.extend(domain_e[8:])
+    if len(domain_e) > 12:
+        drop.extend(domain_e[12:])
     if len(plain_e) > max_hero:
         drop.extend(plain_e[max_hero:])
     for _, i, p in drop:
@@ -617,17 +619,10 @@ _DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
     # v10.21: receitas dos SUBSTANTIVOS-CHAVE da auditoria (cavalo, placa de cobre,
     # carrinho de mão) — validador de cobertura injeta quando o LLM omite!
     r"\b(cavalos?|horses?)\b": {
-        "scale": 1.35,
-        "parts": [
-            {"shape": "sphere", "size": [0.6, 0.3, 0.32], "pos": [0.0, 0.82, 0.0], "color": "#7a5230"},
-            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [0.3, 0.28, 0.14], "color": "#5b3d23"},
-            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [0.3, 0.28, -0.14], "color": "#5b3d23"},
-            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [-0.28, 0.28, 0.14], "color": "#5b3d23"},
-            {"shape": "cylinder", "size": [0.055, 0.055, 0.55], "pos": [-0.28, 0.28, -0.14], "color": "#5b3d23"},
-            {"shape": "cylinder", "size": [0.09, 0.11, 0.45], "pos": [0.5, 1.08, 0.0], "rot": [0.0, 0.0, -0.7], "color": "#7a5230"},
-            {"shape": "box", "size": [0.3, 0.15, 0.15], "pos": [0.74, 1.3, 0.0], "color": "#6b4426"},
-            {"shape": "cone", "size": [0.06, 0.34, 0.06], "pos": [-0.64, 1.0, 0.0], "rot": [0.0, 0.0, 0.7], "color": "#5b3d23"},
-        ],
+        # v10.22: ARQUÉTIPO compostos — anatomia bem proporcionada parametrizada por cor
+        "archetype": "quadruped_animal",
+        "color": "#7a5230",
+        "scale": 1.4,
     },
     r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b": {
         "scale": 1.25,
@@ -637,16 +632,22 @@ _DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
             {"shape": "box", "size": [0.82, 0.6, 0.07], "pos": [0.72, 0.42, -0.12], "rot": [0.0, 0.42, 0.06], "color": "#a4622b", "metal": True},
         ],
     },
-    r"\b(carrinhos? de m[ãa]o|carrinhos?|wheelbarrows?)\b": {
-        "scale": 1.2,
-        "parts": [
-            {"shape": "box", "size": [0.72, 0.28, 0.52], "pos": [0.0, 0.46, 0.0], "rot": [0.0, 0.0, 0.16], "color": "#8a6a48"},
-            {"shape": "cylinder", "size": [0.2, 0.2, 0.07], "pos": [0.44, 0.2, 0.0], "rot": [0.0, 0.0, 1.5708], "color": "#5b3d23"},
-            {"shape": "cylinder", "size": [0.035, 0.035, 0.85], "pos": [-0.34, 0.5, 0.17], "rot": [0.0, 0.0, -0.14], "color": "#6d5138"},
-            {"shape": "cylinder", "size": [0.035, 0.035, 0.85], "pos": [-0.34, 0.5, -0.17], "rot": [0.0, 0.0, -0.14], "color": "#6d5138"},
-            {"shape": "cylinder", "size": [0.03, 0.03, 0.36], "pos": [-0.3, 0.18, 0.2], "color": "#5b3d23"},
-            {"shape": "cylinder", "size": [0.03, 0.03, 0.36], "pos": [-0.3, 0.18, -0.2], "color": "#5b3d23"},
-        ],
+    r"\b(carrinhos? de m[ãa]o|carrinhos?|carro[çc]as?|wheelbarrows?|carts?)\b": {
+        # v10.22: arquétipo com rodas giratórias
+        "archetype": "wheeled_carriage",
+        "color": "#8a6a48",
+        "scale": 1.25,
+    },
+    r"\b(barris?|tonel|tonéis|toneis|barrels?|kegs?)\b": {
+        # v10.22: tonel abaulado com cintas — 2.7m * scale (2.5–4m reais)
+        "archetype": "giant_barrel",
+        "color": "#8a6a48",
+        "scale": 1.35,
+    },
+    r"\b(vacas?|gado|bois?|bois|cattle|cows?|oxen)\b": {
+        "archetype": "quadruped_animal",
+        "color": "#6b4423",
+        "scale": 1.4,
     },
 }
 
@@ -656,7 +657,9 @@ _DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
 # prop_types: tipos nativos que satisfazem | recipe: chave de _DOMAIN_RECIPES (custom_3d)
 _NOUN_COVERAGE: List[Dict[str, Any]] = [
     {"pat": r"\b(cavalos?|horses?)\b", "prop_types": set(), "recipe": r"\b(cavalos?|horses?)\b"},
-    {"pat": r"\b(carrinhos? de m[ãa]o|carrinhos?|wheelbarrows?)\b", "prop_types": set(), "recipe": r"\b(carrinhos? de m[ãa]o|carrinhos?|wheelbarrows?)\b"},
+    {"pat": r"\b(carrinhos? de m[ãa]o|carrinhos?|carro[çc]as?|wheelbarrows?|carts?)\b", "prop_types": set(), "recipe": r"\b(carrinhos? de m[ãa]o|carrinhos?|carro[çc]as?|wheelbarrows?|carts?)\b"},
+    {"pat": r"\b(barris?|tonel|tonéis|toneis|barrels?|kegs?)\b", "prop_types": set(), "recipe": r"\b(barris?|tonel|tonéis|toneis|barrels?|kegs?)\b"},
+    {"pat": r"\b(vacas?|gado|bois?|cattle|cows?|oxen)\b", "prop_types": set(), "recipe": r"\b(vacas?|gado|bois?|cattle|cows?|oxen)\b"},
     {"pat": r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b", "family": "placa", "prop_types": set(), "recipe": r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b"},
     {"pat": r"\bplacas?\b", "family": "placa", "prop_types": set(), "recipe": r"placas?( [a-zà-ú]{1,15})? de (cobre|metal)|\bcopper plates?\b"},
     {"pat": r"\b(trem|trens|locomotiva|locomotivas|trains?|locomotives?)\b", "prop_types": set(), "recipe": r"\b(trem|trens|locomotiva|locomotivas|trains?|locomotives?)\b"},
@@ -673,12 +676,20 @@ _NOUN_COVERAGE: List[Dict[str, Any]] = [
 
 def _front_slot(s: Dict[str, Any], state: List[int]) -> List[float]:
     """v10.21 (3): posição EM DESTAQUE ao lado dos bonecos (x ±1.55, z 0.35),
-    desviando da posição dos personagens; alterna de lado quando ocupado."""
+    desviando da posição dos personagens E dos heróis já posicionados; alterna
+    de lado quando ocupado."""
     occ = []
     for c in (s.get("characters") or []):
         if isinstance(c, dict):
             try:
                 occ.append(abs(float((c.get("position") or [0, 0, 0])[0])))
+            except (TypeError, ValueError, IndexError):
+                continue
+    for p in (s.get("props") or []):
+        # v10.22: heróis anteriores no MESMO shot ocupam o lado (não empilhar!)
+        if isinstance(p, dict) and p.get("type") == "custom_3d" and p.get("position"):
+            try:
+                occ.append(float(p["position"][0]))
             except (TypeError, ValueError, IndexError):
                 continue
     x = None
@@ -722,17 +733,21 @@ def _ensure_noun_coverage(s: Dict[str, Any], state: List[int]) -> None:
         natives = (entry.get("prop_types") or set()) - {"custom_3d"}
         if entry.get("recipe"):
             recipe = _DOMAIN_RECIPES[entry["recipe"]]
-            props.append({
+            hero = {
                 "type": "custom_3d",
                 "position": _front_slot(s, state),
                 "animate": "bounce_in",
-                "shape": "monument",
+                "shape": str(recipe.get("archetype") or "monument"),
                 "finish": "bronze",
                 "label": "",
                 "scale": float(recipe.get("scale") or 1.3),
-                "parts": _sanitize_parts(recipe.get("parts")),
                 "_noun": pat,
-            })
+            }
+            if recipe.get("archetype"):
+                hero["color"] = recipe.get("color")
+            else:
+                hero["parts"] = _sanitize_parts(recipe.get("parts"))
+            props.append(hero)
             changed = True
             print(f"[coverage] shot {s.get('id')}: substantivo citado sem visual -> custom_3d injetado ({pat[:28]})")
         elif natives:
@@ -742,6 +757,69 @@ def _ensure_noun_coverage(s: Dict[str, Any], state: List[int]) -> None:
             print(f"[coverage] shot {s.get('id')}: substantivo citado sem visual -> {ntype} injetado")
     if changed:
         s["props"] = props
+
+
+# v10.22 (2): REGRA DE AÇÃO FÍSICA — movimento/inundação/explosão/queda na fala
+# EXIGE liquid_wave (+ collapsible_building quando há destruição), nunca rua parada
+_ACTION_RE = re.compile(
+    r"(?i)\b(tsunami|ondas? gigantes?|maremoto|marmoto|inunda\w*|alag\w*|dilúvio|diluvio|rebent\w*|"
+    r"rompe\w*|torrente|enxurrada|avalanche|desab\w*|derrub\w*|arrast\w*|colaps\w*|explod\w*|"
+    r"explosão|explosao|terremoto|engoliu|varreu|avançou|avancou|flood|burst|torrent|collapsed|crushed|swept)\b"
+)
+_ACTION_BEER_WORDS = ("cerveja", "beer", "lager", "stout", "pilsen", "chope", "barril", "tonel", "brewery", "destilaria")
+_ACTION_LAVA_WORDS = ("lava", "vulcão", "vulcao", "magma", "piroclasto")
+_ACTION_DESTROY_RE = re.compile(
+    r"(?i)\b(derrub\w*|desab\w*|colaps\w*|casas?|prédios?|predios?|edif\w+|muros?|igrejas?|torres?|buildings?|houses?|walls?|towers?)\b"
+)
+
+# v10.22 (2): props DESCONEXOS — só ficam se a palavra for literal no texto do shot
+_DISCONNECT_RE = {
+    "flag_3d": re.compile(r"(?i)\b(bandeira|flag|estandarte|pavilhão|pavilhao|flâmula|flamula)\b"),
+    "mallet": re.compile(r"(?i)\b(martelo|marreta|mallet|hammer)\b"),
+    "bulb_3d": re.compile(r"(?i)\b(lâmpada|lampada|bulb)\b"),
+    "soda_can": re.compile(r"(?i)\b(lata|refrigerante|soda)\b"),
+    "trophy": re.compile(r"(?i)\b(troféu|trofeu|prêmio|premio|trophy)\b"),
+    "crown_pedestal": re.compile(r"(?i)\b(coroa|crown)\b"),
+    "globe": re.compile(r"(?i)\b(globo|mundo|mundial|globe)\b"),
+    "hourglass": re.compile(r"(?i)\b(ampulheta|ampulheta|hourglass)\b"),
+    "briefcase": re.compile(r"(?i)\b(maleta|briefcase)\b"),
+}
+
+
+def _ensure_action_scene(s: Dict[str, Any], state: List[int], wave_color: str = "#1E90FF") -> None:
+    """v10.22 (2): cena de AÇÃO — liquid_wave avançando (+ prédio derrubável com
+    física registrada) quando a narração descreve movimento/destruição.
+    `wave_color` vem do CONTEXTO da história (cerveja escura, lava ou água)."""
+    txt = str(s.get("narrationText", "")).lower()
+    if not _ACTION_RE.search(txt):
+        return
+    props = [p for p in (s.get("props") or []) if isinstance(p, dict)]
+    have = {str(p.get("shape")) for p in props if p.get("type") == "custom_3d"}
+    if "liquid_wave" not in have:
+        props.append({
+            "type": "custom_3d",
+            "position": [0.0, 0.0, 0.0],
+            "animate": "bounce_in",
+            "shape": "liquid_wave",
+            "color": wave_color,
+            "label": "",
+            "scale": 1.25,
+            "_noun": "action_wave",
+        })
+        print(f"[action] shot {s.get('id')}: narração de ação -> liquid_wave ({wave_color}) injetada")
+    if "collapsible_building" not in have and _ACTION_DESTROY_RE.search(txt):
+        props.append({
+            "type": "custom_3d",
+            "position": [-2.05, 0.0, -1.75],
+            "animate": "bounce_in",
+            "shape": "collapsible_building",
+            "color": "#c9a87c",
+            "label": "",
+            "scale": 1.4,
+            "_noun": "action_building",
+        })
+        print(f"[action] shot {s.get('id')}: destruição citada -> collapsible_building com física")
+    s["props"] = props
 
 
 # v10.19 item 3: IDENTIDADE DA MULTIDÃO — tema detectado pela fala (soldados -> militar,
@@ -1116,12 +1194,14 @@ def _validate_and_fix_geometry(shots: List[Dict[str, Any]]) -> List[Dict[str, An
                 if pr.get("animate") != "hand_off" and pr["type"] != "vault_door" and len(chars) == 1 and abs(ppos[0] - chars[0]["position"][0]) < 0.48:
                     ppos[0] = 0.82
                     ppos[2] = max(0.05, ppos[2])
-            # v10: em pan_right/pan_left, props nas bordas saem do quadro (v9: cash_bundle
-            # sumia no meio do shot) — puxa para a faixa visível durante o movimento
-            if sh.get("cameraMove") == "pan_right" and ppos[0] > 0.62:
-                ppos[0] = 0.62
-            elif sh.get("cameraMove") == "pan_left" and ppos[0] < -0.62:
-                ppos[0] = -0.62
+            # v10.22: heróis (_noun/canhão citado) ficam fora do clamp de pan — o
+            # objeto-chave citado pela narração NUNCA é esmagado para o centro
+            _is_hero_prop = bool(pr.get("_noun")) or _cannon_cited
+            if not _is_hero_prop:
+                if sh.get("cameraMove") == "pan_right" and ppos[0] > 0.62:
+                    ppos[0] = 0.62
+                elif sh.get("cameraMove") == "pan_left" and ppos[0] < -0.62:
+                    ppos[0] = -0.62
             ppos[0] = max(-1.6, min(1.6, ppos[0]))
             pr["position"] = [round(x, 2) for x in ppos]
             # v10: escala com limites sanos (0.3–3.0) — globo/props maiores no hook, sem gigantismos
@@ -1529,17 +1609,21 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
     if "custom_3d" not in existing_types:
         for pat, recipe in _DOMAIN_RECIPES.items():
             if re.search(pat, txt):
-                props.append({
+                entry = {
                     "type": "custom_3d",
                     "position": [-0.95, 0.0, -0.75],
                     "animate": "bounce_in",
-                    "shape": "monument",
+                    "shape": str(recipe.get("archetype") or "monument"),
                     "finish": "bronze",
                     "label": "",
                     "scale": float(recipe.get("scale") or 1.35),
-                    "parts": _sanitize_parts(recipe.get("parts")),
                     "_noun": pat,
-                })
+                }
+                if recipe.get("archetype"):
+                    entry["color"] = recipe.get("color")
+                else:
+                    entry["parts"] = _sanitize_parts(recipe.get("parts"))
+                props.append(entry)
                 existing_types.add("custom_3d")
                 break
     # v10.15 OBJETO ÚNICO paramétrico: o beat pode descrever o objeto exclusivo da
@@ -1700,6 +1784,7 @@ def build_scene_plan(
         "v10.19 STORY OBJECTS ARE SACRED: `custom_object` now accepts `parts` primitives (max 8: box|cylinder|sphere|cone|torus with size/pos/rot/color) so ANY object the catalog lacks (train, wagon, plane, emu, windmill) is drawn LITERALLY — NEVER substitute a story object with wooden_crate/vault_door/cheese_wheel! "
         "v10.21 ANACHRONISM: stories before ~1650 have NO paper banknotes — NEVER use cash_bundle (green dollar bills) in coin/copper-plate/historical stories; money = coin_stack (metal coins) or gold_bar. "
         "v10.21 KEY OBJECT RULE: the sentence's key object (cavalo/horse, placas de cobre/copper plates, carrinho de mão/wheelbarrow, trem, navio, canhão, pão...) MUST exist as a prop in EVERY shot whose narration names it — NEVER omit it! Place key objects BESIDE the characters (x ±1.4, z 0.3-0.5) at visible scale, NEVER hidden behind them. Recipes: cavalo = sphere corpo alongado marrom #7a5230 + 4 cylinder pernas + cylinder pescoço inclinado + box cabeça + cone cauda; placa de cobre = box vertical achatado #B87333 + box dourado #facc15 gravado no centro; carrinho de mão = box caçamba inclinada + cylinder roda frontal + 2 cylinder cabos traseiros. "
+        "v10.22 ARCHETYPES & ACTION: ready-made compound archetypes via custom_object (color+scale params): shape 'liquid_wave' (advancing flood — color '#1E90FF' water/tsunami, '#3E1C00' dark beer, '#FF4500' lava), 'giant_barrel' (2.7-4m wooden barrel with metal hoops), 'collapsible_building' (stacked blocks that COLLAPSE), 'quadruped_animal' (horses/cattle anatomy), 'wheeled_carriage' (carts/wheelbarrows with spinning wheels). When the narration describes MOVEMENT/DESTRUCTION (tsunami, onda, inundaç, rebentou, torrente, derrubou casas, desabou, explodiu, arrastou) you MUST use shape 'liquid_wave' + 'collapsible_building' (physics-registered) — NEVER a static street with a flag! NEVER include props whose words are not in that shot's text (no flag/mallet/trophy/money filler)! "
         "v10.17 DIREÇÃO DE ESCALA: grupos de pessoas usam a array `crowds` por shot (InstancedMesh: 8–120 bonecos em 2 draw calls) em vez de multiplicar characters! "
         "Objetos grandes (navios, mansões, monumentos) e grupos (count >= 5) EXIGEM cameraMove ABERTO (wide_establishing, crane_up ou dolly_out) para tudo caber no quadro! "
         "You can spawn up to 3 characters per shot (e.g. `hero` + `npc` + `npc`) for official/crowd/soldier scenes. Output valid JSON only."
@@ -1777,6 +1862,13 @@ Return ONLY JSON:
     story_ctx = f"{script.get('youtube_title', '')} " + " ".join(s.get("text", "") for s in script.get("sentences", []))
     # v10.21: ano mínimo da história — pré-1650 = sem papel-moeda (moedas metálicas!)
     _story_min_year = min([int(y) for y in re.findall(r"\b(1\d{3}|20\d\d)\b", story_ctx)] or [9999])
+    # v10.22: cor da liquid_wave pelo CONTEXTO da história (consistência visual)
+    _story_low = story_ctx.lower()
+    _story_wave_color = (
+        "#3E1C00" if any(k in _story_low for k in _ACTION_BEER_WORDS)
+        else "#FF4500" if any(k in _story_low for k in _ACTION_LAVA_WORDS)
+        else "#1E90FF"
+    )
     for i, b in enumerate(beats):
         shots[i]["id"] = b["id"]
         shots[i]["startSec"] = b["startSec"]
@@ -1855,6 +1947,14 @@ Return ONLY JSON:
             or (p.get("type") in ("cash_bundle", "coin_stack", "gold_bar") and _MONEY_RE.search(_txt_low))
             or (p.get("type") in ("wooden_crate", "crate_stack") and _CRATE_RE.search(_txt_low))
         ]
+        # v10.22 (2): REGRA DE AÇÃO — onda + prédio derrubável em cenas de destruição
+        _ensure_action_scene(s, [0], _story_wave_color)
+        # v10.22 (2): props DESCONEXOS saem se a palavra não é literal no texto do shot
+        s["props"] = [
+            p for p in (s.get("props") or []) if not isinstance(p, dict)
+            or p.get("type") not in _DISCONNECT_RE
+            or _DISCONNECT_RE[p.get("type")].search(_txt_low)
+        ]
         if _story_min_year < 1650:
             for p in (s.get("props") or []):
                 if isinstance(p, dict) and p.get("type") == "cash_bundle":
@@ -1874,10 +1974,15 @@ Return ONLY JSON:
         # é omissão proibida: injeta prop nativo ou custom_3d da receita, em destaque
         _cov_state = [0]
         _ensure_noun_coverage(s, _cov_state)
-        # v10.21 (3): objeto-CHAVE (custom_3d com parts) AO LADO dos bonecos (x ±1.55,
-        # z 0.35), escala visível — NUNCA escondido atrás das pernas
+        # v10.21 (3) + v10.22: objeto-CHAVE AO LADO dos bonecos (x ±1.55, z 0.35),
+        # escala visível — NUNCA atrás das pernas. liquid_wave/collapsible_building
+        # têm coreografia PRÓPRIA (onda avança, prédio desaba) e ficam fora disso.
+        _HERO_ARCH = {"quadruped_animal", "wheeled_carriage", "giant_barrel"}
         for p in (s.get("props") or []):
-            if not isinstance(p, dict) or p.get("type") != "custom_3d" or not p.get("parts"):
+            if not isinstance(p, dict) or p.get("type") != "custom_3d":
+                continue
+            _is_hero = bool(p.get("parts")) or p.get("shape") in _HERO_ARCH
+            if not _is_hero:
                 continue
             pos = p.get("position") or [0.0, 0.0, 0.0]
             try:
@@ -1946,7 +2051,6 @@ Return ONLY JSON:
         if s.get("cameraMove") not in VALID_CAMERAS or s.get("cameraMove") == _prev_cam:
             _CAM_CYCLE = ("dolly_in", "wide_establishing", "orbit_left", "over_shoulder", "crane_up", "pan_right", "dolly_out", "orbit_right")
             s["cameraMove"] = next(c for c in _CAM_CYCLE if c != _prev_cam)
-        _prev_cam = s.get("cameraMove")
         n_people = sum(int(c.get("count") or 0) for c in (s.get("crowds") or []))
         # v10.19 item 4: planos ABERTOS para multidões/objetos grandes/cenografia densa;
         # personagens principais vão para os TERÇOS (centro livre para a ação citada)
@@ -1967,6 +2071,11 @@ Return ONLY JSON:
             for c in (s.get("crowds") or []):
                 if isinstance(c, dict) and c.get("formation") != "on_prop" and not c.get("anchorPropId"):
                     c["position"] = [0.0, 0.0, -3.3]
+        # v10.22 fix: _prev_cam só é atualizado no FIM do shot (depois das regras
+        # v10.18 E v10.19) — atualizar no meio fazia a regra de câmera aberta
+        # comparar com a câmera intermediária do PRÓPRIO shot e reescolher a
+        # câmera do shot anterior (repetição 7→8 na bateria Dilúvio)
+        _prev_cam = s.get("cameraMove")
 
     shots = _validate_and_fix_geometry(shots)
     # v10.8: equilíbrio de cenários — NENHUM ambiente pode dominar o vídeo (cap ~38%)

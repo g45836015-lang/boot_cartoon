@@ -147,6 +147,44 @@ def audit_script_drawable(script: Dict[str, Any], channel, llm, facts_text: str 
         return script
 
 
+def phonetic_tts_overrides(sentences: List[Dict[str, Any]], llm) -> Dict[int, str]:
+    """v10.22 (4): TRANSLITERAÇÃO FONÉTICA para o TTS — nomes próprios estrangeiros
+    ('São Giles' -> 'São Jái-les') vão SÓ no texto do edge-tts (pronúncia correta);
+    legendas/tela continuam com a GRAFIA CORRETA (SentenceWindow usa s["text"]).
+    Guard de sanidade: a variante só entra se o tamanho for parecido (respell de
+    nomes, não reescrita da frase). Nunca levanta."""
+    try:
+        lines = [f"{i + 1}. {str(s.get('text', ''))}" for i, s in enumerate(sentences)]
+        res = llm.chat_json(
+            "You are a phonetic transcription assistant for text-to-speech. Return valid JSON only.",
+            "For each sentence below, IF it contains foreign proper names (people, places, brands) that the "
+            "TTS voice would mispronounce, rewrite ONLY those names phonetically so they sound right "
+            "(e.g. 'Roald Amundsen' -> 'Ró-ald A-mún-sen'; 'São Giles' -> 'São Jái-les' style). Keep EVERYTHING "
+            "else identical: same words, same order, same punctuation. If a sentence has no foreign names, "
+            "return it unchanged.\nSentences:\n" + "\n".join(lines) +
+            '\nReturn ONLY JSON: {"tts": [{"idx": N, "text": "..."}]} (idx = line number).',
+            temperature=0.0,
+        )
+        out: Dict[int, str] = {}
+        for it in (res.get("tts") or [] if isinstance(res, dict) else []):
+            try:
+                idx = int(it.get("idx"))
+                new = str(it.get("text", "")).strip()
+                orig = str(sentences[idx - 1].get("text", "")).strip() if 1 <= idx <= len(sentences) else ""
+                if 1 <= idx <= len(sentences) and new and new != orig:
+                    # respell de NOMES não reescreve a frase: tamanho similar obrigatório
+                    if abs(len(new) - len(orig)) <= max(8, int(len(orig) * 0.25)):
+                        out[idx - 1] = new
+            except (TypeError, ValueError, KeyError):
+                continue
+        if out:
+            print(f"[tts] v10.22: {len(out)} frase(s) com nomes transliterados foneticamente (edge-tts) — grafia original nas legendas ✓")
+        return out
+    except Exception as exc:
+        print(f"[tts] transliteração fonética pulada (falha benigna): {type(exc).__name__}: {exc}")
+        return {}
+
+
 def audit_scene_plan_coverage(scene_plan: Dict[str, Any], llm) -> str:
     """Camada 2 — feedback dirigido (ou '') para re-coreografar antes do render. Nunca levanta."""
     try:

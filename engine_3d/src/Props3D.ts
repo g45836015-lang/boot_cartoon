@@ -244,6 +244,165 @@ export function buildCustomPartsMeshes(g: THREE.Group, parts: Custom3DPart[]): v
   }
 }
 
+// v10.22 item 1: ARQUÉTIPOS COMPOSTOS PARAMÉTRICOS — geradores bem proporcionados
+// (cor/escala parametrizáveis) que substituem primitivas soltas mal-formadas do LLM.
+export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage']);
+
+function buildLiquidWave(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  // Onda gigante que AVANÇA em direção à câmera durante o shot (tsunami/cerveja/lava)
+  const waveCol = spec.color || '#1E90FF';
+  const geo = new THREE.PlaneGeometry(4.6, 10.5, 26, 34);
+  const posAttr = geo.attributes.position as THREE.BufferAttribute;
+  const trig = typeof spec.triggerSec === 'number' ? spec.triggerSec : 0;
+  const dt = Math.max(0, shotTimeSec - trig);
+  const prog = Math.min(1, dt / 2.8);
+  const t = shotTimeSec * 1.0;
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i); // vira -z após a rotação
+    const h =
+      0.62 +
+      0.3 * Math.sin(x * 1.25 + t * 3.6) * Math.cos(y * 0.85 - t * 2.3) +
+      0.13 * Math.sin(x * 3.1 + y * 2.0 + t * 5.2);
+    posAttr.setZ(i, h);
+  }
+  posAttr.needsUpdate = true;
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({ color: waveCol, roughness: 0.22, metalness: 0.12, emissive: waveCol, emissiveIntensity: 0.14 })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, 0.18, -8.6 + 7.8 * prog);
+  mesh.receiveShadow = true;
+  g.add(mesh);
+}
+
+function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec): void {
+  // Tonel de madeira abaulado com cintas metálicas — altura 2.7m * scale (2.5–4m reais)
+  const wood = spec.color || '#8a6a48';
+  const woodMat = new THREE.MeshStandardMaterial({ color: wood, roughness: 0.72 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.4, metalness: 0.7 });
+  const segs: Array<[number, number, number]> = [
+    [0.74, 0.85, 0.42],
+    [0.95, 1.0, 1.27],
+    [0.74, 0.85, 2.12],
+  ];
+  for (const [r, h, y] of segs) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.97, r, h, 20), woodMat);
+    seg.position.y = y;
+    seg.castShadow = true;
+    g.add(seg);
+  }
+  for (const [r, y] of [[0.78, 0.42], [0.99, 1.27], [0.78, 2.12]] as Array<[number, number]>) {
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(r, 0.045, 8, 24), darkMat);
+    hoop.rotation.x = Math.PI / 2;
+    hoop.position.y = y;
+    g.add(hoop);
+  }
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 20), new THREE.MeshStandardMaterial({ color: '#5b3d23', roughness: 0.8 }));
+  cap.position.y = 2.55;
+  g.add(cap);
+  const bung = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 10), darkMat);
+  bung.position.set(0.3, 2.6, 0.12);
+  g.add(bung);
+}
+
+function buildCollapsibleBuilding(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  // Prédio empilhado em blocos: DESABA de forma determinística (sincronizado com a onda)
+  const wall = spec.color || '#c9a87c';
+  const wallMat = new THREE.MeshStandardMaterial({ color: wall, roughness: 0.75 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#8a4a3a', roughness: 0.7 });
+  const trig = typeof spec.triggerSec === 'number' ? spec.triggerSec : 0;
+  const dt = Math.max(0, shotTimeSec - trig);
+  const blocks: Array<[number, number, number, number]> = [
+    // [w, h, d, yBase]
+    [1.5, 0.62, 1.3, 0.31],
+    [1.28, 0.55, 1.1, 0.9],
+    [1.0, 0.5, 0.9, 1.43],
+  ];
+  blocks.forEach(([w, h, d, y0], i) => {
+    const delay = 0.45 + i * 0.28;
+    const fall = Math.max(0, dt - delay);
+    const sink = Math.min(1.1, 2.6 * fall * fall);
+    const tilt = Math.min(0.55, fall * 0.8) * (i % 2 === 0 ? 1 : -1);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+    b.position.set(0, Math.max(h * 0.28, y0 - sink), 0);
+    b.rotation.z = tilt;
+    b.castShadow = true;
+    g.add(b);
+  });
+  const roofFall = Math.max(0, dt - (0.45 + 3 * 0.28));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.8, 0.55, 4), roofMat);
+  roof.position.set(Math.min(0.5, roofFall * 0.5), Math.max(0.25, 1.96 - Math.min(1.6, 2.8 * roofFall * roofFall)), 0);
+  roof.rotation.z = Math.min(0.8, roofFall * 0.9);
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  g.add(roof);
+}
+
+function buildQuadrupedAnimal(g: THREE.Group, spec: ScenePropSpec): void {
+  // Anatomia estilizada parametrizada por cor (cavalo, gado, anta...) — proporção real
+  const bodyCol = spec.color || '#7a5230';
+  const dark = new THREE.Color(bodyCol).multiplyScalar(0.72).getStyle();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.66 });
+  const legMat = new THREE.MeshStandardMaterial({ color: dark, roughness: 0.68 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 9), bodyMat);
+  body.scale.set(1.0, 0.52, 0.5);
+  body.position.y = 0.86;
+  body.castShadow = true;
+  g.add(body);
+  for (const [lx, lz] of [[0.3, 0.14], [0.3, -0.14], [-0.28, 0.14], [-0.28, -0.14]] as Array<[number, number]>) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.58, 8), legMat);
+    leg.position.set(lx, 0.29, lz);
+    g.add(leg);
+  }
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.115, 0.5, 8), bodyMat);
+  neck.position.set(0.52, 1.12, 0);
+  neck.rotation.z = -0.7;
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.15), bodyMat);
+  head.position.set(0.76, 1.33, 0);
+  g.add(head);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.36, 6), legMat);
+  tail.position.set(-0.64, 1.02, 0);
+  tail.rotation.z = 0.7;
+  g.add(tail);
+}
+
+function buildWheeledCarriage(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  // Chassi com RODAS QUE GIRAM — serve para canhão, carroça, carrinho de mão, vagão
+  const bodyCol = spec.color || '#8a6a48';
+  const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.7 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.45, metalness: 0.55 });
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.62), bodyMat);
+  chassis.position.y = 0.5;
+  chassis.castShadow = true;
+  g.add(chassis);
+  const load = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.55), bodyMat);
+  load.position.set(-0.06, 0.78, 0);
+  load.rotation.z = 0.12;
+  load.castShadow = true;
+  g.add(load);
+  for (const wz of [0.3, -0.3]) {
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.085, 8, 16), darkMat);
+    wheel.position.set(0.38, 0.3, wz);
+    wheel.rotation.y = Math.PI / 2;
+    wheel.rotation.x = shotTimeSec * 2.4; // RODAS GIRANDO durante o shot
+    g.add(wheel);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 10), darkMat);
+    hub.position.set(0.38, 0.3, wz);
+    hub.rotation.z = Math.PI / 2;
+    g.add(hub);
+  }
+  for (const hz of [0.17, -0.17]) {
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8), bodyMat);
+    handle.position.set(-0.72, 0.56, hz);
+    handle.rotation.z = -0.2;
+    g.add(handle);
+  }
+}
+
 export function buildSceneProp(
   spec: ScenePropSpec,
   shotTimeSec: number,
@@ -431,6 +590,27 @@ export function buildSceneProp(
     // Dá identidade visual própria a cada história (urna do Haji Ali, obelisco,
     // placa com nome) sem virar 'mais do mesmo' do catálogo genérico.
     case 'custom_3d': {
+      // v10.22 item 1: ARQUÉTIPOS COMPOSTOS (liquid_wave/giant_barrel/collapsible_
+      // building/quadruped_animal/wheeled_carriage) — bem proporcionados e animados,
+      // parametrizados por cor/escala; ANTES das primitivas soltas do LLM.
+      if (spec.shape && ARCHETYPE_SHAPES.has(spec.shape)) {
+        if (spec.shape === 'liquid_wave') buildLiquidWave(g, spec, shotTimeSec);
+        else if (spec.shape === 'giant_barrel') buildGiantBarrel(g, spec);
+        else if (spec.shape === 'collapsible_building') buildCollapsibleBuilding(g, spec, shotTimeSec);
+        else if (spec.shape === 'quadruped_animal') buildQuadrupedAnimal(g, spec);
+        else buildWheeledCarriage(g, spec, shotTimeSec);
+        if (spec.label) {
+          const lblTex = makeLabelTexture(spec.label);
+          const sign = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.5, 0.13),
+            new THREE.MeshBasicMaterial({ map: lblTex, transparent: false })
+          );
+          sign.position.set(0, 0.12, 0.34);
+          g.add(sign);
+        }
+        sc = Math.min(1.8, Math.max(0.6, spec.scale ?? 1));
+        break;
+      }
       // v10.19 item 2: composição por PRIMITIVAS (`parts`) — o objeto real da
       // história vira geometry leve articulada; placa opcional com etiqueta.
       if (spec.parts && spec.parts.length > 0) {

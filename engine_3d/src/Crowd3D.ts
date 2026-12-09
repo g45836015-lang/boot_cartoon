@@ -68,13 +68,13 @@ export function buildCrowd3D(
 
   const theme = THEMES[crowd.theme || 'civilians'] || THEMES.civilians;
   const n = Math.max(4, Math.min(120, Math.round(crowd.count || 12)));
-  // v10.20 (2): escala base 1.0 = MESMA ALTURA dos protagonistas (~1.3-1.5 unidades);
-  // acabou a multidão "do tamanho do joelho"
-  const bodyGeo = new THREE.CapsuleGeometry(0.19, 0.5, 4, 10);
-  const headGeo = new THREE.SphereGeometry(theme.animal ? 0.15 : 0.175, 10, 8);
-  const hairGeo = new THREE.SphereGeometry(0.178, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.52);
-  const eyeGeo = new THREE.SphereGeometry(0.028, 6, 5);
-  const beakGeo = new THREE.ConeGeometry(0.05, 0.15, 6);
+  // v10.22 (3): ALTURA DOS PROTAGONISTAS (~1.75m) — corpo cápsula 1.4m (0..1.4) +
+  // cabeça r 0.185 no topo (centro 1.58): multidão deixa de parecer anão
+  const bodyGeo = new THREE.CapsuleGeometry(0.21, 0.98, 4, 10);
+  const headGeo = new THREE.SphereGeometry(theme.animal ? 0.155 : 0.185, 10, 8);
+  const hairGeo = new THREE.SphereGeometry(0.188, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  const eyeGeo = new THREE.SphereGeometry(0.03, 6, 5);
+  const beakGeo = new THREE.ConeGeometry(0.052, 0.16, 6);
 
   const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.55 }), n);
   const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), n);
@@ -117,8 +117,8 @@ export function buildCrowd3D(
     const r1 = hash(i);
     const r2 = hash(i + 99);
     if (crowd.formation === 'line') {
-      x = (i % 8 - 3.5) * 0.5 + (r1 - 0.5) * 0.08;
-      z = -Math.floor(i / 8) * 0.56 + (r2 - 0.5) * 0.08;
+      x = (i % 8 - 3.5) * 0.55 + (r1 - 0.5) * 0.08;
+      z = -0.15 - Math.floor(i / 8) * 0.75 + (r2 - 0.5) * 0.08;
     } else if (crowd.formation === 'circle') {
       const ang = (i / n) * Math.PI * 2;
       const rad = 1.8 + (r1 - 0.5) * 0.2;
@@ -128,24 +128,25 @@ export function buildCrowd3D(
       x = (i % 6 - 2.5) * 0.3 + (r1 - 0.5) * 0.06;
       z = -Math.floor(i / 6) * 0.34 + (r2 - 0.5) * 0.06;
     } else {
-      // 'crowd': dispersão orgânica em espiral de ângulo áureo
+      // v10.22 (3): PROFUNDIDADE REAL — espalhados do z=-3.5 até z=-10 em faixas
+      // (x alarga com a distância, dispersão orgânica de fração áurea)
+      const depth = (i * 0.618034) % 1;
       const ang = i * 2.399963;
-      const rad = 2.0 * Math.sqrt((i + 0.5) / n);
-      x = Math.cos(ang) * rad + (r1 - 0.5) * 0.18;
-      z = Math.sin(ang) * rad + (r2 - 0.5) * 0.18;
+      x = Math.sin(ang) * (1.7 + 4.6 * depth) + (r1 - 0.5) * 0.5;
+      z = -0.1 - 6.5 * depth + (r2 - 0.5) * 0.5;
     }
-    const s = 1.0 + hash(i + 7) * 0.25;
+    const s = 1.0 + hash(i + 7) * 0.14;
     const bob = Math.sin(shotTimeSec * 4 + i * 1.37) * 0.04;
     const cheer = i % 3 === 0 ? Math.max(0, Math.sin(shotTimeSec * 3 + i * 2.1)) * 0.16 : 0;
     const y = baseY + bob + cheer;
     q.setFromAxisAngle(up, hash(i + 13) * Math.PI * 2);
-    pos.set(x, y + 0.52 * s, z);
+    pos.set(x, y + 0.7 * s, z);
     scl.set(s, s, s);
     m.compose(pos, q, scl);
     bodies.setMatrixAt(i, m);
     color.set(theme.shirts[i % theme.shirts.length]);
     bodies.setColorAt(i, color);
-    const headY = y + (theme.animal ? 1.12 : 1.05) * s;
+    const headY = y + (theme.animal ? 1.5 : 1.58) * s;
     pos.set(x, headY, z);
     m.compose(pos, q, scl);
     heads.setMatrixAt(i, m);
@@ -153,20 +154,20 @@ export function buildCrowd3D(
     heads.setColorAt(i, color);
     if (theme.animal) {
       // bico no eixo frontal da cabeça
-      off.set(0, -0.006, 0.165).applyQuaternion(q).multiplyScalar(s);
+      off.set(0, -0.006, 0.175).applyQuaternion(q).multiplyScalar(s);
       pos.set(x + off.x, headY + off.y, z + off.z);
       m.compose(pos, q, scl);
       caps.setMatrixAt(i, m);
     } else {
       // cabelo (casca superior) + 2 olhos
-      off.set(0, 0.036, -0.016).applyQuaternion(q).multiplyScalar(s);
+      off.set(0, 0.038, -0.017).applyQuaternion(q).multiplyScalar(s);
       pos.set(x + off.x, headY + off.y, z + off.z);
       m.compose(pos, q, scl);
       caps.setMatrixAt(i, m);
       color.set(theme.hair[i % theme.hair.length]);
       caps.setColorAt(i, color);
       for (const ex of [-1, 1]) {
-        off.set(0.062 * ex, 0.032, 0.148).applyQuaternion(q).multiplyScalar(s);
+        off.set(0.066 * ex, 0.034, 0.156).applyQuaternion(q).multiplyScalar(s);
         pos.set(x + off.x, headY + off.y, z + off.z);
         m.compose(pos, q, scl);
         eyes.setMatrixAt(eyeIdx++, m);
