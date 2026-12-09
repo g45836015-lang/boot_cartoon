@@ -134,12 +134,69 @@ export interface CharacterPoseInShot {
 export type CrowdFormation = 'crowd' | 'line' | 'circle' | 'on_prop';
 
 // v10.17: multidão/grupo leve — desenhado com InstancedMesh (2 draw calls para N bonecos)
+// v10.19: `theme` dá IDENTIDADE à multidão (paleta temática + rostos, fim dos "pinos neon")
 export interface CrowdSpec {
   count: number;
   formation: CrowdFormation;
   position?: [number, number, number];
   anchorPropId?: string;
   triggerSec?: number;
+  theme?: 'civilians' | 'military' | 'students' | 'workers' | 'animals';
+}
+
+// v10.19: MUNDO 100% DINÂMICO — substitui os 16 cenários fixos de Environments3D.
+// O LLM/pipeline descreve atmosfera + chão + cenografia do perímetro por shot.
+export interface WorldAtmosphere {
+  skyColor: string;
+  fogColor: string;
+  fogDensity: number;
+  ambientColor: string;
+  directionalColor: string;
+  isIndoor: boolean;
+}
+
+export type WorldGroundPattern =
+  | 'rail_tracks'
+  | 'crop_rows'
+  | 'water_waves'
+  | 'sand_dunes'
+  | 'asphalt_road'
+  | 'wood_planks'
+  | 'stone_floor'
+  | 'plain';
+
+export interface WorldGround {
+  surfaceType: string;
+  primaryColor: string;
+  secondaryColor: string;
+  pattern: WorldGroundPattern;
+}
+
+export type ScatterShapeType =
+  | 'wheat_stalk'
+  | 'pine_tree'
+  | 'deciduous_tree'
+  | 'rock_formation'
+  | 'mountain_peak'
+  | 'wooden_fence'
+  | 'building_block'
+  | 'ocean_wave'
+  | 'street_lamp';
+
+export interface ScatterItem {
+  shapeType: ScatterShapeType;
+  color: string;
+  secondaryColor: string;
+  count: number;
+  minScale: number;
+  maxScale: number;
+  distribution: 'horizon_ring' | 'both_sides' | 'grid_rows';
+}
+
+export interface WorldSpec {
+  atmosphere: WorldAtmosphere;
+  ground: WorldGround;
+  perimeterScatter: ScatterItem[];
 }
 
 export interface ScenePropSpec {
@@ -198,6 +255,20 @@ export interface ScenePropSpec {
   triggerSec?: number;
   color?: string;
   label?: string;
+  // v10.19: objeto de domínio composto por PRIMITIVAS (canhão, trem, emu, avião...)
+  shape?: string;
+  finish?: string;
+  parts?: Custom3DPart[];
+}
+
+// v10.19: uma primitiva de um `custom_3d` — qualquer objeto real vira composição leve
+export interface Custom3DPart {
+  shape: 'box' | 'cylinder' | 'sphere' | 'cone' | 'torus';
+  size: [number, number, number];
+  pos: [number, number, number];
+  rot?: [number, number, number];
+  color: string;
+  metal?: boolean;
 }
 
 export interface InfoPropSpec {
@@ -218,6 +289,8 @@ export interface ShotSpec {
   // v10.17 item 3: multidões leves via InstancedMesh (1 draw call por mesh)
   crowds?: CrowdSpec[];
   environment: EnvironmentType;
+  // v10.19: mundo DINÂMICO por shot (céu/chão/perímetro) — substitui o cenário fixo
+  worldSpec?: WorldSpec;
   lightingMood?: 'warm_studio' | 'dramatic_vault' | 'sunny_plaza' | 'cool_night';
   cameraMove: CameraMoveType;
   cameraTarget: [number, number, number];

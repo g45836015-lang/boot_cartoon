@@ -9,7 +9,7 @@ import {
   clearHeldProps,
   RiggedCharacter,
 } from './Character3D';
-import { buildEnvironment } from './Environments3D';
+import { buildDynamicWorld3D, mapEnvironmentToWorld } from './DynamicWorld3D';
 import {
   resolveCharacterPositions,
   ShotPhysicsBake,
@@ -19,7 +19,24 @@ import { buildInfoProp3D, buildSceneProp } from './Props3D';
 import { buildCrowd3D } from './Crowd3D';
 import { CameraMoveType, ScenePlan, ShotSpec } from './types';
 
+// v10.19 item 4: `spread` ABRE o enquadramento — multidões, objetos grandes e
+// cenografia densa afastam a câmera e elevam o horizonte (o ambiente e a ação
+// citados pela narração são os protagonistas, não um close nos bonecos)
 function computeCameraPosition(
+  move: CameraMoveType,
+  target: [number, number, number],
+  p: number,
+  startOverride?: [number, number, number],
+  endOverride?: [number, number, number],
+  spread = 1
+): [number, number, number] {
+  const raw = computeCameraBase(move, target, p, startOverride, endOverride);
+  if (spread === 1 || (startOverride && endOverride)) return raw;
+  const tz = target[2];
+  return [raw[0], raw[1] + (spread - 1) * 1.2, tz + (raw[2] - tz) * spread];
+}
+
+function computeCameraBase(
   move: CameraMoveType,
   target: [number, number, number],
   p: number,
@@ -95,12 +112,19 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     return m;
   }, [plan.charactersCatalog]);
 
-  const envCache = useMemo(() => {
-    const cache = new Map<string, ReturnType<typeof buildEnvironment>>();
+  // v10.19: cache de MUNDOS dinâmicos — worldSpec por shot; planos antigos caem
+  // no mapeamento determinístico do ambiente legado (compatibilidade total)
+  const worldCache = useMemo(() => {
+    const cache = new Map<string, ReturnType<typeof buildDynamicWorld3D>>();
     for (const s of plan.shots) {
-      const key = `${s.environment}_${s.lightingMood || 'warm_studio'}`;
+      const key = `w${s.id}_${s.lightingMood || 'warm_studio'}`;
       if (!cache.has(key)) {
-        cache.set(key, buildEnvironment(s.environment, s.lightingMood || 'warm_studio'));
+        cache.set(
+          key,
+          s.worldSpec
+            ? buildDynamicWorld3D(s.worldSpec)
+            : buildDynamicWorld3D(mapEnvironmentToWorld(s.environment, s.lightingMood))
+        );
       }
     }
     return cache;
@@ -152,8 +176,11 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     if (!renderer) return;
 
     const scene = new THREE.Scene();
-    const envKey = `${activeShot.environment}_${activeShot.lightingMood || 'warm_studio'}`;
-    const env = envCache.get(envKey) || buildEnvironment(activeShot.environment, activeShot.lightingMood || 'warm_studio');
+    // v10.19 item 1: MUNDO DINÂMICO — céu, chão procedural e perímetro vêm do worldSpec
+    const worldKey = `w${activeShot.id}_${activeShot.lightingMood || 'warm_studio'}`;
+    const env =
+      worldCache.get(worldKey) ||
+      buildDynamicWorld3D(activeShot.worldSpec || mapEnvironmentToWorld(activeShot.environment, activeShot.lightingMood));
 
     scene.background = new THREE.Color(env.bgColor);
     scene.fog = new THREE.FogExp2(env.fogColor, env.fogDensity);
@@ -163,11 +190,12 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     }
     scene.add(env.group);
 
-    // Iluminação 3-pontos estilo animação/estúdio (Key + Fill + Rim de recorte)
-    const hemi = new THREE.HemisphereLight('#fffaf0', '#334155', 0.92);
+    // Iluminação 3-pontos TINTADA pela atmosfera do mundo (Key + Fill + Rim de recorte)
+    const atm = activeShot.worldSpec?.atmosphere;
+    const hemi = new THREE.HemisphereLight(atm?.ambientColor || '#fffaf0', '#334155', 0.92);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight('#fff5e6', 1.75);
+    const keyLight = new THREE.DirectionalLight(atm?.directionalColor || '#fff5e6', 1.75);
     keyLight.position.set(5.2, 8.5, 5.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(512, 512);
@@ -315,11 +343,12 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     }
 
     // Partículas atmosféricas sutis (poeira dourada/brilho ambiental 3D)
-    const isOutdoor =
-      activeShot.environment === 'street_plaza' ||
-      activeShot.environment === 'market_square' ||
-      activeShot.environment === 'mansion_exterior' ||
-      activeShot.environment === 'ocean_harbor';
+    const isOutdoor = atm
+      ? !atm.isIndoor
+      : activeShot.environment === 'street_plaza' ||
+        activeShot.environment === 'market_square' ||
+        activeShot.environment === 'mansion_exterior' ||
+        activeShot.environment === 'ocean_harbor';
     const moteGeo = new THREE.SphereGeometry(0.022, 6, 6);
     const moteMat = new THREE.MeshBasicMaterial({
       color: isOutdoor ? '#ffffff' : '#fef08a',
@@ -339,12 +368,20 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
 
     // Câmera 9:16 vertical em movimento contínuo (Regra 6)
     const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 60);
+    // v10.19 item 4: planos ABERTOS automáticos — multidões, objetos grandes
+    // (scale >= 1.5) e cenografia densa abrem a câmera; centro livre para a ação
+    const bigPropScale = Math.max(1, ...(activeShot.props || []).map((p) => p.scale ?? 1));
+    const scatterN = (activeShot.worldSpec?.perimeterScatter || []).reduce((a, b) => a + (b.count || 0), 0);
+    const crowdN = (activeShot.crowds || []).reduce((a, c) => a + (c.count || 0), 0);
+    const openFraming = crowdN > 0 || bigPropScale >= 1.5 || scatterN >= 24;
+    const spread = !openFraming ? 1 : bigPropScale >= 1.8 || scatterN >= 44 || crowdN >= 40 ? 1.45 : 1.28;
     const camPos = computeCameraPosition(
       activeShot.cameraMove,
       activeShot.cameraTarget,
       camProg,
       activeShot.cameraStartPos,
-      activeShot.cameraEndPos
+      activeShot.cameraEndPos,
+      spread
     );
     camera.position.set(...camPos);
     // v10.16 item 1: handheld orgânico sutil (sin/cos em frequências incongruentes) —
@@ -372,7 +409,7 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
     camera.lookAt(look);
 
     renderer.render(scene, camera);
-  }, [activeShot, charMap, envCache, fps, height, physicsCache, plan.charactersCatalog, plan.wordTimings, timeSec, width]);
+  }, [activeShot, charMap, fps, height, physicsCache, plan.charactersCatalog, plan.wordTimings, timeSec, width, worldCache]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>

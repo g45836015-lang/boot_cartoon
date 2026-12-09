@@ -1,7 +1,7 @@
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from config import VIDEO_SPECS, Channel3DConfig
 from src.llm_client import LLMClient
@@ -458,7 +458,12 @@ def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[s
                 probs.append(f"shot {sid}: multidão com count não numérico")
     if shots:
         from collections import Counter
-        cnt = Counter(p.get("type") for s in shots for p in (s.get("props") or []))
+        # v10.19: objetos de DOMÍNIO (custom_3d com `parts` ou etiqueta citada) SÃO a
+        # história — reaparecer não é monotonia; só props genéricos repetidos são flag
+        cnt = Counter(
+            p.get("type") for s in shots for p in (s.get("props") or [])
+            if not (p.get("type") == "custom_3d" and (p.get("parts") or (p.get("label") and str(p.get("label")).lower()[:5] in str(s.get("narrationText", "")).lower())))
+        )
         for t, n in cnt.items():
             if n > max(3, int(len(shots) * 0.3)):
                 probs.append(f"prop '{t}' em {n}/{len(shots)} shots (monotonia)")
@@ -479,25 +484,306 @@ def structural_lint(scene_plan: Dict[str, Any], total_duration: float) -> List[s
     return probs
 
 
+def _sanitize_parts(parts: Any) -> List[Dict[str, Any]]:
+    """v10.19: valida as primitivas de um custom_3d — números em faixa segura,
+    cores hex válidas, máx 10 partes. LLM improvável quebra o render."""
+    if not isinstance(parts, list):
+        return []
+
+    def _num(v: Any, lo: float, hi: float, dflt: float) -> float:
+        try:
+            return max(lo, min(hi, float(v)))
+        except (TypeError, ValueError):
+            return dflt
+
+    def _col(v: Any) -> str:
+        s = str(v or "").strip()
+        return s if re.fullmatch(r"#[0-9a-fA-F]{3,8}", s) else "#6b7280"
+
+    out: List[Dict[str, Any]] = []
+    for p in parts[:10]:
+        if not isinstance(p, dict):
+            continue
+        shape = str(p.get("shape") or "box").lower()
+        if shape not in ("box", "cylinder", "sphere", "cone", "torus"):
+            shape = "box"
+        size = p.get("size") or [0.3, 0.3, 0.3]
+        pos = p.get("pos") or [0.0, 0.3, 0.0]
+        rot = p.get("rot") or [0.0, 0.0, 0.0]
+        out.append({
+            "shape": shape,
+            "size": [_num(size[i] if len(size) > i else 0.3, 0.02, 3.5, 0.3) for i in range(3)],
+            "pos": [_num(pos[i] if len(pos) > i else 0.0, -2.5, 2.5, 0.0) for i in range(3)],
+            "rot": [_num(rot[i] if len(rot) > i else 0.0, -3.3, 3.3, 0.0) for i in range(3)],
+            "color": _col(p.get("color")),
+            "metal": bool(p.get("metal")),
+        })
+    return out
+
+
 def _cap_custom_hero(shots: List[Dict[str, Any]], max_hero: int = 3) -> None:
-    """v10.17.1: teto GLOBAL do custom_3d (objeto-herói) — máximo `max_hero` por vídeo.
-    Roteirista que spamma 22/22 (run 48123242980) é aparado aqui: mantém os shots onde
-    a fala cita a etiqueta do objeto; senão os primeiros."""
-    custom_idx = [i for i, s in enumerate(shots) for p in (s.get("props") or []) if p.get("type") == "custom_3d"]
-    if len(custom_idx) <= max_hero:
-        return
-    labels = set()
-    for s in shots:
+    """v10.19: objetos de DOMÍNIO (com `parts` ou etiqueta citada na fala) são a estrela
+    do shot e ficam ISENTOS do teto decorativo; só os custom_3d não citados são aparados
+    (max_hero). Teto absoluto de segurança: 8 por vídeo (run 48123242980 spamou 22/22)."""
+    entries: List[Tuple[int, int, Dict[str, Any]]] = []
+    for i, s in enumerate(shots):
+        txt = str(s.get("narrationText", "")).lower()
         for p in (s.get("props") or []):
-            if p.get("type") == "custom_3d" and p.get("label"):
-                labels.add(str(p["label"]).lower()[:5])
-    ranked = []
-    for i in custom_idx:
-        txt = str(shots[i].get("narrationText", "")).lower()
-        ranked.append((0 if any(l and l in txt for l in labels) else 1, i))
-    drop = {i for _, i in sorted(ranked)[max_hero:]}
-    for i in drop:
-        shots[i]["props"] = [p for p in (shots[i].get("props") or []) if p.get("type") != "custom_3d"]
+            if p.get("type") != "custom_3d":
+                continue
+            cited = bool(p.get("label")) and str(p.get("label")).lower()[:5] in txt
+            domain = bool(p.get("parts")) or cited
+            entries.append((0 if domain else 1, i, p))
+    domain_e = [e for e in entries if e[0] == 0]
+    plain_e = [e for e in entries if e[0] == 1]
+    drop: List[Tuple[int, int, Dict[str, Any]]] = []
+    if len(domain_e) > 8:
+        drop.extend(domain_e[8:])
+    if len(plain_e) > max_hero:
+        drop.extend(plain_e[max_hero:])
+    for _, i, p in drop:
+        pr = shots[i].get("props") or []
+        if p in pr:
+            pr.remove(p)
+
+
+# v10.19 item 2: RECEITAS de objetos de domínio — se a fala cita um objeto/veículo/animal
+# que NÃO tem case nativo no Props3D (trem, vagão, avião, emu, moinho), o objeto aparece
+# MESMO SE o LLM falhar: custom_3d com primitivas leves, em destaque no chão.
+_DOMAIN_RECIPES: Dict[str, Dict[str, Any]] = {
+    r"\b(trem|locomotiva|train|locomotive)\b": {
+        "scale": 1.4,
+        "parts": [
+            {"shape": "box", "size": [1.55, 0.52, 0.52], "pos": [0.0, 0.55, 0.0], "color": "#8f3b2e"},
+            {"shape": "box", "size": [0.5, 0.44, 0.48], "pos": [-0.5, 1.0, 0.0], "color": "#6d2f26"},
+            {"shape": "cylinder", "size": [0.09, 0.11, 0.4], "pos": [0.55, 1.1, 0.0], "color": "#2f333b", "metal": True},
+            {"shape": "cylinder", "size": [0.17, 0.17, 0.09], "pos": [0.52, 0.18, 0.3], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+            {"shape": "cylinder", "size": [0.17, 0.17, 0.09], "pos": [0.52, 0.18, -0.3], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+            {"shape": "cylinder", "size": [0.15, 0.15, 0.09], "pos": [-0.12, 0.18, 0.3], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+            {"shape": "cylinder", "size": [0.15, 0.15, 0.09], "pos": [-0.12, 0.18, -0.3], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+            {"shape": "cone", "size": [0.3, 0.34, 0.3], "pos": [0.95, 0.26, 0.0], "rot": [0.0, 0.0, -1.5708], "color": "#3b4148"},
+        ],
+    },
+    r"\b(vagão|vagao|wagon|carriage)\b": {
+        "scale": 1.3,
+        "parts": [
+            {"shape": "box", "size": [1.15, 0.6, 0.52], "pos": [0.0, 0.55, 0.0], "color": "#7a5230"},
+            {"shape": "box", "size": [1.17, 0.07, 0.54], "pos": [0.0, 0.88, 0.0], "color": "#5b3d23"},
+            {"shape": "cylinder", "size": [0.15, 0.15, 0.08], "pos": [0.38, 0.16, 0.29], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+            {"shape": "cylinder", "size": [0.15, 0.15, 0.08], "pos": [0.38, 0.16, -0.29], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+            {"shape": "cylinder", "size": [0.15, 0.15, 0.08], "pos": [-0.38, 0.16, 0.29], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+            {"shape": "cylinder", "size": [0.15, 0.15, 0.08], "pos": [-0.38, 0.16, -0.29], "rot": [0.0, 0.0, 1.5708], "color": "#1d2126", "metal": True},
+        ],
+    },
+    r"\b(avião|aviao|plane|airplane|aeroplano)\b": {
+        "scale": 1.35,
+        "parts": [
+            {"shape": "cylinder", "size": [0.16, 0.16, 1.3], "pos": [0.0, 0.62, 0.0], "rot": [0.0, 0.0, 1.5708], "color": "#4a6b8f", "metal": True},
+            {"shape": "cone", "size": [0.16, 0.34, 0.16], "pos": [0.8, 0.62, 0.0], "rot": [0.0, 0.0, -1.5708], "color": "#d94848"},
+            {"shape": "box", "size": [0.3, 0.05, 1.35], "pos": [-0.05, 0.68, 0.0], "color": "#5d7ba0"},
+            {"shape": "box", "size": [0.16, 0.05, 0.5], "pos": [-0.58, 0.72, 0.0], "color": "#5d7ba0"},
+            {"shape": "box", "size": [0.16, 0.34, 0.05], "pos": [-0.58, 0.86, 0.0], "color": "#d94848"},
+            {"shape": "torus", "size": [0.16, 0.035, 0.16], "pos": [1.0, 0.62, 0.0], "rot": [0.0, 0.0, 1.5708], "color": "#2f333b", "metal": True},
+            {"shape": "cylinder", "size": [0.05, 0.05, 0.42], "pos": [-0.1, 0.22, 0.16], "color": "#1d2126", "metal": True},
+            {"shape": "cylinder", "size": [0.05, 0.05, 0.42], "pos": [-0.1, 0.22, -0.16], "color": "#1d2126", "metal": True},
+        ],
+    },
+    r"\bemu\b|\bemus\b|\bema\b|\bemas\b|avestruz|ostrich": {
+        "scale": 1.15,
+        "parts": [
+            {"shape": "sphere", "size": [0.3, 0.34, 0.26], "pos": [0.0, 0.62, 0.0], "color": "#8a6d4b"},
+            {"shape": "cylinder", "size": [0.05, 0.06, 0.52], "pos": [0.14, 1.02, 0.0], "rot": [0.0, 0.0, 0.35], "color": "#96805f"},
+            {"shape": "sphere", "size": [0.09, 0.09, 0.09], "pos": [0.24, 1.28, 0.0], "color": "#7a6650"},
+            {"shape": "cone", "size": [0.045, 0.16, 0.045], "pos": [0.33, 1.27, 0.0], "rot": [0.0, 0.0, -1.5708], "color": "#e8973f"},
+            {"shape": "cylinder", "size": [0.035, 0.04, 0.48], "pos": [-0.08, 0.25, 0.07], "color": "#6e6259"},
+            {"shape": "cylinder", "size": [0.035, 0.04, 0.48], "pos": [0.06, 0.25, -0.07], "color": "#6e6259"},
+        ],
+    },
+    r"\b(moinho|windmill|mill)\b": {
+        "scale": 1.5,
+        "parts": [
+            {"shape": "cone", "size": [0.4, 1.9, 0.4], "pos": [0.0, 0.95, 0.0], "color": "#b08e68"},
+            {"shape": "sphere", "size": [0.09, 0.09, 0.09], "pos": [0.0, 2.15, 0.32], "color": "#3b4148", "metal": True},
+            {"shape": "box", "size": [0.11, 1.3, 0.05], "pos": [0.0, 2.83, 0.32], "color": "#e2d6c3"},
+            {"shape": "box", "size": [0.11, 1.3, 0.05], "pos": [-0.65, 2.15, 0.32], "rot": [0.0, 0.0, 1.5708], "color": "#e2d6c3"},
+            {"shape": "box", "size": [0.11, 1.3, 0.05], "pos": [0.0, 1.47, 0.32], "color": "#e2d6c3"},
+            {"shape": "box", "size": [0.11, 1.3, 0.05], "pos": [0.65, 2.15, 0.32], "rot": [0.0, 0.0, 1.5708], "color": "#e2d6c3"},
+            {"shape": "box", "size": [0.5, 0.3, 0.4], "pos": [0.0, 0.15, 0.0], "color": "#6d5138"},
+        ],
+    },
+}
+
+
+# v10.19 item 3: IDENTIDADE DA MULTIDÃO — tema detectado pela fala (soldados -> militar,
+# emus/animais -> animais, estudantes -> estudantes; padrão: civis neutros)
+def _crowd_theme(txt: str) -> str:
+    if re.search(r"\b(emu|emus|ema|emas|avestruz|aves|animais|cangurus|kangaroos|ostriches|ostrich|birds?)\b", txt):
+        return "animals"
+    if re.search(r"\b(soldados|soldiers|exército|exercito|tropas|tripulação|tripulacao|crew|marinheiros)\b", txt):
+        return "military"
+    if re.search(r"\b(estudantes|alunos|alunas|students|crianças|criancas|children)\b", txt):
+        return "students"
+    if re.search(r"\b(trabalhadores|operários|operarios|workers|funcionários|employees)\b", txt):
+        return "workers"
+    return "civilians"
+
+
+def _build_world_spec(s: Dict[str, Any]) -> Dict[str, Any]:
+    """v10.19 item 1: MUNDO DINÂMICO por shot — atmosfera + chão procedural +
+    cenografia de perímetro, derivados do DOMÍNIO da história (fala > ambiente)."""
+    txt = str(s.get("narrationText", "")).lower()
+    env = str(s.get("environment") or "")
+    mood = str(s.get("lightingMood") or "").lower()
+    dark = "night" in mood or "dark" in mood or "dramatic" in mood or "vault" in mood
+
+    def atm(sky: str, fog: str, dens: float, amb: str, key: str, indoor: bool) -> Dict[str, Any]:
+        return {"skyColor": sky, "fogColor": fog, "fogDensity": dens, "ambientColor": amb, "directionalColor": key, "isIndoor": indoor}
+
+    def ground(st: str, p: str, sec: str, pat: str) -> Dict[str, Any]:
+        return {"surfaceType": st, "primaryColor": p, "secondaryColor": sec, "pattern": pat}
+
+    def sc(shape: str, c1: str, c2: str, count: int, mn: float, mx: float, dist: str) -> Dict[str, Any]:
+        return {"shapeType": shape, "color": c1, "secondaryColor": c2, "count": count, "minScale": mn, "maxScale": mx, "distribution": dist}
+
+    if dark:
+        sky_out, fog_out, dens_out, amb_out, key_out = ("#0f172a", "#1e3a8a", 0.02, "#c7d7f0", "#93c5fd")
+    else:
+        sky_out, fog_out, dens_out, amb_out, key_out = ("#7ec3ef", "#dbeafe", 0.016, "#fffaf0", "#fff5e6")
+
+    # DOMÍNIO pela fala (vence o ambiente): ferrovia, fazenda, mar, deserto, guerra...
+    if re.search(r"\b(trem|estação|estacao|trilho|trilhos|vagão|vagao|locomotiva|plataforma|ferrovia|ferroviári)\w*\b", txt):
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("ballast", "#8a7968", "#5d6b4d", "rail_tracks"),
+            "perimeterScatter": [
+                sc("wooden_fence", "#8a6a48", "#6d5138", 8, 0.95, 1.25, "both_sides"),
+                sc("street_lamp", "#4b5563", "#374151", 5, 0.95, 1.2, "both_sides"),
+                sc("building_block", "#c9a87c", "#a8825c", 7, 1.0, 1.7, "horizon_ring"),
+            ],
+        }
+    if re.search(r"\b(fazenda|fazend|trigo|plantação|plantacao|colheita|campo|plantio|farm|wheat|harvest|crop)\w*\b", txt):
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("farmland", "#6b8f3f", "#4f6b2f", "crop_rows"),
+            "perimeterScatter": [
+                sc("wheat_stalk", "#d9b45c", "#c9a244", 60, 0.8, 1.3, "grid_rows"),
+                sc("deciduous_tree", "#3f8f3f", "#356b2f", 8, 0.9, 1.7, "horizon_ring"),
+            ],
+        }
+    if re.search(r"\b(mar|oceano|navio|frota|barco|praia|porto|costa|ilha|embarca|sea|ocean|ship|fleet|harbor)\b", txt):
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("water", "#1d5e8f", "#2f7fb5", "water_waves"),
+            "perimeterScatter": [
+                sc("ocean_wave", "#e0f2fe", "#93c5fd", 12, 0.8, 1.6, "horizon_ring"),
+                sc("mountain_peak", "#475569", "#384c5e", 3, 1.2, 2.0, "horizon_ring"),
+            ],
+        }
+    if re.search(r"\b(deserto|areia|dunas|oásis|oasis|sahara|desert|sand|dune)\w*\b", txt):
+        return {
+            "atmosphere": atm("#f2c879", "#f7e3b1", 0.018, "#fff7ed", "#ffe9c4", False),
+            "ground": ground("sand", "#d9b06c", "#c9a05f", "sand_dunes"),
+            "perimeterScatter": [
+                sc("rock_formation", "#b08e68", "#96744f", 8, 0.7, 1.5, "horizon_ring"),
+                sc("mountain_peak", "#c9a05f", "#b08e68", 3, 1.0, 1.8, "horizon_ring"),
+            ],
+        }
+    if re.search(r"\b(batalha|guerra|soldados|exército|exercito|trincheira|canhão|canhao|battle|war|army|trench)\w*\b", txt):
+        return {
+            "atmosphere": atm("#9db3c8", "#c8d3dd", 0.02, "#e8edf5", "#ffe9c4", False),
+            "ground": ground("dirt", "#7a6a55", "#655944", "plain"),
+            "perimeterScatter": [
+                sc("rock_formation", "#6b7280", "#575f6b", 7, 0.7, 1.5, "horizon_ring"),
+                sc("wooden_fence", "#6d5138", "#57402b", 6, 0.9, 1.2, "both_sides"),
+            ],
+        }
+    if re.search(r"\b(mina|caverna|túnel|tunel|subterrân\w*|subterrane\w*|mine|cave|tunnel)\b", txt) or env == "underground_mine":
+        return {
+            "atmosphere": atm("#1c1917", "#292524", 0.03, "#d6d3d1", "#fbbf24", True),
+            "ground": ground("rock", "#57534e", "#44403c", "stone_floor"),
+            "perimeterScatter": [sc("rock_formation", "#57534e", "#3f3c38", 9, 0.8, 1.6, "both_sides")],
+        }
+    if env == "space_launch":
+        return {
+            "atmosphere": atm("#0b1230", "#1e293b", 0.02, "#cbd5e1", "#dbeafe", False),
+            "ground": ground("launchpad", "#4b5563", "#3c4653", "plain"),
+            "perimeterScatter": [sc("rock_formation", "#5b6472", "#495260", 6, 0.8, 1.4, "horizon_ring")],
+        }
+    # Domínio pelo AMBIENTE
+    if env in ("street_plaza", "city_rooftop"):
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("asphalt", "#5b6472", "#495260", "asphalt_road"),
+            "perimeterScatter": [
+                sc("building_block", "#c9a87c", "#a8825c", 10, 1.1, 1.9, "both_sides"),
+                sc("street_lamp", "#4b5563", "#374151", 6, 0.9, 1.15, "both_sides"),
+            ],
+        }
+    if env == "market_square":
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("stone", "#9ca3af", "#8a9099", "stone_floor"),
+            "perimeterScatter": [
+                sc("building_block", "#d3b58f", "#b08e68", 9, 1.0, 1.7, "horizon_ring"),
+                sc("wooden_fence", "#8a6a48", "#6d5138", 5, 0.9, 1.2, "both_sides"),
+            ],
+        }
+    if env == "mansion_exterior":
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("grass", "#4a8a3f", "#39702f", "plain"),
+            "perimeterScatter": [
+                sc("deciduous_tree", "#3f8f3f", "#356b2f", 9, 0.9, 1.7, "horizon_ring"),
+                sc("wooden_fence", "#8a6a48", "#6d5138", 7, 1.0, 1.3, "both_sides"),
+            ],
+        }
+    if env == "ocean_harbor":
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+            "ground": ground("water", "#1d5e8f", "#2f7fb5", "water_waves"),
+            "perimeterScatter": [
+                sc("ocean_wave", "#e0f2fe", "#93c5fd", 12, 0.8, 1.6, "horizon_ring"),
+            ],
+        }
+    if env == "battlefield":
+        return {
+            "atmosphere": atm("#9db3c8", "#c8d3dd", 0.02, "#e8edf5", "#ffe9c4", False),
+            "ground": ground("dirt", "#7a6a55", "#655944", "plain"),
+            "perimeterScatter": [sc("rock_formation", "#6b7280", "#575f6b", 8, 0.7, 1.5, "horizon_ring")],
+        }
+    # Interiores
+    if env in ("vault_room", "bank_counter", "government_hall", "palace_throne"):
+        return {
+            "atmosphere": atm("#27303f", "#3a4356", 0.024, "#e8edf5", "#fff3d6", True),
+            "ground": ground("marble", "#a8adb5", "#949aa2", "stone_floor"),
+            "perimeterScatter": [],
+        }
+    if env in ("office_desk", "bakery_shop"):
+        return {
+            "atmosphere": atm("#2b3140", "#3c4557", 0.024, "#fff7ed", "#ffd8a8", True),
+            "ground": ground("wood", "#a16b3b", "#8a5a30", "wood_planks"),
+            "perimeterScatter": [],
+        }
+    if env == "stage_spotlight":
+        return {
+            "atmosphere": atm("#171320", "#241d30", 0.03, "#f3e8ff", "#fde68a", True),
+            "ground": ground("stage", "#4a3a56", "#3a2d44", "wood_planks"),
+            "perimeterScatter": [],
+        }
+    # Padrão: rua/vila genérica ao ar livre (ou interior se dark)
+    if dark:
+        return {
+            "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, True),
+            "ground": ground("wood", "#8a6a48", "#6d5138", "wood_planks"),
+            "perimeterScatter": [],
+        }
+    return {
+        "atmosphere": atm(sky_out, fog_out, dens_out, amb_out, key_out, False),
+        "ground": ground("grass", "#5a7a4a", "#4a6b3d", "plain"),
+        "perimeterScatter": [
+            sc("deciduous_tree", "#3f8f3f", "#356b2f", 8, 0.9, 1.6, "horizon_ring"),
+        ],
+    }
 
 
 def _validate_and_fix_geometry(shots: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -807,6 +1093,7 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
                 "formation": formation,
                 "triggerSec": float(beat.get("startSec", 0.0)),
                 "position": [0.0, 0.0, -1.9],
+                "theme": _crowd_theme(txt),
             })
         else:
             wanted = 3 if (
@@ -1063,10 +1350,27 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
         add_prop(kit[0], [-0.72, 0.0, 0.28], "bounce_in")
         kit_added.add(kit[0])
     sh["_kit_props"] = sorted(kit_added)
+    # v10.19 item 2: objeto de DOMÍNIO citado na fala e SEM case nativo (trem, vagão,
+    # avião, emu, moinho) -> custom_3d com `parts` GARANTIDO, em destaque no chão
+    if "custom_3d" not in existing_types:
+        for pat, recipe in _DOMAIN_RECIPES.items():
+            if re.search(pat, txt):
+                props.append({
+                    "type": "custom_3d",
+                    "position": [-0.95, 0.0, -0.75],
+                    "animate": "bounce_in",
+                    "shape": "monument",
+                    "finish": "bronze",
+                    "label": "",
+                    "scale": float(recipe.get("scale") or 1.35),
+                    "parts": _sanitize_parts(recipe.get("parts")),
+                })
+                existing_types.add("custom_3d")
+                break
     # v10.15 OBJETO ÚNICO paramétrico: o beat pode descrever o objeto exclusivo da
     # história (obelisco/urna/estátua... com nome gravado) — desenhado pelo motor
     co = beat.get("custom_object") or {}
-    if isinstance(co, dict) and co.get("shape"):
+    if isinstance(co, dict) and (co.get("shape") or co.get("parts")) and "custom_3d" not in existing_types:
         props.append({
             "type": "custom_3d",
             "position": [0.0, 0.0, -0.9],
@@ -1075,6 +1379,7 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
             "finish": str(co.get("finish", "marble")),
             "label": str(co.get("label", ""))[:14],
             "scale": min(2.0, max(0.6, float(co.get("scale") or 1.0))),
+            "parts": _sanitize_parts(co.get("parts")),
         })
         existing_types.add("custom_3d")
     sh["props"] = props
@@ -1216,6 +1521,8 @@ def build_scene_plan(
         "NEVER put modern technology (`office_desk`, `computer_3d`, `rocket`) in historical stories before 1950! "
         "NEVER use unrelated filler props (NO `trophy` for war, NO `globe` for bills, NO `ship` on a street). "
         "v10.18 ENVIRONMENT = STORY DOMAIN: the environment set must match the story's world — a railway/village story uses street_plaza/market_square/government_hall/mansion_exterior (station, town, offices), NEVER vault_room/battlefield/space_launch/palace_throne unless the story actually involves them! "
+        "v10.19 WORLD ENGINE: sky, ground and perimeter scenery are AUTO-GENERATED from the story domain (dynamic worldSpec per shot) — you do NOT choose sky/ground scenery; focus ONLY on props/characters/crowds/camera. "
+        "v10.19 STORY OBJECTS ARE SACRED: `custom_object` now accepts `parts` primitives (max 8: box|cylinder|sphere|cone|torus with size/pos/rot/color) so ANY object the catalog lacks (train, wagon, plane, emu, windmill) is drawn LITERALLY — NEVER substitute a story object with wooden_crate/vault_door/cheese_wheel! "
         "v10.17 DIREÇÃO DE ESCALA: grupos de pessoas usam a array `crowds` por shot (InstancedMesh: 8–120 bonecos em 2 draw calls) em vez de multiplicar characters! "
         "Objetos grandes (navios, mansões, monumentos) e grupos (count >= 5) EXIGEM cameraMove ABERTO (wide_establishing, crane_up ou dolly_out) para tudo caber no quadro! "
         "You can spawn up to 3 characters per shot (e.g. `hero` + `npc` + `npc`) for official/crowd/soldier scenes. Output valid JSON only."
@@ -1237,7 +1544,8 @@ STRICT RULES:
 4) InfoProps: Only attach an infoProp to a beat whose own `text` actually mentions that number/date (NEVER put the same number sign on both `1/2` and `2/2` halves of one sentence!). The pipeline auto-anchors each chip to a safe per-environment position, so `position` is OPTIONAL — just provide `style`, `title`, `subtitle` and `triggerSec`. `subtitle` MUST be in language `{channel.language}`!
 5) TOTAL COVERAGE: every concrete noun, vehicle, object or GROUP OF PEOPLE in the beat's `text` MUST appear in that shot (`props`, `characters` or `crowds`) — the parametric `custom_object` covers anything outside the fixed catalog. NEVER leave a shot without the things its narration names!
 6) SCALE & FRAMING: groups (crowd count >= 5, crew, army) and LARGE objects (warship_fleet, mansion_3d, rocket, custom monument) REQUIRE an open cameraMove ("wide_establishing", "crane_up" or "dolly_out") with a pulled-back `cameraTarget` so nothing is cut off.
-7) CROWDS: represent groups via the optional `crowds` array per shot: {{"count": 50, "formation": "crowd|line|circle|on_prop", "anchorPropId": "p<1-based prop index in this shot> when people stand on/in the prop (e.g. ship deck crew)"}}. Example: 'navio com tripulação' -> props: [{{"type": "warship_fleet", ...}}], crowds: [{{"count": 12, "formation": "on_prop", "anchorPropId": "p1"}}].
+7) CROWDS: represent groups via the optional `crowds` array per shot: {{"count": 50, "formation": "crowd|line|circle|on_prop", "anchorPropId": "p<1-based prop index in this shot> when people stand on/in the prop (e.g. ship deck crew)", "theme": "civilians|military|students|workers|animals"}}. Example: 'navio com tripulação' -> props: [{{"type": "warship_fleet", ...}}], crowds: [{{"count": 12, "formation": "on_prop", "anchorPropId": "p1", "theme": "military"}}].
+8) STORY OBJECTS ARE SACRED: when the sentence cites an object/vehicle/animal NOT in the catalog (train, wagon, plane, emu, windmill, machine...), attach `custom_object` with `parts` primitives (max 8, each {{"shape": "box|cylinder|sphere|cone|torus", "size": [x,y,z], "pos": [x,y,z], "rot": [x,y,z] optional, "color": "#hex", "metal": true|false}}; cylinder size=[raioTopo,raioBase,altura]) describing its REAL shape. NEVER substitute a story object with generic props (wooden_crate, vault_door, cheese_wheel)! Named landmarks keep "shape": "monument|plaque" + "label".
 
 Timed Visual Beats ({len(beats)} rapid cuts):
 {json.dumps(beats_for_llm, ensure_ascii=False)}
@@ -1337,6 +1645,13 @@ Return ONLY JSON:
     for s in shots:
         for pi, p in enumerate(s.get("props") or []):
             p.setdefault("id", f"p{pi + 1}")
+        # v10.19 item 1: MUNDO DINÂMICO — céu/chão/perímetro derivados do domínio
+        s["worldSpec"] = _build_world_spec(s)
+        # v10.19 item 3: tema da multidão coerente com a fala (sanitiza o do LLM)
+        _txt_low = str(s.get("narrationText", "")).lower()
+        for c in (s.get("crowds") or []):
+            if c.get("theme") not in ("civilians", "military", "students", "workers", "animals"):
+                c["theme"] = _crowd_theme(_txt_low)
         for c in (s.get("crowds") or []):
             try:
                 c["count"] = int(min(120, max(4, int(c.get("count") or 12))))
@@ -1387,9 +1702,25 @@ Return ONLY JSON:
             s["cameraMove"] = next(c for c in _CAM_CYCLE if c != _prev_cam)
         _prev_cam = s.get("cameraMove")
         n_people = sum(int(c.get("count") or 0) for c in (s.get("crowds") or []))
-        has_big = n_people >= 8 or any(p.get("type") in ("warship_fleet", "mansion_3d", "rocket") for p in (s.get("props") or []))
-        if has_big and s.get("cameraMove") in ("dolly_in", "low_angle_push", "over_shoulder"):
-            s["cameraMove"] = "wide_establishing"
+        # v10.19 item 4: planos ABERTOS para multidões/objetos grandes/cenografia densa;
+        # personagens principais vão para os TERÇOS (centro livre para a ação citada)
+        big_scale = max([float(p.get("scale") or 1.0) for p in (s.get("props") or []) if isinstance(p, dict)] or [1.0])
+        scatter_n = sum(int(i.get("count") or 0) for i in ((s.get("worldSpec") or {}).get("perimeterScatter") or []))
+        open_needed = n_people > 0 or big_scale >= 1.5 or scatter_n >= 24 or any(
+            p.get("type") in ("warship_fleet", "mansion_3d", "rocket", "crate_stack", "cheese_pile")
+            for p in (s.get("props") or []) if isinstance(p, dict)
+        )
+        _OPEN_CAMS = ("wide_establishing", "crane_up", "dolly_out")
+        if open_needed:
+            if s.get("cameraMove") not in _OPEN_CAMS or s.get("cameraMove") == _prev_cam:
+                s["cameraMove"] = next((c for c in _OPEN_CAMS if c != _prev_cam), "wide_establishing")
+            _THIRDS = [-1.15, 1.15, -1.6]
+            for ci, c in enumerate((s.get("characters") or [])[:3]):
+                if isinstance(c, dict) and not c.get("walkEndPosition"):
+                    c["position"] = [_THIRDS[ci % 3], 0.0, 0.45]
+            for c in (s.get("crowds") or []):
+                if isinstance(c, dict) and c.get("formation") != "on_prop" and not c.get("anchorPropId"):
+                    c["position"] = [0.0, 0.0, -2.6]
 
     shots = _validate_and_fix_geometry(shots)
     # v10.8: equilíbrio de cenários — NENHUM ambiente pode dominar o vídeo (cap ~38%)

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { InfoPropSpec, ScenePropSpec } from './types';
+import { Custom3DPart, InfoPropSpec, ScenePropSpec } from './types';
 
 let cachedGlobeTex: THREE.CanvasTexture | null = null;
 function getGlobeTexture(): THREE.CanvasTexture {
@@ -193,6 +193,57 @@ function makeTextCanvasTexture(
   return tex;
 }
 
+// v10.19 item 2: monta as primitivas de um custom_3d com `parts` (1 mesh por parte,
+// máx 12) — o objeto REAL da história (trem, canhão, emu, avião, moinho) desenhado
+// por composição leve de box/cylinder/sphere/cone/torus. NUNCA caixa/cofre genérico.
+export function buildCustomPartsMeshes(g: THREE.Group, parts: Custom3DPart[]): void {
+  for (const part of parts) {
+    if (!part || !Array.isArray(part.size) || !Array.isArray(part.pos)) continue;
+    const sx = Number(part.size[0]) || 0.1;
+    const sy = Number(part.size[1]) || 0.1;
+    const sz = Number(part.size[2]) || 0.1;
+    let geo: THREE.BufferGeometry;
+    switch (part.shape) {
+      case 'cylinder':
+        // size = [raioTopo, raioBase, altura]
+        geo = new THREE.CylinderGeometry(Math.max(0.012, sx), Math.max(0.012, sy), Math.max(0.03, sz), 12);
+        break;
+      case 'sphere':
+        geo = new THREE.SphereGeometry(Math.max(0.012, sx), 10, 8);
+        geo.scale(1, Math.max(0.08, sy), Math.max(0.08, sz));
+        break;
+      case 'cone':
+        geo = new THREE.ConeGeometry(Math.max(0.012, sx), Math.max(0.03, sy), 10);
+        break;
+      case 'torus':
+        geo = new THREE.TorusGeometry(Math.max(0.03, sx), Math.max(0.012, sy), 6, 14);
+        break;
+      default:
+        geo = new THREE.BoxGeometry(Math.max(0.012, sx), Math.max(0.012, sy), Math.max(0.012, sz));
+    }
+    const mat = new THREE.MeshStandardMaterial({
+      color: part.color || '#6b7280',
+      roughness: part.metal ? 0.32 : 0.62,
+      metalness: part.metal ? 0.72 : 0.06,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(
+      Math.max(-3, Math.min(3, Number(part.pos[0]) || 0)),
+      Math.max(0, Math.min(4, Number(part.pos[1]) || 0)),
+      Math.max(-3, Math.min(3, Number(part.pos[2]) || 0))
+    );
+    if (part.rot) {
+      mesh.rotation.set(
+        Math.max(-3.3, Math.min(3.3, Number(part.rot[0]) || 0)),
+        Math.max(-3.3, Math.min(3.3, Number(part.rot[1]) || 0)),
+        Math.max(-3.3, Math.min(3.3, Number(part.rot[2]) || 0))
+      );
+    }
+    mesh.castShadow = true;
+    g.add(mesh);
+  }
+}
+
 export function buildSceneProp(
   spec: ScenePropSpec,
   shotTimeSec: number,
@@ -380,6 +431,22 @@ export function buildSceneProp(
     // Dá identidade visual própria a cada história (urna do Haji Ali, obelisco,
     // placa com nome) sem virar 'mais do mesmo' do catálogo genérico.
     case 'custom_3d': {
+      // v10.19 item 2: composição por PRIMITIVAS (`parts`) — o objeto real da
+      // história vira geometry leve articulada; placa opcional com etiqueta.
+      if (spec.parts && spec.parts.length > 0) {
+        buildCustomPartsMeshes(g, spec.parts.slice(0, 12));
+        if (spec.label) {
+          const lblTex = makeLabelTexture(spec.label);
+          const sign = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.5, 0.13),
+            new THREE.MeshBasicMaterial({ map: lblTex, transparent: false })
+          );
+          sign.position.set(0, 0.12, 0.34);
+          g.add(sign);
+        }
+        sc = Math.min(1.8, Math.max(0.6, spec.scale ?? 1));
+        break;
+      }
       const finishes: Record<string, THREE.MeshStandardMaterialParameters> = {
         gold: { color: '#facc15', roughness: 0.18, metalness: 0.88 },
         silver: { color: '#cbd5e1', roughness: 0.22, metalness: 0.85 },

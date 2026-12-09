@@ -1,12 +1,55 @@
 import * as THREE from 'three';
 import { CrowdSpec } from './types';
 
-// v10.17 item 3: MULTIDÕES LEVES — N bonequinhos em 2 draw calls (bodies + heads
-// como InstancedMesh), seguro para o --gl=swiftshader do GitHub Actions.
-// Variação procedural por instância: cor de roupa, tom de pele, altura e fase de
-// animação desfasada (balanço contínuo + pulos de comemoração em 1 de cada 3).
-const SHIRTS = ['#16a34a', '#2563eb', '#dc2626', '#ca8a04', '#7c3aed', '#0891b2', '#db2777', '#ea580c'];
+// v10.17 item 3: MULTIDÕES LEVES — N bonequinhos em poucos draw calls (InstancedMesh),
+// seguro para o --gl=swiftshader do GitHub Actions.
+// v10.19 item 3: FIM DOS "PINOS DE BOLICHE NEON" — paletas TEMÁTICAS coerentes com a
+// história (soldados verde-oliva/cáqui, emus/animais marrom/cinza, civis neutros) e
+// CABEÇA COM CABELO E OLHOS simplificados, para parecerem personagens do mesmo
+// universo visual dos protagonistas. Ainda ultraleve: 4 draw calls por multidão.
+
+interface CrowdTheme {
+  shirts: string[];
+  hair: string[];
+  animal: boolean;
+}
+
+const THEMES: Record<string, CrowdTheme> = {
+  // civis: tons neutros de roupa (nada de rosa neon/verde-limão)
+  civilians: {
+    shirts: ['#5b6472', '#7a6a5b', '#4f5d6e', '#6e5a6b', '#7d7466', '#56655a'],
+    hair: ['#27272a', '#3b2416', '#4a3728', '#111827', '#6b4423'],
+    animal: false,
+  },
+  // militares: verde-oliva / cáqui
+  military: {
+    shirts: ['#6b705c', '#77705a', '#5d6647', '#8a8171', '#4f5a44'],
+    hair: ['#27272a', '#1f2937', '#3f3f46'],
+    animal: false,
+  },
+  // estudantes: azuis sóbrios (uniforme)
+  students: {
+    shirts: ['#3b5b8f', '#52708f', '#6b7fa3', '#4a6b7f', '#7f6b5b'],
+    hair: ['#27272a', '#3b2416', '#4a3728', '#111827'],
+    animal: false,
+  },
+  // trabalhadores: jeans/cinza/terra
+  workers: {
+    shirts: ['#4a5568', '#5a6a7a', '#6b5d4f', '#556066', '#6e6259'],
+    hair: ['#27272a', '#3b2416', '#111827'],
+    animal: false,
+  },
+  // animais (emus, aves, bichos): pelagem marrom/cinza + bico — sem roupa
+  animals: {
+    shirts: ['#8a6d4b', '#7a6650', '#6e6259', '#96805f', '#5c5148'],
+    hair: ['#5c5148'],
+    animal: true,
+  },
+};
+
 const SKINS = ['#f2c19a', '#d9a066', '#8d5a2b', '#f5d0b0'];
+const EYE_COLOR = '#1f2937';
+const BEAK_COLOR = '#e8973f';
 
 function hash(i: number): number {
   const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
@@ -23,11 +66,30 @@ export function buildCrowd3D(
   const dt = shotTimeSec - trig;
   if (dt < -0.02) return g;
 
+  const theme = THEMES[crowd.theme || 'civilians'] || THEMES.civilians;
   const n = Math.max(4, Math.min(120, Math.round(crowd.count || 12)));
   const bodyGeo = new THREE.CapsuleGeometry(0.16, 0.34, 4, 10);
-  const headGeo = new THREE.SphereGeometry(0.145, 10, 8);
+  const headGeo = new THREE.SphereGeometry(theme.animal ? 0.125 : 0.145, 10, 8);
+  const hairGeo = new THREE.SphereGeometry(0.148, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  const eyeGeo = new THREE.SphereGeometry(0.024, 6, 5);
+  const beakGeo = new THREE.ConeGeometry(0.045, 0.14, 6);
+
   const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.55 }), n);
   const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), n);
+  const caps = new THREE.InstancedMesh(
+    theme.animal ? beakGeo : hairGeo,
+    new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.7,
+    }),
+    theme.animal ? n : n
+  );
+  const eyes = new THREE.InstancedMesh(
+    eyeGeo,
+    new THREE.MeshStandardMaterial({ color: EYE_COLOR, roughness: 0.4 }),
+    theme.animal ? 0 : n * 2
+  );
+  if (theme.animal) caps.material = new THREE.MeshStandardMaterial({ color: BEAK_COLOR, roughness: 0.5 });
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -35,6 +97,7 @@ export function buildCrowd3D(
   const scl = new THREE.Vector3();
   const color = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
+  const off = new THREE.Vector3();
 
   // pop-in elástico idêntico aos props: 0 -> 1.15 -> 1.0 em 0.35s
   let pop = 1;
@@ -45,6 +108,7 @@ export function buildCrowd3D(
 
   const onProp = crowd.formation === 'on_prop';
   const baseY = onProp ? 0.5 : 0;
+  let eyeIdx = 0;
   for (let i = 0; i < n; i++) {
     let x = 0;
     let z = 0;
@@ -77,17 +141,42 @@ export function buildCrowd3D(
     scl.set(s, s, s);
     m.compose(pos, q, scl);
     bodies.setMatrixAt(i, m);
-    color.set(SHIRTS[i % SHIRTS.length]);
+    color.set(theme.shirts[i % theme.shirts.length]);
     bodies.setColorAt(i, color);
-    pos.set(x, y + 0.78 * s, z);
+    const headY = y + (theme.animal ? 0.88 : 0.78) * s;
+    pos.set(x, headY, z);
     m.compose(pos, q, scl);
     heads.setMatrixAt(i, m);
-    color.set(SKINS[i % SKINS.length]);
+    color.set(theme.animal ? theme.shirts[i % theme.shirts.length] : SKINS[i % SKINS.length]);
     heads.setColorAt(i, color);
+    if (theme.animal) {
+      // bico no eixo frontal da cabeça
+      off.set(0, -0.005, 0.15).applyQuaternion(q).multiplyScalar(s);
+      pos.set(x + off.x, headY + off.y, z + off.z);
+      m.compose(pos, q, scl);
+      caps.setMatrixAt(i, m);
+    } else {
+      // cabelo (casca superior) + 2 olhos
+      off.set(0, 0.032, -0.014).applyQuaternion(q).multiplyScalar(s);
+      pos.set(x + off.x, headY + off.y, z + off.z);
+      m.compose(pos, q, scl);
+      caps.setMatrixAt(i, m);
+      color.set(theme.hair[i % theme.hair.length]);
+      caps.setColorAt(i, color);
+      for (const ex of [-1, 1]) {
+        off.set(0.052 * ex, 0.028, 0.122).applyQuaternion(q).multiplyScalar(s);
+        pos.set(x + off.x, headY + off.y, z + off.z);
+        m.compose(pos, q, scl);
+        eyes.setMatrixAt(eyeIdx++, m);
+      }
+    }
   }
   if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
   if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
-  g.add(bodies, heads);
+  if (caps.instanceColor) caps.instanceColor.needsUpdate = true;
+  if (eyes.instanceColor) eyes.instanceColor.needsUpdate = true;
+  g.add(bodies, heads, caps);
+  if (theme.animal === false) g.add(eyes);
 
   const p0 = crowd.position || [0, 0, -1.9];
   // ancorado em prop flutuante (convés do navio): acompanha o mesmo balanço 'float'
