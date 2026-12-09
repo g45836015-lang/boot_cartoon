@@ -71,3 +71,11 @@ O dia que o exército perdeu para os emus! 🪖🇦🇺 #shorts #animacao3d #cur
 O manto real feito com peles de pinguim! 🐧👑 #shorts #animacao3d #curiosidades #fatos #historia
 ```
 - Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
+
+## ⬜ 10. [2026-12-09 03:31] canal `pt`
+- Vídeo: https://github.com/g45836015-lang/boot_cartoon/releases/download/shorts/20261209-1796787075/2026-12-09_pt_short_3d.mp4
+- **Legenda (copiar/colar):**
+```
+A moeda gigante de 20 quilos que quase quebrou a Suécia! 🪙 #shorts #animacao3d #curiosidades #fatos #historia
+```
+- Dica: postar em horários variados (nunca no exato minuto de outros dias), 1-2/dia no início.
