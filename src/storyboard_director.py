@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Tuple
 from config import VIDEO_SPECS, Channel3DConfig
 from src.llm_client import LLMClient
 from src.voice_engine import SentenceWindow, WordTiming
+from src.monetary_context import find_monetary_occurrences, has_monetary
 
 VALID_ENVS = {
     "bank_counter", "vault_room", "street_plaza", "factory_floor",
@@ -1547,9 +1548,15 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
         add_prop("flag_3d", [0.85, 0.0, -0.35], "bounce_in")
     if re.search(r"\b(moeda|moedas|troca|pagar|pagam|coin|coins|currency|exchange)\b", txt):
         add_prop("coin_stack", [0.75, 1.08 if env == "bank_counter" else 0.0, -0.35 if env == "bank_counter" else 0.15], "bounce_in")
+    # v10.24 (Fase 2): magnitude ("milhões/bilhões") só vira dinheiro por OCORRÊNCIA
+    # classificada (src/monetary_context.py: E1 moeda explícita > E2 unidade vinculada >
+    # E3 termo financeiro forte; E2 vence E3/E4; unknown nunca injeta). A antiga regra
+    # substring ("milhõ") + lista de exclusão incompleta foi SUBSTITUÍDA por has_monetary
+    # — falsos positivos eliminados ("5 milhões de habitantes/visualizações") e falsos
+    # negativos consertados ("1,5 milhão de reais", texto sem acento). Literais intactos.
     is_money_mention = (
         any(k in txt for k in ("dólar", "gilder", "florin", "dinheiro", "preço", "dollar", "cash", "money", "debt", "compra", "comprando", "$"))
-        or (any(k in txt for k in ("milhõ", "bilhõ", "million", "billion")) and not re.search(r"\b(quilo|quilos|kg|libra|libras|tonelada|toneladas|metro|metros|m2|ano|anos|pessoa|pessoas|pound|pounds|ton|tons|meter|meters)\b", txt))
+        or has_monetary(str(beat.get("text", "")))
     )
     if is_money_mention:
         if "rocket" not in existing_types and "explosion_smoke" not in existing_types and env != "mansion_exterior":
@@ -1691,7 +1698,7 @@ def _inject_literal_visuals(sh: Dict[str, Any], beat: Dict[str, Any], story_cont
                 callout = f"{callout} ANOS"
             is_year = bool(re.fullmatch(r"(1[0-9]{3}|20[0-9]{2}|ANOS \d{2})", callout, re.I))
             valid_info = [{
-                "style": "calendar_3d" if is_year else (beat.get("callout_style") or ("counter_3d" if any(k in txt for k in ("dólar", "milh", "$", "dollar", "million")) else "sign_board")),
+                "style": "calendar_3d" if is_year else (beat.get("callout_style") or ("counter_3d" if any(o.magnitude for o in find_monetary_occurrences(str(beat.get("text", "")))) else "sign_board")),
                 "title": callout,
                 "subtitle": "",
                 "position": [0.0, 3.22, 0.25],
@@ -1948,12 +1955,15 @@ Return ONLY JSON:
             )
         # v10.20 (2) + v10.21: dinheiro/caixas APENAS com citação literal + ANACRONISMO —
         # antes de ~1650 não existia papel-moeda: maço de notas VERDES vira MOEDA metálica
-        _MONEY_RE = re.compile(r"(?i)\b(dinheiro|notas|cédulas|cedulas|moedas?|pagar|pagou|pagam|pagamento|comprar|compra|comprou|comprando|vender|vendeu|vendendo|salário|salario|fortuna|tesouro|riqueza|milhões|milhoes|money|cash|paid|coins?|treasure|fortune)\b")
+        # v10.24 (Fase 2): "milhões|milhoes" REMOVIDOS da _MONEY_RE — magnitude pura não
+        # retém dinheiro; retenção numérica passa por has_monetary() (ocorrência E1/E3).
+        # Literais (dinheiro/notas/moedas/pagar/cash/money/...) preservados integralmente.
+        _MONEY_RE = re.compile(r"(?i)\b(dinheiro|notas|cédulas|cedulas|moedas?|pagar|pagou|pagam|pagamento|comprar|compra|comprou|comprando|vender|vendeu|vendendo|salário|salario|fortuna|tesouro|riqueza|money|cash|paid|coins?|treasure|fortune)\b")
         _CRATE_RE = re.compile(r"(?i)\b(caixas?|caixote|encomendas?|papelão|papelao|cardboard|crates?|boxes?|package)\b")
         s["props"] = [
             p for p in (s.get("props") or []) if not isinstance(p, dict)
             or p.get("type") not in ("cash_bundle", "coin_stack", "gold_bar", "wooden_crate", "crate_stack")
-            or (p.get("type") in ("cash_bundle", "coin_stack", "gold_bar") and _MONEY_RE.search(_txt_low))
+            or (p.get("type") in ("cash_bundle", "coin_stack", "gold_bar") and (_MONEY_RE.search(_txt_low) or has_monetary(str(s.get("narrationText", "")))))
             or (p.get("type") in ("wooden_crate", "crate_stack") and _CRATE_RE.search(_txt_low))
         ]
         # v10.22 (2): REGRA DE AÇÃO — onda + prédio derrubável em cenas de destruição

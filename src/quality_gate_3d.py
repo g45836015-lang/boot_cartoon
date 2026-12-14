@@ -8,9 +8,10 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.llm_client import gemini_text_from_response
+from src.monetary_context import MAGNITUDE_TOKENS, spoken_window_occurrence
 
 import requests
 from PIL import Image, ImageChops, ImageStat
@@ -434,8 +435,10 @@ _WYHIWYS_HINTS: Dict[str, Any] = {
     "dinheiro": (("cash_bundle", "coin_stack", "gold_bar"), (), False),
     "dolar": (("cash_bundle", "coin_stack", "gold_bar"), (), False),
     "dollar": (("cash_bundle", "coin_stack", "gold_bar"), (), False),
-    "milhoes": (("cash_bundle", "coin_stack", "gold_bar"), (), False),
-    "millions": (("cash_bundle", "coin_stack", "gold_bar"), (), False),
+    # v10.24 (Fase 2): "milhoes"/"millions" REMOVIDOS do mapa — magnitude falada não é
+    # mais demanda monetária direta (falso positivo: "5 milhões de habitantes" era
+    # penalizado). Cada token de magnitude é resolvido por OCORRÊNCIA INDIVIDUAL
+    # alinhada (spoken_window_occurrence, src/monetary_context.py) no loop abaixo.
     "cofre": (("vault_door",), ("vault_room",), False),
     "vault": (("vault_door",), ("vault_room",), False),
     "mina": ((), ("underground_mine",), False),
@@ -512,17 +515,49 @@ def _has_final_cta(shot: Dict[str, Any]) -> bool:
 
 
 def check_wyhiwys_gaps(scene_plan: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Cruza wordTimings com os shots: palavra que pede visual + shot sem suporte = gap."""
+    """Cruza wordTimings com os shots: palavra que pede visual + shot sem suporte = gap.
+
+    v10.24 (Fase 2): tokens de MAGNITUDE ("milhoes", "bilhoes", "mil", "bi", ...) não são
+    mais hints monetários diretos. A exigência só existe se a OCORRÊNCIA INDIVIDUAL
+    alinhada à palavra falada for classificada "monetary" (src/monetary_context.py).
+    Alinhamento (P3-2/P3-3): a sequência FALADA da janela do shot (window_tokens_by_shot,
+    construída dos MESMOS wordTimings usados no covering ±0.5s) é alinhada por runs
+    verbatim-contíguos EXATOS e monotônicos à sequência ESCRITA do narrationText —
+    a associação usa o contexto inteiro, não a contagem de palavras iguais. Só vale
+    com prova de UNICIDADE (mesma posição escrita em TODOS os alinhamentos de
+    cardinalidade máxima) e run verbatim >= 3 tokens (T17a/T17b: ocorrência escrita
+    única NÃO prova proveniência — palavra isolada ou bigrama do shot vizinho
+    associaria igualmente; na dúvida => None).
+    AJUSTE 1 (obrigatório): associação ausente/divergente/NÃO demonstrável => None
+    => NÃO exigir; NUNCA usar classificação do texto inteiro como fallback — uma
+    ocorrência quantity NÃO herda a classificação monetária de outra ocorrência."""
     shots = scene_plan.get("shots", []) or []
     if not shots:
         return []
     visuals = {sh.get("id"): (_shot_visual_tokens(sh), bool(sh.get("infoProps"))) for sh in shots}
+    timings = scene_plan.get("wordTimings") or []
     gaps: List[Dict[str, Any]] = []
     seen: set = set()
-    for w in (scene_plan.get("wordTimings") or []):
+    # JANELA FALADA de cada shot (ordem cronológica, mesma janela ±0.5s do covering):
+    # a sequência inteira é alinhada ao narrationText por blocos exatos
+    # (spoken_window_occurrence) — cada palavra mantém sua posição na janela.
+    window_tokens_by_shot: Dict[Any, List[str]] = {}
+    window_pos_by_word: Dict[Tuple[Any, int], int] = {}
+    for sh in shots:
+        s0 = float(sh.get("startSec", 0.0)) - 0.5
+        e0 = float(sh.get("endSec", 0.0)) + 0.5
+        toks: List[str] = []
+        for wi2, wt2 in enumerate(timings):
+            mw2 = (float(wt2.get("start", 0.0)) + float(wt2.get("end", 0.0))) / 2.0
+            if s0 <= mw2 <= e0:
+                window_pos_by_word[(sh.get("id"), wi2)] = len(toks)
+                toks.append(str(wt2.get("word", "")))
+        window_tokens_by_shot[sh.get("id")] = toks
+    for wi, w in enumerate(timings):
         tok = _norm_token(w.get("word", ""))
         hint = _WYHIWYS_HINTS.get(tok)
-        if not hint:
+        is_magnitude = hint is None and tok in MAGNITUDE_TOKENS
+        if not hint and not is_magnitude:
             continue
         wm = (float(w.get("start", 0.0)) + float(w.get("end", 0.0))) / 2.0
         covering = [
@@ -531,8 +566,23 @@ def check_wyhiwys_gaps(scene_plan: Dict[str, Any]) -> List[Dict[str, Any]]:
         ]
         if not covering:
             covering = [min(shots, key=lambda s: abs(wm - float(s.get("startSec", 0.0))))]
-        props_ok, envs_ok, wants_info = hint
+        if hint:
+            props_ok, envs_ok, wants_info = hint
+        else:
+            props_ok, envs_ok, wants_info = (("cash_bundle", "coin_stack", "gold_bar"), (), False)
         for sh in covering:
+            if is_magnitude:
+                # AJUSTE 1: exigência somente com associação INDIVIDUAL demonstrável.
+                lpos = window_pos_by_word.get((sh.get("id"), wi))
+                if lpos is None:
+                    continue  # palavra fora da janela do shot => sem exigência
+                occ = spoken_window_occurrence(
+                    str(sh.get("narrationText", "")),
+                    window_tokens_by_shot[sh.get("id")],
+                    lpos,
+                )
+                if occ is None or occ.classification != "monetary":
+                    continue  # None (associação não demonstrável) / quantity / unknown => sem exigência
             vtok, has_info = visuals.get(sh.get("id"), ("", False))
             stem = tok[: max(4, len(tok) - 1)]
             supported = (
