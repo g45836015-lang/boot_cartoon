@@ -1,0 +1,285 @@
+{
+  "title": "Guarda abre uma porta pesada",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [
+    {
+      "id": "guard",
+      "role": "castle gatekeeper",
+      "shirtColor": "#3d4654",
+      "pantsColor": "#2a2d33",
+      "skinColor": "#c8956c",
+      "outfitStyle": "guard",
+      "accessories": [
+        "scarf"
+      ],
+      "scale": 1.0
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 2.5,
+      "narrationText": "Um guarda se aproxima da porta pesada.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        -0.42,
+        1.1,
+        0.4
+      ],
+      "cameraStartPos": [
+        2.8,
+        1.85,
+        5.5
+      ],
+      "cameraEndPos": [
+        2.9,
+        1.72,
+        4.2
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0d1017",
+          "fogColor": "#12161f",
+          "fogDensity": 0.023,
+          "ambientColor": "#404a56",
+          "directionalColor": "#cdd7e6",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "stone",
+          "primaryColor": "#22262d",
+          "secondaryColor": "#1a1e24",
+          "pattern": "stone_floor"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "building_block",
+            "color": "#2e333c",
+            "secondaryColor": "#242932",
+            "count": 4,
+            "minScale": 0.9,
+            "maxScale": 1.5,
+            "distribution": "both_sides"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#282c33",
+            "secondaryColor": "#1f232a",
+            "count": 5,
+            "minScale": 0.7,
+            "maxScale": 1.25,
+            "distribution": "horizon_ring"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "heavy_gate",
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "gateResistEndSec": 4.0,
+          "gateSlowEndSec": 5.6,
+          "gateOpenEndSec": 9.5,
+          "gateRestAngle": 2.05,
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "guard",
+          "position": [
+            -1.05,
+            0.0,
+            1.2
+          ],
+          "walkEndPosition": [
+            0.0,
+            0.0,
+            0.63
+          ],
+          "rotationY": 3.14159265,
+          "gesture": "walk",
+          "expression": "determined"
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    },
+    {
+      "id": 2,
+      "startSec": 2.5,
+      "endSec": 12.0,
+      "narrationText": "O guarda empurra a porta pesada — resistência, raspa lento e aberturas progressivas.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.0,
+        1.12,
+        0.3
+      ],
+      "cameraStartPos": [
+        2.9,
+        1.72,
+        4.2
+      ],
+      "cameraEndPos": [
+        3.0,
+        1.62,
+        3.35
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0d1017",
+          "fogColor": "#12161f",
+          "fogDensity": 0.023,
+          "ambientColor": "#404a56",
+          "directionalColor": "#cdd7e6",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "stone",
+          "primaryColor": "#22262d",
+          "secondaryColor": "#1a1e24",
+          "pattern": "stone_floor"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "building_block",
+            "color": "#2e333c",
+            "secondaryColor": "#242932",
+            "count": 4,
+            "minScale": 0.9,
+            "maxScale": 1.5,
+            "distribution": "both_sides"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#282c33",
+            "secondaryColor": "#1f232a",
+            "count": 5,
+            "minScale": 0.7,
+            "maxScale": 1.25,
+            "distribution": "horizon_ring"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "heavy_gate",
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "gateResistEndSec": 1.5,
+          "gateSlowEndSec": 3.1,
+          "gateOpenEndSec": 7.0,
+          "gateRestAngle": 2.05,
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "guard",
+          "position": [
+            0.0,
+            0.0,
+            0.63
+          ],
+          "rotationY": 3.14159265,
+          "gesture": "push_gate",
+          "expression": "determined",
+          "expressionAlt": "happy",
+          "expressionAltSec": 8.2
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "heavy_gate",
+    "steps": [
+      {
+        "id": "porta_fechada",
+        "startSec": 0.0,
+        "endSec": 1.3,
+        "intent": "castle gate sealed — dark passage behind, gate completely closed"
+      },
+      {
+        "id": "personagem_aproxima",
+        "startSec": 1.1,
+        "endSec": 2.6,
+        "intent": "guard walks toward the heavy gate — legible stride"
+      },
+      {
+        "id": "posicionado_na_porta",
+        "startSec": 2.3,
+        "endSec": 3.2,
+        "intent": "guard plants both hands on the gate — arrival reads as stationary"
+      },
+      {
+        "id": "resistencia",
+        "startSec": 2.5,
+        "endSec": 4.1,
+        "intent": "guard pushes against resistance — the gate does not move"
+      },
+      {
+        "id": "raspa_lento",
+        "startSec": 4.0,
+        "endSec": 5.6,
+        "intent": "the gate scrapes forward slowly — resistance breaking"
+      },
+      {
+        "id": "abertura_progressiva",
+        "startSec": 5.5,
+        "endSec": 9.6,
+        "intent": "the gate opens faster and faster — accelerating swing"
+      },
+      {
+        "id": "porta_aberta",
+        "startSec": 9.5,
+        "endSec": 10.8,
+        "intent": "the gate rests at full angle — warm light spills from the passage"
+      },
+      {
+        "id": "estado_final_aberto",
+        "startSec": 10.4,
+        "endSec": 11.9,
+        "intent": "guard beside an open gate with warm light persisting to the end"
+      }
+    ],
+    "required_archetypes": [
+      "heavy_gate"
+    ],
+    "timing_markers": {
+      "arrivalSec": 2.5,
+      "resistanceEndSec": 4.0,
+      "slowEndSec": 5.6,
+      "openEndSec": 9.5,
+      "restAngle": 2.05,
+      "totalPhases": 3
+    }
+  }
+}

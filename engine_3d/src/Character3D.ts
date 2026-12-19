@@ -1208,43 +1208,78 @@ export function applyCharacterPose(
       break;
     }
     case 'push_gate': {
-      // Porta pesada: reforço → resistência → aceleração → porta aberta (tempo LOCAL).
-      // O personagem "segue" a porta (root z acompanha a face), ar mantém contato.
+      // Porta pesada: resistência → raspa lento → abertura → porta aberta (tempo LOCAL).
+      // O guarda empurra a face da porta; enquanto a face está ao alcance, root.z é
+      // ajustado para as mãos tocarem a face. No fim, as mãos se soltam e o guarda se acalma.
       const t = shotTimeSec;
       const REST_END = 1.5, SLOW_END = 3.1, OPEN_END = 7.0, REST_ANGLE = 2.05;
+      const HINGE_X = -1.55, HINGE_Z = 0.18;
+      const RELEASE_START = 5.3;
       let gateAngle = 0;
       if (t <= REST_END) gateAngle = 0;
       else if (t <= SLOW_END) { const u = (t - REST_END) / (SLOW_END - REST_END); gateAngle = 0.28 * u * u; }
       else if (t <= OPEN_END) { const u = (t - SLOW_END) / (OPEN_END - SLOW_END); gateAngle = 0.28 + (REST_ANGLE - 0.28) * u * u; }
       else gateAngle = REST_ANGLE;
-      // contato: root z acompanha a face da porta (dobradiça em x=-1.55; dx = 1.10 até a mão)
-      char.root.position.z = 0.63 - 1.10 * Math.sin(gateAngle);
+
+      const releaseU = t <= RELEASE_START ? 0 : Math.min(1, (t - RELEASE_START) / 1.5);
+
       // esforço progressivo (braços/torso/legs)
-      let push = 0.42, lean = 0.08, armFwd = 0.0;
+      let push = 0.42, lean = 0.08;
       if (t <= REST_END) {
-        push = 0.42 + 0.04 * Math.sin(t * 8.0); lean = 0.08; armFwd = 0.0;
+        push = 0.42 + 0.04 * Math.sin(t * 8.0); lean = 0.08;
       } else if (t <= SLOW_END) {
         const u = (t - REST_END) / (SLOW_END - REST_END);
-        push = 0.50 + 0.30 * u; lean = 0.10 + 0.14 * u; armFwd = -0.10 * u;
+        push = 0.50 + 0.30 * u; lean = 0.10 + 0.14 * u;
       } else if (t <= OPEN_END) {
         const u = (t - SLOW_END) / (OPEN_END - SLOW_END);
-        push = 0.78 + 0.20 * u; lean = 0.22 + 0.18 * u; armFwd = -0.16 * u;
+        push = 0.78 + 0.20 * u; lean = 0.22 + 0.18 * u;
       } else {
-        const u = Math.min(1, (t - OPEN_END) / 0.7);
-        push = 0.98 - 0.80 * u; lean = 0.40 - 0.32 * u; armFwd = -0.16 + 0.15 * u;
+        push = 0.55; lean = 0.24;
       }
-      char.rightArm.rotation.set(-0.92 - 0.32 * push + armFwd, 0.10, 0.30);
-      char.rightElbow.rotation.set(-0.58 - 0.22 * push, 0, 0);
-      char.leftArm.rotation.set(-0.92 - 0.32 * push + armFwd, -0.10, -0.30);
-      char.leftElbow.rotation.set(-0.58 - 0.22 * push, 0, 0);
-      char.torsoGroup.rotation.x = -lean;            // inclinação ADELANTE (na porta)
+      push *= (1 - releaseU);
+      lean = lean * (1 - releaseU) + 0.05 * releaseU;
+
+      // braços: extensões claras na porta → relaxados no fim
+      const armPushRx = -1.44 - 0.16 * push;
+      const armRestRx = -0.12;
+      const armRx = armPushRx + (armRestRx - armPushRx) * releaseU;
+      const elbowPush = -0.16;
+      const elbowRest = -0.34;
+      const elbowRx = elbowPush + (elbowRest - elbowPush) * releaseU;
+      char.rightArm.rotation.set(armRx, 0.32, 0.26);
+      char.rightElbow.rotation.set(elbowRx, 0, 0);
+      char.leftArm.rotation.set(armRx, -0.32, -0.26);
+      char.leftElbow.rotation.set(elbowRx, 0, 0);
+
+      char.torsoGroup.rotation.x = lean;              // inclinação ADELANTE (na porta)
       char.torsoGroup.rotation.y = 0.0;
-      char.headGroup.rotation.x = 0.06 + 0.05 * push;
-      char.leftLeg.rotation.x = 0.24 * push * (1 + 0.10 * Math.sin(t * 3.0));
-      char.rightLeg.rotation.x = -0.24 * push * (1 + 0.10 * Math.sin(t * 3.0 + 1.4));
-      char.leftKnee.rotation.x = Math.max(0, Math.sin(t * 6.0)) * 0.22 * push;
-      char.rightKnee.rotation.x = Math.max(0, -Math.sin(t * 6.0)) * 0.22 * push;
+      char.headGroup.rotation.x = 0.05 + 0.10 * push * (1 - releaseU);
+      char.leftLeg.rotation.x = 0.22 * push * (1 + 0.10 * Math.sin(t * 3.0));
+      char.rightLeg.rotation.x = -0.22 * push * (1 + 0.10 * Math.sin(t * 3.0 + 1.4));
+      char.leftKnee.rotation.x = Math.max(0, Math.sin(t * 6.0)) * 0.20 * push;
+      char.rightKnee.rotation.x = Math.max(0, -Math.sin(t * 6.0)) * 0.20 * push;
       char.headGroup.rotation.y = 0.0;
+
+      // guarda vira para facear a face da porta enquanto empurra
+      char.root.rotation.y = Math.PI + gateAngle * (1 - releaseU);
+
+      // Contato com a face da porta: ajusta root.z para as mãos ficarem na face.
+      const canTouch = t <= OPEN_END && gateAngle < 1.0 && releaseU < 0.6;
+      const baseZ = t <= OPEN_END ? 0.60 : 0.40;
+      char.root.position.z = baseZ;
+      char.root.updateMatrixWorld(true);
+      if (canTouch) {
+        const lh = new THREE.Vector3(); char.leftHandAnchor.getWorldPosition(lh);
+        const rh = new THREE.Vector3(); char.rightHandAnchor.getWorldPosition(rh);
+        const nx = Math.sin(gateAngle), nz = Math.cos(gateAngle);
+        const faceDist = (h: THREE.Vector3) => (h.x - HINGE_X) * nx + (h.z - HINGE_Z) * nz;
+        const d = (faceDist(lh) + faceDist(rh)) / 2;
+        const target = 0.115; // mãos na face (0.085 meio-thickness + pequena folga)
+        const denom = Math.max(0.3, nz);
+        const delta = THREE.MathUtils.clamp((target - d) / denom, -0.30, 0.30);
+        char.root.position.z += delta;
+        char.root.updateMatrixWorld(true);
+      }
       break;
     }
     case 'knockdown_victim': {
@@ -1316,8 +1351,9 @@ export function applyCharacterPose(
     char.leftHandAnchor.children.length > 0 ||
     char.rightHandAnchor.children.length > 0 ||
     char.twoHandAnchor.children.length > 0;
-  // forge_strike: braço levanta para cima sobre a cabeça de propósito — a trava de
-  // auto-clearance (que relaxa rotation.x repetidamente) destruiria a pose.
-  if (gesture === 'forge_strike') return;
+  // forge_strike / push_gate / knockdown_victim: poses deliberadas que esticam braços
+  // através da máscara de cabeça/corpo — a trava de auto-clearance (que relaxa
+  // rotation.x repetidamente e rotaciona rotation.z) destruiria a pose.
+  if (gesture === 'forge_strike' || gesture === 'push_gate' || gesture === 'knockdown_victim') return;
   enforceCharacterSelfClearance(char, hasHeld);
 }

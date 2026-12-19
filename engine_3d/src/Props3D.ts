@@ -2129,17 +2129,17 @@ function buildHeavyGate(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number
   // luz quente dentro da passagem (acende quando a porta abre — design de "presença")
   const gateOpenP = THREE.MathUtils.clamp(angle / Math.max(0.6, restAngle), 0, 1);
   if (angle > 0.02) {
-    const innerLight = new THREE.PointLight('#ffd9a0', 0, 3.4);
-    innerLight.position.set(0, 1.15, -0.75);
-    innerLight.intensity = 2.8 * gateOpenP * gateOpenP;
+    const innerLight = new THREE.PointLight('#ffd9a0', 0, 3.6);
+    innerLight.position.set(0, 1.05, -0.95);
+    innerLight.intensity = 2.6 * gateOpenP * gateOpenP;
     g.add(innerLight);
-    const innerGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.9, 2.4),
-      new THREE.MeshBasicMaterial({ color: '#ffcf8a', transparent: true, opacity: 0.18 * gateOpenP, blending: THREE.AdditiveBlending, depthWrite: false })
+    // luz quente refletida pelo chão da passagem (material padrão)
+    const innerGlowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.9, 2.35),
+      new THREE.MeshStandardMaterial({ color: '#1d1611', roughness: 0.97, emissive: '#b57a3a', emissiveIntensity: 0.26 * gateOpenP })
     );
-    innerGlow.position.set(0, 1.15, -1.04);
-    innerGlow.rotation.y = Math.PI;
-    g.add(innerGlow);
+    innerGlowPlane.position.set(0, 1.15, -1.02);
+    g.add(innerGlowPlane);
   }
 
   // Porta de uma folha com dobradiço na esquerda -------------------------------
