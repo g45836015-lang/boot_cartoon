@@ -258,6 +258,14 @@ export interface ScenePropSpec {
   ruptureSec?: number;
   /** Tempo (segundos dentro do shot) do impacto do raio — usado por medieval_tower. */
   impactSec?: number;
+  /** Tempo (segundos dentro do shot) do início das fagulhas — usado por campfire. */
+  sparkSec?: number;
+  /** Tempo (segundos dentro do shot) em que as brasas acendem sob os pedaços — usado por campfire. */
+  emberSec?: number;
+  /** Tempo (segundos dentro do shot) em que as chamas começam a crescer — usado por campfire. */
+  flameStartSec?: number;
+  /** Tempo (segundos dentro do shot) em que as chamas alcançam a intensidade plena — usado por campfire. */
+  flameFullSec?: number;
   color?: string;
   label?: string;
   // v10.19: objeto de domínio composto por PRIMITIVAS (canhão, trem, emu, avião...)

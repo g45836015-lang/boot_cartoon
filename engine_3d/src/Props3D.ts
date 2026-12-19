@@ -340,7 +340,7 @@ export function buildCustomPartsMeshes(g: THREE.Group, parts: Custom3DPart[]): v
 
 // v10.22 item 1: ARQUÉTIPOS COMPOSTOS PARAMÉTRICOS — geradores bem proporcionados
 // (cor/escala parametrizáveis) que substituem primitivas soltas mal-formadas do LLM.
-export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage', 'wood_bridge', 'medieval_tower']);
+export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage', 'wood_bridge', 'medieval_tower', 'campfire']);
 
 // ---------- v10.23 (2): SILHUETAS COMPOSTAS ----------
 // Shapes do LLM que antes caíam no fallback (placa/pilar cinza) ganham anatomia
@@ -1711,6 +1711,225 @@ function buildMedievalTower(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   }
 }
 
+
+// ---------- v10.24: FOGUEIRA (evento VIAJANTE ACENDE UMA FOGUEIRA) ----------
+// Em estado apagado (chamas/luz zeradas) a montagem lê como uma fogueira extinta:
+// lenha carbonizada + monte de cinza + anel queimado. O efeito é determinístico
+// (RNG com seed fixo) e deriva de `spec` dentro do seu próprio shot, como os
+// outros arquetipos compostos. A transição apagado → brasa → chamas → luz plena
+// é de estado persistente (termina aceso) — sem apagar no final do vídeo.
+function buildCampfire(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const sparkSec = typeof spec.sparkSec === 'number' ? spec.sparkSec : 5.75;
+  const emberSec = typeof spec.emberSec === 'number' ? spec.emberSec : 6.10;
+  const flameStart = typeof spec.flameStartSec === 'number' ? spec.flameStartSec : 6.30;
+  const flameFull = typeof spec.flameFullSec === 'number' ? spec.flameFullSec : 8.90;
+  const flameRamp = Math.max(0.6, flameFull - flameStart);
+
+  // RNG determinístico (mesma sequência a cada frame)
+  let seed = 4242 >>> 0;
+  const rng = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // Montes de cinza / chão queimado — visíveis em TODOS os estados
+  const ashMat = new THREE.MeshStandardMaterial({ color: '#6e655c', roughness: 1.0 });
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 12), ashMat);
+  mound.scale.set(1.35, 0.34, 1.2);
+  mound.position.y = 0.045;
+  mound.receiveShadow = true;
+  g.add(mound);
+  const scorch = new THREE.Mesh(
+    new THREE.CircleGeometry(0.66, 28),
+    new THREE.MeshStandardMaterial({ color: '#191512', roughness: 1.0, transparent: true, opacity: 0.9 })
+  );
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = 0.012;
+  g.add(scorch);
+
+  // Pedrinhas ao redor (campfire clássico)
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#5b564e', roughness: 0.95 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.35 + (rng() - 0.5) * 0.25;
+    const rr = 0.66 + rng() * 0.08;
+    const rock = new THREE.Mesh(new THREE.SphereGeometry(0.075 + rng() * 0.045, 8, 6), rockMat);
+    rock.position.set(Math.sin(a) * rr, 0.055, Math.cos(a) * rr);
+    rock.scale.set(1.0 + rng() * 0.4, 0.72 + rng() * 0.28, 0.9 + rng() * 0.3);
+    rock.rotation.y = rng() * Math.PI;
+    rock.castShadow = true;
+    g.add(rock);
+  }
+
+  // Brasas (emissive) — crescem a partir de emberSec
+  const emberP = THREE.MathUtils.clamp((t - emberSec) / 1.0, 0, 1);
+  const emberGlowIntensity = Math.min(1, emberP * 1.4 + (t >= flameStart ? 0.5 : 0));
+
+  // Lenha carbonizada — 3 pedaços inclinados formando uma pirâmide solta
+  const logDefs: Array<{ pos: [number, number, number]; rot: [number, number, number]; scale: number }> = [
+    { pos: [0.0, 0.16, 0.0], rot: [0, 0.35, 0.06], scale: 1.0 },
+    { pos: [0.02, 0.34, -0.02], rot: [0, -0.85, 0.02], scale: 0.94 },
+    { pos: [-0.05, 0.19, 0.07], rot: [1.57, -0.15, 0], scale: 0.88 },
+  ];
+  for (const ld of logDefs) {
+    const charMat = new THREE.MeshStandardMaterial({
+      color: '#2a2019',
+      roughness: 0.92,
+      emissive: '#ff4d00',
+      emissiveIntensity: 1.15 * emberGlowIntensity,
+    });
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.78, 12), charMat);
+    log.position.set(ld.pos[0], ld.pos[1], ld.pos[2]);
+    log.rotation.set(ld.rot[0], ld.rot[1], ld.rot[2]);
+    log.scale.setScalar(ld.scale);
+    log.castShadow = true;
+    log.receiveShadow = true;
+    g.add(log);
+  }
+
+  if (emberP > 0) {
+    for (let i = 0; i < 9; i++) {
+      const a = rng() * Math.PI * 2;
+      const rr = rng() * 0.16;
+      const em = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028 + rng() * 0.024, 8, 6),
+        new THREE.MeshStandardMaterial({
+          color: '#ff7a1a',
+          emissive: '#ff4400',
+          emissiveIntensity: (1.6 + rng() * 1.8) * emberP,
+          roughness: 0.8,
+        })
+      );
+      em.position.set(Math.sin(a) * rr, 0.10 + rng() * 0.16, Math.cos(a) * rr);
+      g.add(em);
+    }
+  }
+
+  // Fumaça riscando para cima — depois do ígio, antes de morrer
+  if (t >= emberSec - 0.15 && t <= emberSec + 2.4) {
+    const smokeP = THREE.MathUtils.clamp((t - (emberSec - 0.15)) / 2.55, 0, 1);
+    for (let i = 0; i < 4; i++) {
+      const seed = i * 3.7;
+      const life = THREE.MathUtils.clamp(smokeP * 1.25 - i * 0.18, 0, 1);
+      if (life <= 0) continue;
+      const s = 0.16 + life * 0.42;
+      const wisp = new THREE.Mesh(
+        new THREE.SphereGeometry(s, 10, 8),
+        new THREE.MeshBasicMaterial({ color: '#9a918c', transparent: true, opacity: 0.30 * (1 - life * 0.55), depthWrite: false })
+      );
+      wisp.position.set(
+        Math.sin(seed + life * 2.3) * 0.10 + Math.sin(t * 0.8 + seed) * 0.05,
+        0.34 + life * 1.55,
+        Math.cos(seed + life * 1.7) * 0.08
+      );
+      wisp.scale.set(1, 1.45, 1);
+      g.add(wisp);
+    }
+  }
+
+  // Fagulhas — rajada logo após o clique do gesto, determinística
+  if (t >= sparkSec && t <= sparkSec + 1.1) {
+    const sparkT = t - sparkSec; // 0..1.1
+    const p = THREE.MathUtils.clamp(sparkT / 1.1, 0, 1);
+    const burst = Math.sin(Math.min(1, p * 1.15) * Math.PI);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.2;
+      const speed = 0.65 + rng() * 0.9;
+      const spark = new THREE.Mesh(
+        new THREE.BoxGeometry(0.032, 0.16 + rng() * 0.09, 0.032),
+        new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? '#ffffff' : '#ffd36b', transparent: true, opacity: 0.95 * burst, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      const d = p * speed;
+      spark.position.set(
+        Math.sin(a) * d * 0.75,
+        0.20 + Math.sin(p * 2.4) * 0.62 * burst + p * 0.45,
+        Math.cos(a) * d * 0.75
+      );
+      spark.rotation.set(Math.sin(a) * 0.6 * p, a, Math.cos(a) * 0.6 * p);
+      g.add(spark);
+    }
+    // brilho do estalo das fagulhas (luz pontual curta)
+    const sparkLight = new THREE.PointLight('#ffcf7a', 0, 3.2);
+    sparkLight.position.set(0, 0.5, 0);
+    sparkLight.intensity = 3.0 * burst;
+    g.add(sparkLight);
+    // halo difuso por trás do estalo
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.26 + (1 - burst) * 0.26, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#ffc36b', transparent: true, opacity: 0.26 * burst, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    halo.position.set(0, 0.40, 0);
+    halo.scale.set(1, 1.35, 1);
+    g.add(halo);
+  }
+
+  // Chamas — crescimento gradual a partir de flameStartSec e emissão contínua
+  const flameP = THREE.MathUtils.clamp((t - flameStart) / flameRamp, 0, 1);
+  if (flameP > 0) {
+    const eased = flameP * flameP * (3 - 2 * flameP); // smoothstep
+    const baseScale = 0.30 + 0.70 * eased;
+
+    const flameGroup = new THREE.Group();
+    const flicker1 = Math.sin(t * 11.3 + 0.4) * 0.5 + Math.sin(t * 23.7 + 1.7) * 0.5;
+    const flicker2 = Math.sin(t * 9.1 + 2.4);
+    const flicker3 = Math.sin(t * 13.7 + 4.1);
+
+    const flameMats = [
+      new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0.85 * eased, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: '#ffc93c', transparent: true, opacity: 0.82 * eased, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 * eased, blending: THREE.AdditiveBlending, depthWrite: false }),
+    ];
+    const flameDefs = [
+      { y: 0.42, r: 0.30 + 0.05 * eased, h: 1.00, mat: 0 },
+      { y: 0.36, r: 0.20, h: 0.66, mat: 1 },
+      { y: 0.30, r: 0.11, h: 0.42, mat: 2 },
+    ];
+    flameDefs.forEach((fd, i) => {
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(fd.r * baseScale, fd.h * baseScale * (1.0 + 0.10 * Math.sin(t * 9.5 + i * 2.1)), 12), flameMats[fd.mat]);
+      flame.position.set(Math.sin(t * 5.2 + i * 1.9) * 0.035 * eased, fd.y * baseScale, Math.cos(t * 4.3 + i * 1.2) * 0.030 * eased);
+      flame.scale.set(1.0 + 0.06 * Math.sin(t * 13.0 + i * 3.0), 1.0 + 0.12 * flicker1, 1.0 + 0.06 * Math.cos(t * 12.0 + i * 2.4));
+      flameGroup.add(flame);
+    });
+    // chama leve lateral para realismo
+    const side = new THREE.Mesh(new THREE.ConeGeometry(0.16 * baseScale, 0.62 * baseScale, 10), flameMats[0]);
+    side.position.set(0.16 * baseScale, 0.26, 0.05);
+    side.rotation.z = -0.22 + 0.10 * flicker2;
+    flameGroup.add(side);
+    const side2 = new THREE.Mesh(new THREE.ConeGeometry(0.14 * baseScale, 0.56 * baseScale, 10), flameMats[1]);
+    side2.position.set(-0.15 * baseScale, 0.25, -0.06);
+    side2.rotation.z = 0.20 + 0.09 * flicker3;
+    flameGroup.add(side2);
+    g.add(flameGroup);
+
+    // Halo de luz quente no chão ao redor do fogo
+    const groundGlow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.85 + eased * 0.80, 30),
+      new THREE.MeshBasicMaterial({ color: '#ff9435', transparent: true, opacity: 0.10 + 0.26 * eased, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    groundGlow.rotation.x = -Math.PI / 2;
+    groundGlow.position.y = 0.028;
+    g.add(groundGlow);
+
+    // Luz quente 3D — ilumina personagem + entorno (personagem está dentro do raio)
+    const fireLight = new THREE.PointLight('#ff9526', 0, 7.0);
+    fireLight.position.set(0, 0.62, 0);
+    const lightFull = 7.0;
+    fireLight.intensity = (lightFull * eased) * (0.90 + 0.10 * Math.sin(t * 11.9 + 1.1) + 0.05 * Math.sin(t * 31.3));
+    g.add(fireLight);
+
+    // Chama quente no anel/base das pedras (contra-luzes das cinzas)
+    const emberGlow = new THREE.PointLight('#ff5a1a', 0, 1.8);
+    emberGlow.position.set(0, 0.1, 0);
+    emberGlow.intensity = 2.2 * eased;
+    g.add(emberGlow);
+  }
+
+  // Em chamas apagadas, zero luz — retorno de segurança para frames anteriores ao ígio
+  if (t < emberSec) {
+    // Nenhuma luz nem chamas: o chão e a pedra são iluminados apenas pela atmosfera
+  }
+}
+
 export function buildSceneProp(
   spec: ScenePropSpec,
   shotTimeSec: number,
@@ -1908,6 +2127,7 @@ export function buildSceneProp(
         else if (spec.shape === 'quadruped_animal') buildQuadrupedAnimal(g, spec);
         else if (spec.shape === 'wood_bridge') buildWoodBridge(g, spec, shotTimeSec);
         else if (spec.shape === 'medieval_tower') buildMedievalTower(g, spec, shotTimeSec);
+        else if (spec.shape === 'campfire') buildCampfire(g, spec, shotTimeSec);
         else buildWheeledCarriage(g, spec, shotTimeSec);
         if (spec.label) {
           const lblTex = makeLabelTexture(spec.label);

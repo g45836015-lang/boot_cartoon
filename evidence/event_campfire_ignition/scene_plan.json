@@ -1,0 +1,295 @@
+{
+  "title": "Viajante acende uma fogueira",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [
+    {
+      "id": "traveler",
+      "role": "traveler",
+      "shirtColor": "#c29255",
+      "pantsColor": "#3e3428",
+      "skinColor": "#c8956c",
+      "outfitStyle": "casual",
+      "accessories": [
+        "scarf",
+        "cap"
+      ],
+      "scale": 1.0
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 4.3,
+      "narrationText": "Um viajante chega a uma fogueira extinta à noite na floresta.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        -0.4,
+        0.9,
+        0.1
+      ],
+      "cameraStartPos": [
+        0.85,
+        2.2,
+        6.45
+      ],
+      "cameraEndPos": [
+        0.7,
+        1.85,
+        5.7
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#17243a",
+          "fogColor": "#18243a",
+          "fogDensity": 0.024,
+          "ambientColor": "#45566f",
+          "directionalColor": "#b6c8de",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "grass",
+          "primaryColor": "#222c1d",
+          "secondaryColor": "#1c2517",
+          "pattern": "plain"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "pine_tree",
+            "color": "#1f3023",
+            "secondaryColor": "#18271c",
+            "count": 9,
+            "minScale": 1.0,
+            "maxScale": 1.6,
+            "distribution": "horizon_ring"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#3a4048",
+            "secondaryColor": "#2c3138",
+            "count": 4,
+            "minScale": 0.7,
+            "maxScale": 1.2,
+            "distribution": "horizon_ring"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "campfire",
+          "position": [
+            0.45,
+            0.0,
+            0.15
+          ],
+          "animate": "none",
+          "triggerSec": 0.0,
+          "sparkSec": 5.75,
+          "emberSec": 6.1,
+          "flameStartSec": 6.3,
+          "flameFullSec": 8.9,
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "traveler",
+          "position": [
+            -1.25,
+            0.0,
+            0.55
+          ],
+          "walkEndPosition": [
+            -0.18,
+            0.0,
+            0.55
+          ],
+          "rotationY": 0.75,
+          "gesture": "walk",
+          "expression": "determined"
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    },
+    {
+      "id": 2,
+      "startSec": 4.3,
+      "endSec": 12.0,
+      "narrationText": "O viajante pega a lenha, solta faíscas e a chama floresce.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        -0.4,
+        0.9,
+        0.1
+      ],
+      "cameraStartPos": [
+        0.7,
+        1.85,
+        5.7
+      ],
+      "cameraEndPos": [
+        0.4,
+        1.5,
+        5.0
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#17243a",
+          "fogColor": "#18243a",
+          "fogDensity": 0.024,
+          "ambientColor": "#45566f",
+          "directionalColor": "#b6c8de",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "grass",
+          "primaryColor": "#222c1d",
+          "secondaryColor": "#1c2517",
+          "pattern": "plain"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "pine_tree",
+            "color": "#1f3023",
+            "secondaryColor": "#18271c",
+            "count": 9,
+            "minScale": 1.0,
+            "maxScale": 1.6,
+            "distribution": "horizon_ring"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#3a4048",
+            "secondaryColor": "#2c3138",
+            "count": 4,
+            "minScale": 0.7,
+            "maxScale": 1.2,
+            "distribution": "horizon_ring"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "campfire",
+          "position": [
+            0.45,
+            0.0,
+            0.15
+          ],
+          "animate": "none",
+          "triggerSec": 0.0,
+          "sparkSec": 1.45,
+          "emberSec": 1.8,
+          "flameStartSec": 2.0,
+          "flameFullSec": 4.6,
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "traveler",
+          "position": [
+            -0.18,
+            0.0,
+            0.55
+          ],
+          "rotationY": 0.75,
+          "gesture": "inspect_lean",
+          "gestureTriggerSec": 5.0,
+          "expression": "determined",
+          "expressionAlt": "happy",
+          "expressionAltSec": 6.1
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "campfire_ignition",
+    "steps": [
+      {
+        "id": "campfire_apagada",
+        "startSec": 0.0,
+        "endSec": 1.7,
+        "intent": "camping scene at night — campfire extinguished, logs charred, no light"
+      },
+      {
+        "id": "viajante_aproxima",
+        "startSec": 1.3,
+        "endSec": 4.3,
+        "intent": "traveler approaches the dark campfire — legible walking stride"
+      },
+      {
+        "id": "posicionado_na_frente",
+        "startSec": 4.0,
+        "endSec": 5.0,
+        "intent": "traveler arrives in front of the fire — arrival reads as stationary"
+      },
+      {
+        "id": "acao_fogo_aceso",
+        "startSec": 4.9,
+        "endSec": 6.0,
+        "intent": "traveler performs the recognized action (lean/poke toward the fire)"
+      },
+      {
+        "id": "ignicao",
+        "startSec": 5.7,
+        "endSec": 6.5,
+        "intent": "sparks burst from the logs — ignition effect tied to the action's moment"
+      },
+      {
+        "id": "madeira_que_pega",
+        "startSec": 6.2,
+        "endSec": 7.4,
+        "intent": "charred wood catches flame — embers glow under the logs"
+      },
+      {
+        "id": "chamas_crescem",
+        "startSec": 6.9,
+        "endSec": 9.3,
+        "intent": "flames grow gradually — slow visual build-up with flicker"
+      },
+      {
+        "id": "luz_aquecendo",
+        "startSec": 7.1,
+        "endSec": 10.3,
+        "intent": "warm firelight illuminates the traveler and the surrounding environment"
+      },
+      {
+        "id": "estado_final_acesa",
+        "startSec": 9.3,
+        "endSec": 11.9,
+        "intent": "traveler near a lit fire — firelight persists to the end of the video"
+      }
+    ],
+    "required_archetypes": [
+      "campfire"
+    ],
+    "timing_markers": {
+      "leanSec": 5.0,
+      "sparkSec": 5.75,
+      "emberSec": 6.1,
+      "flameStartSec": 6.3,
+      "flameFullSec": 8.9,
+      "fireLightSec": 6.1,
+      "fireLightFullSec": 8.9,
+      "arrivalSec": 4.3
+    }
+  }
+}
