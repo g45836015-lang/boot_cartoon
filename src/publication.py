@@ -69,10 +69,12 @@ def bind_record(
     mp4: Path,
     report: Any,
     audit_sha256: Optional[str] = None,
+    invalidation_reason: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Cria um registro de tentativa vinculado ao conteúdo efetivamente auditado.
 
-    - report inválido (malformado ou None) -> report=None, audit_sha256=None.
+    - report inválido (malformado ou None) -> report=None, audit_sha256=None,
+      invalidation_reason preenchido (motivo específico do fail-closed, se houver).
     - report válido -> audit_sha256 obtido do argumento ou recalculado do arquivo.
       Se o arquivo não existe/não é legível, o registro fica report=None,
       audit_sha256=None (sem evidência de conteúdo, jamais passa).
@@ -80,15 +82,39 @@ def bind_record(
     mp4 = Path(mp4)
     report = sanitize_report(report)
     if report is None:
-        return {"attempt": int(attempt_no), "mp4": str(mp4), "report": None, "audit_sha256": None}
+        return {
+            "attempt": int(attempt_no),
+            "mp4": str(mp4),
+            "report": None,
+            "audit_sha256": None,
+            "invalidation_reason": str(invalidation_reason) if invalidation_reason else None,
+        }
     if audit_sha256:
         audit_sha256 = str(audit_sha256).strip().lower()
     else:
         try:
             audit_sha256 = sha256_file(mp4)
         except Exception:
-            return {"attempt": int(attempt_no), "mp4": str(mp4), "report": None, "audit_sha256": None}
-    return {"attempt": int(attempt_no), "mp4": str(mp4), "report": report, "audit_sha256": audit_sha256}
+            return {
+                "attempt": int(attempt_no),
+                "mp4": str(mp4),
+                "report": None,
+                "audit_sha256": None,
+                "invalidation_reason": str(invalidation_reason) if invalidation_reason else "hash_ausente",
+            }
+    return {
+        "attempt": int(attempt_no),
+        "mp4": str(mp4),
+        "report": report,
+        "audit_sha256": audit_sha256,
+        "invalidation_reason": None,
+    }
+
+
+def _record_reason(rec: Dict[str, Any], fallback: str) -> str:
+    """Motivo de bloqueio do registro — prioriza invalidação explícita (fail-closed)."""
+    reason = str(rec.get("invalidation_reason") or "").strip()
+    return reason if reason else str(fallback)
 
 
 def attempt_binding(
@@ -198,6 +224,8 @@ def final_publish_check(record: Dict[str, Any]) -> Dict[str, Any]:
         rec.get("report"),
         rec.get("audit_sha256"),
     )
+    if not binding["valid"]:
+        binding["reason"] = _record_reason(rec, binding.get("reason", "indefinido"))
     return {
         "valid": bool(binding["valid"]),
         "reason": str(binding.get("reason", "indefinido")),
@@ -227,6 +255,8 @@ def pick_publish_attempt(records: List[Dict[str, Any]]) -> Optional[Dict[str, An
             rec.get("report"),
             rec.get("audit_sha256"),
         )
+        if not binding["valid"]:
+            binding["reason"] = _record_reason(rec, binding.get("reason", "indefinido"))
         rec["binding"] = binding
         rec["valid"] = bool(binding["valid"])
         if binding["valid"]:

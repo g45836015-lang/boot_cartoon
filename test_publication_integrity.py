@@ -240,3 +240,47 @@ def test_malformed_report_blocks(tmp_path):
     assert assertion["valid"] is False
     assert assertion["reason"] in ("relatorio_malformado", "quality_gate_indisponivel")
     assert pick_publish_attempt([record]) is None
+
+
+# ---------- TESTE: alteração durante a auditoria (janela hash antes/depois) ----------
+
+def test_content_changes_during_audit_blocks(tmp_path, monkeypatch):
+    """Hash inicial e final diferem durante a auditoria — relatório descartado."""
+    def changing_audit(out_mp4, *a, **k):
+        Path(out_mp4).write_bytes(b"mutated-during-audit")
+        return _report(out_mp4, score=99.0)
+
+    monkeypatch.setattr(pipeline, "_audit_with_retries", changing_audit)
+
+    mp = tmp_path / "clip.mp4"
+    mp.write_bytes(b"v1-initial")
+
+    rec = pipeline._audit_and_bind(mp, {}, "pt", "job_hash_window", 1)
+
+    assert rec["report"] is None
+    assert rec["audit_sha256"] is None
+    assert rec["invalidation_reason"] == "arquivo_alterado_durante_auditoria"
+    assert pick_publish_attempt([rec]) is None
+
+    b = attempt_binding(1, mp, rec["report"], rec["audit_sha256"])
+    assert b["valid"] is False
+
+
+def test_stable_audit_hash_window_approves(tmp_path, monkeypatch):
+    """Arquivo estável durante a auditoria — relatório aceito, hash estável."""
+    def stable_audit(out_mp4, *a, **k):
+        return _report(out_mp4, score=99.0)
+
+    monkeypatch.setattr(pipeline, "_audit_with_retries", stable_audit)
+
+    mp = tmp_path / "clip.mp4"
+    mp.write_bytes(b"v1")
+
+    rec = pipeline._audit_and_bind(mp, {}, "pt", "job_hash_window_stable", 1)
+
+    assert rec["report"] is not None
+    assert rec["audit_sha256"] == sha256_file(mp)
+    assert rec["invalidation_reason"] is None
+    chosen = pick_publish_attempt([rec])
+    assert chosen is not None
+    assert chosen["binding"]["reason"] == "ok"

@@ -7,7 +7,7 @@ import time
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 
@@ -102,24 +102,36 @@ def _audit_and_bind(out_mp4: Path, scene_plan: Dict[str, Any], channel_code: str
 
     Garante que:
       - o relatório só entre em vigor quando for estruturalmente válido;
-      - o hash de auditoria seja o hash do arquivo EFETIVAMENTE auditado (hash do
-        conteúdo no instante da aprovação);
+      - o hash de auditoria seja o hash do arquivo EFETIVAMENTE auditado — hash
+        calculado ANTES e DEPOIS da auditoria; se o arquivo mudar durante a
+        avaliação, o relatório é descartado (fail-closed, nunca reutilizado);
       - se a auditoria não produzir um relatório válido, o registro fica
         report=None e a tentativa permanece bloqueada.
     """
+    mp4 = Path(out_mp4)
     try:
-        report = sanitize_report(_audit_with_retries(out_mp4, scene_plan, channel_code, job_id))
+        before_sha = sha256_file(mp4)
+    except Exception as hash_exc:
+        print(f"[{job_id}] Aviso: impossível calcular sha256 antes da auditoria ({hash_exc}) — tomada bloqueada por falta de evidência de conteúdo.")
+        return bind_record(attempt, mp4, None, invalidation_reason="hash_ausente")
+    try:
+        report = sanitize_report(_audit_with_retries(mp4, scene_plan, channel_code, job_id))
     except Exception as audit_exc:
         # Auditoria lançou exceção -> report=None (fail-closed). Nenhum caminho alternativo.
         print(f"[{job_id}] Auditoria lançou exceção ({type(audit_exc).__name__}: {audit_exc}) — sem evidência de aprovação.")
-        return bind_record(attempt, Path(out_mp4), None)
-    if report is None:
-        return bind_record(attempt, Path(out_mp4), None)
+        return bind_record(attempt, mp4, None, invalidation_reason="auditoria_indisponivel")
     try:
-        return bind_record(attempt, Path(out_mp4), report, audit_sha256=sha256_file(Path(out_mp4)))
+        after_sha = sha256_file(mp4)
     except Exception as hash_exc:
-        print(f"[{job_id}] Aviso: falhou ao calcular sha256 do artefato auditado ({hash_exc}) — tomada bloqueada por falta de evidência de conteúdo.")
-        return bind_record(attempt, Path(out_mp4), None)
+        print(f"[{job_id}] Aviso: impossível calcular sha256 após a auditoria ({hash_exc}) — tomada bloqueada.")
+        return bind_record(attempt, mp4, None, invalidation_reason="hash_ausente")
+    if after_sha != before_sha:
+        # Arquivo foi alterado durante a auditoria — relatório descartado.
+        print(f"[{job_id}] Arquivo alterado DURANTE a auditoria (hash antes ≠ hash depois) — relatório descartado.")
+        return bind_record(attempt, mp4, None, invalidation_reason="arquivo_alterado_durante_auditoria")
+    if report is None:
+        return bind_record(attempt, mp4, None, invalidation_reason="auditoria_indisponivel")
+    return bind_record(attempt, mp4, report, audit_sha256=after_sha)
 
 
 def _build_gate_feedback(report) -> str:
@@ -339,35 +351,50 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     chosen = pick_publish_attempt(attempt_records)
     decision_summary = publish_decision_summary(attempt_records)
 
-    # Última verificação imediatamente antes da publicação (re-checagem independente).
+    # Última verificação imediatamente antes da publicação (re-checagem independente),
+    # seguida de um snapshot imutável do artefato aprovado. YouTube e redes sociais
+    # recebem o MESMO arquivo (o snapshot) — a integridade é conferida antes do upload.
     final_check = None
+    snapshot_mp4 = None
+    snapshot_sha256 = None
     if chosen is not None:
         final_check = final_publish_check(chosen)
+        if final_check["valid"]:
+            # Snapshot imutável — copia o artefato aprovado e verifica o hash.
+            # Dispensa a possibilidade de qualquer alteração entre a checagem e o upload.
+            try:
+                snapshot_mp4 = out_dir / f"{job_id}_approved_artifact.mp4"
+                shutil.copyfile(Path(chosen["mp4"]), snapshot_mp4)
+                snapshot_sha256 = sha256_file(snapshot_mp4)
+            except Exception as snap_exc:
+                print(f"[{job_id}] Aviso: falhou ao criar snapshot do artefato aprovado ({snap_exc}) — bloqueando.")
+                final_check = {"valid": False, "reason": "snapshot_falhou"}
+                snapshot_mp4 = None
+                snapshot_sha256 = None
+            if final_check["valid"] and snapshot_sha256 != (str(chosen.get("audit_sha256") or "").strip().lower()):
+                final_check = {"valid": False, "reason": "snapshot_hash_divergente"}
+                snapshot_mp4 = None
+                snapshot_sha256 = None
         if not final_check["valid"]:
             print(f"[{job_id}] Última verificação antes da publicação FALHOU: {final_check['reason']} — publicação bloqueada.")
             chosen = None
 
-    if chosen is None:
-        # Bloqueio — artefatos permanecem para revisão; nada é publicado.
-        if final_check is not None:
-            print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — {final_check['reason']}.")
-        else:
-            print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — nenhuma tentativa passou com relatório válido.")
+    def _block_and_return(reason: str, final: Optional[Dict[str, Any]]):
+        print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — {reason}.")
         for att in decision_summary["attempts"]:
             print(f"[{job_id}]   tomada {att['attempt']}: {'válida' if att['valid'] else 'BLOQUEADA'} — motivo: {att['reason']}")
         try:
             record_attempted_topic(str(topic.get("topic_key", "")), channel.code, 0.0, str(topic.get("title_en", "")))
         except Exception as att_exc:
             print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
-        blocked_reason = (final_check or {}).get("reason") or "nenhuma tomada passou com relatório válido e vinculado"
         try:
             (out_dir / "publication_decision.json").write_text(json.dumps({
                 "job_id": job_id,
                 "channel": channel.code,
                 "decision": "blocked",
                 "recorded_attempts": decision_summary["attempts"],
-                "reason": blocked_reason,
-                "final_check": final_check,
+                "reason": reason,
+                "final_check": final,
                 "recorded_at": datetime.now(timezone.utc).isoformat(),
             }, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception as exc:
@@ -377,10 +404,22 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         print(f"[{job_id}] CONCLUÍDO (BLOQUEADO) -> {out_dir}")
         return
 
+    if chosen is None:
+        # reason: priorizar o motivo específico do registro de tentativa bloqueada
+        # (ex.: auditoria_indisponivel, arquivo_alterado_durante_auditoria) ;
+        # fallback para final_check (quando a verificação final falhou) ou o gate genérico.
+        first_blocked = next((att for att in (decision_summary.get("attempts") or []) if not att.get("valid")), None)
+        _block_and_return(
+            str((final_check or {}).get("reason") or (first_blocked or {}).get("reason") or "nenhuma tomada passou com relatório válido e vinculado"),
+            final_check,
+        )
+        return
+
+    # Artefato publicado = snapshot imutável (conteúdo aprovado exato).
     chosen_report = chosen["report"]
     chosen_plan = chosen.get("plan") or scene_plan
-    out_mp4 = Path(chosen["mp4"])
-    out_mp4_sha256 = sha256_file(out_mp4)
+    out_mp4 = Path(snapshot_mp4)
+    out_mp4_sha256 = snapshot_sha256
 
     (out_dir / "scene_plan.json").write_text(json.dumps(chosen_plan, indent=2, ensure_ascii=False), encoding="utf-8")
     (out_dir / "quality_report.json").write_text(json.dumps(asdict(chosen_report), indent=2, ensure_ascii=False), encoding="utf-8")
@@ -398,8 +437,10 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     }, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # v10.5: artifact limpo — remove as outras tomadas (não-publicadas) para não subir "vídeo duplicado"
+    # (o record da tomada publica fica intacto — é o artefato original avaliado; o snapshot é o publicado)
+    chosen_mp4 = Path(chosen["mp4"])
     for rec in attempt_records:
-        if Path(rec["mp4"]) != out_mp4:
+        if Path(rec["mp4"]) != out_mp4 and Path(rec["mp4"]) != chosen_mp4:
             Path(rec["mp4"]).unlink(missing_ok=True)
             print(f"[{job_id}] Tomada não-publicada removida do artifact (nota {(rec.get('report').total_score if rec.get('report') else None)}): {Path(rec['mp4']).name}")
 
