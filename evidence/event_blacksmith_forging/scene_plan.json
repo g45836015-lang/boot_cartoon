@@ -1,0 +1,281 @@
+{
+  "title": "Ferreiro trabalha sobre metal",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [
+    {
+      "id": "smith",
+      "role": "blacksmith",
+      "shirtColor": "#7a5a3a",
+      "pantsColor": "#3a3428",
+      "skinColor": "#c8956c",
+      "outfitStyle": "overalls",
+      "accessories": [
+        "cap"
+      ],
+      "scale": 1.0
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 2.0,
+      "narrationText": "Um ferreiro chega a sua bigorna.",
+      "environment": "street_plaza",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        -0.15,
+        0.8,
+        0.25
+      ],
+      "cameraStartPos": [
+        0.75,
+        2.45,
+        6.4
+      ],
+      "cameraEndPos": [
+        0.55,
+        2.1,
+        5.85
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0d0906",
+          "fogColor": "#120c07",
+          "fogDensity": 0.021,
+          "ambientColor": "#5a4433",
+          "directionalColor": "#ffd9a0",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "dirt",
+          "primaryColor": "#17110c",
+          "secondaryColor": "#100c08",
+          "pattern": "plain"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "rock_formation",
+            "color": "#211d18",
+            "secondaryColor": "#181510",
+            "count": 5,
+            "minScale": 0.7,
+            "maxScale": 1.3,
+            "distribution": "horizon_ring"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "anvil_forge",
+          "position": [
+            0.42,
+            0.0,
+            0.3
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "forgeStrikeTimes": [
+            3.0,
+            4.9,
+            6.8,
+            8.7,
+            10.6
+          ],
+          "forgeTotalStrikes": 5,
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "smith",
+          "position": [
+            -1.6,
+            0.0,
+            0.3
+          ],
+          "walkEndPosition": [
+            -0.42,
+            0.0,
+            0.3
+          ],
+          "rotationY": 1.5708,
+          "gesture": "walk",
+          "expression": "determined"
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    },
+    {
+      "id": 2,
+      "startSec": 2.0,
+      "endSec": 12.0,
+      "narrationText": "O ferreiro martelaria, deforma a metalada e inspeciona o resultado.",
+      "environment": "street_plaza",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        -0.15,
+        0.8,
+        0.25
+      ],
+      "cameraStartPos": [
+        0.55,
+        2.1,
+        5.85
+      ],
+      "cameraEndPos": [
+        0.38,
+        1.8,
+        5.55
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0d0906",
+          "fogColor": "#120c07",
+          "fogDensity": 0.021,
+          "ambientColor": "#5a4433",
+          "directionalColor": "#ffd9a0",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "dirt",
+          "primaryColor": "#17110c",
+          "secondaryColor": "#100c08",
+          "pattern": "plain"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "rock_formation",
+            "color": "#211d18",
+            "secondaryColor": "#181510",
+            "count": 5,
+            "minScale": 0.7,
+            "maxScale": 1.3,
+            "distribution": "horizon_ring"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "anvil_forge",
+          "position": [
+            0.42,
+            0.0,
+            0.3
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "forgeStrikeTimes": [
+            1.0,
+            2.9,
+            4.8,
+            6.7,
+            8.6
+          ],
+          "forgeTotalStrikes": 5,
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "smith",
+          "position": [
+            -0.42,
+            0.0,
+            0.3
+          ],
+          "rotationY": 1.5708,
+          "gesture": "forge_strike",
+          "expression": "determined",
+          "expressionAlt": "happy",
+          "expressionAltSec": 11.0,
+          "heldProp": "mallet",
+          "heldHand": "left"
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "blacksmith_forging",
+    "steps": [
+      {
+        "id": "ferreiro_ausente",
+        "startSec": 0.0,
+        "endSec": 1.5,
+        "intent": "forge workshop at night — anvil present, metal piece dark and cold"
+      },
+      {
+        "id": "ferreiro_aproxima",
+        "startSec": 1.1,
+        "endSec": 2.2,
+        "intent": "blacksmith walks toward the anvil — legible walking stride"
+      },
+      {
+        "id": "posicionado_na_bigorna",
+        "startSec": 2.0,
+        "endSec": 2.9,
+        "intent": "blacksmith reaches the anvil — arrival reads as stationary"
+      },
+      {
+        "id": "primeira_pancada",
+        "startSec": 2.95,
+        "endSec": 3.85,
+        "intent": "hammer rises and strikes the metal — sparks at contact"
+      },
+      {
+        "id": "metal_reagindo",
+        "startSec": 3.5,
+        "endSec": 4.9,
+        "intent": "metal reacts to the blow — visible deformation pulse and heat"
+      },
+      {
+        "id": "metal_deformado_progressivo",
+        "startSec": 4.4,
+        "endSec": 9.6,
+        "intent": "repeated blows — metal progressively flattens and glows"
+      },
+      {
+        "id": "ferreiro_inspeciona",
+        "startSec": 9.8,
+        "endSec": 11.2,
+        "intent": "hammer stops; blacksmith inspects the transformed piece"
+      },
+      {
+        "id": "estado_final_deformado",
+        "startSec": 10.4,
+        "endSec": 11.95,
+        "intent": "blacksmith near an anvil with deformed incandescent metal"
+      }
+    ],
+    "required_archetypes": [
+      "anvil_forge"
+    ],
+    "timing_markers": {
+      "arrivalSec": 2.0,
+      "strikeSec": [
+        3.0,
+        4.9,
+        6.8,
+        8.7,
+        10.6
+      ],
+      "inspectSec": 11.0,
+      "totalStrikes": 5
+    }
+  }
+}

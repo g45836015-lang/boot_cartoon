@@ -340,7 +340,7 @@ export function buildCustomPartsMeshes(g: THREE.Group, parts: Custom3DPart[]): v
 
 // v10.22 item 1: ARQUÉTIPOS COMPOSTOS PARAMÉTRICOS — geradores bem proporcionados
 // (cor/escala parametrizáveis) que substituem primitivas soltas mal-formadas do LLM.
-export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage', 'wood_bridge', 'medieval_tower', 'campfire']);
+export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage', 'wood_bridge', 'medieval_tower', 'campfire', 'anvil_forge', 'heavy_gate', 'training_arrow', 'training_target', 'creature_beast']);
 
 // ---------- v10.23 (2): SILHUETAS COMPOSTAS ----------
 // Shapes do LLM que antes caíam no fallback (placa/pilar cinza) ganham anatomia
@@ -1930,6 +1930,607 @@ function buildCampfire(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number)
   }
 }
 
+
+// =========================================================================
+// v10.24 — EVENTO BATTERY: anvil_forge / heavy_gate / training_arrow / training_target / creature_beast
+// Cada builder é determinístico por tempo local do shot (sem física real); a coerência
+// visual das interações (pancadas, impacto, investida) é teatral: o espectador lê a
+// causa→efeito pelas janelas de tempo, não por simulação física.
+// =========================================================================
+
+// --- Ferreiro: bigorna + metal incandescente com deformação progressiva ------------
+function buildForge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const strikes = Array.isArray(spec.forgeStrikeTimes) ? spec.forgeStrikeTimes.slice().sort((a, b) => a - b) : [1.0, 2.9, 4.8, 6.7, 8.6];
+  const total = Math.max(1, spec.forgeTotalStrikes ?? strikes.length);
+
+  // Deterministic RNG (same sequence every frame)
+  let seed = 9182 >>> 0;
+  const rng = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // Número de pancadas impactos até t (determinístico, sem estado)
+  let hammered = 0;
+  for (const st of strikes) if (t >= st + 0.07) hammered += 1;
+  const progress = Math.min(1, hammered / total);
+
+  // Pulse de impacto: cresce de 1→0 ao longo de 0.22s após cada pancada
+  let pulse = 0;
+  for (const st of strikes) {
+    const dt = t - (st + 0.07);
+    if (dt >= 0 && dt < 0.22) pulse = Math.max(pulse, 1 - dt / 0.22);
+  }
+
+  // --- Bigorna clássica: base larga, cintura, face de martelo, corno -------------
+  const steelMat = new THREE.MeshStandardMaterial({ color: '#384049', metalness: 0.78, roughness: 0.38 });
+  const steelMat2 = new THREE.MeshStandardMaterial({ color: '#2d343c', metalness: 0.72, roughness: 0.42 });
+  const anvilBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.36), steelMat2);
+  anvilBase.position.y = 0.08;
+  anvilBase.castShadow = true; anvilBase.receiveShadow = true;
+  const anvilWaist = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.34, 0.26), steelMat2);
+  anvilWaist.position.y = 0.33;
+  anvilWaist.castShadow = true;
+  const anvilTop = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.15, 0.33), steelMat);
+  anvilTop.position.y = 0.545;
+  anvilTop.castShadow = true; anvilTop.receiveShadow = true;
+  const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.10, 0.34, 12), steelMat);
+  horn.position.set(0.45, 0.545, 0); horn.rotation.z = -Math.PI / 2;
+  horn.castShadow = true;
+  // pé da bigorna (base/plinto)
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.44), steelMat2);
+  plinth.position.y = 0.045;
+  plinth.castShadow = true; plinth.receiveShadow = true;
+  g.add(plinth, anvilBase, anvilWaist, anvilTop, horn);
+
+  // --- Metal incandescente sobre a face (deforma progressivamente por pancada) ----
+  const metalMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color().setHSL(0.06, 0.72, 0.10 + 0.10 * progress),
+    metalness: 0.25,
+    roughness: 0.42,
+    emissive: new THREE.Color().setHSL(0.045, 1.0, 0.30 + 0.14 * progress),
+    emissiveIntensity: 0.20 + 1.45 * progress + 3.2 * pulse,
+  });
+  const metal = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.11, 0.16, 2, 0.025), metalMat);
+  metal.castShadow = true; metal.receiveShadow = true;
+  const squashY = 1 - 0.44 * pulse;
+  const deformY = squashY * (1 - 0.44 * progress);
+  metal.scale.set(1 + 0.30 * progress, deformY, 1 + 0.50 * progress);
+  const halfH = 0.055 * deformY;
+  // base do metal apoia na face do anvil (0.62) — o índice inferior é sempre 0.615
+  metal.position.set(0, 0.615 + halfH, 0);
+  // deformação assimétrica sutil (lameixa inclinada a cada pancada)
+  const tiltDir = hammered % 2 === 0 ? 1 : -1;
+  metal.rotation.y = tiltDir * 0.05 * Math.min(1, hammered / 2);
+  metal.rotation.z = tiltDir * 0.045 * Math.min(1, hammered / 2);
+  g.add(metal);
+
+  // --- Fagulhas por pancada (determinísticas, na ferragem do contato) -------------
+  for (let i = 0; i < strikes.length; i++) {
+    const st = strikes[i];
+    const dt = t - (st + 0.07);
+    if (dt < 0 || dt > 0.42) continue;
+    const p = Math.min(1, dt / 0.42);
+    for (let k = 0; k < 13; k++) {
+      const a = (k / 13) * Math.PI * 2 + 0.35 + i * 0.7;
+      const seedK = (i * 997 + k * 61) >>> 0;
+      const speed = 0.55 + (seedK % 100) / 170;
+      const spark = new THREE.Mesh(
+        new THREE.BoxGeometry(0.024, 0.10 + (seedK % 10) / 70, 0.024),
+        new THREE.MeshBasicMaterial({
+          color: k % 4 === 0 ? '#ffffff' : '#ffd36b',
+          transparent: true,
+          opacity: 0.95 * (1 - p),
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const d = p * speed;
+      spark.position.set(
+        Math.sin(a) * d * 0.62 + (seedK % 7 - 3) * 0.012,
+        0.70 + Math.sin(Math.min(1, p * 1.4) * Math.PI) * 0.34 * (1 - p * 0.55),
+        Math.cos(a) * d * 0.62
+      );
+      spark.rotation.set(a * 0.4, 0, Math.sin(a) * 0.7);
+      g.add(spark);
+    }
+    // brilho curto no estalo — discreto, cintado ao contato
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09 + 0.04 * (1 - p), 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0.14 * (1 - p), blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    flash.position.set(0, 0.70, 0);
+    g.add(flash);
+  }
+
+  // --- Calor: brilho no chão + luz quente ----------------------------------------
+  const glowOpacity = 0.08 + 0.24 * progress + 0.20 * pulse;
+  const groundGlow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.50 + progress * 0.34, 28),
+    new THREE.MeshBasicMaterial({ color: '#ff8f2e', transparent: true, opacity: glowOpacity, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  groundGlow.rotation.x = -Math.PI / 2;
+  groundGlow.position.y = 0.02;
+  g.add(groundGlow);
+
+  const forgeLight = new THREE.PointLight('#ff9526', 0, 5.5);
+  forgeLight.position.set(0, 0.85, 0);
+  forgeLight.intensity = (0.35 + 1.6 * progress) * (0.92 + 0.08 * Math.sin(t * 9.7 + 0.6)) + 2.4 * pulse;
+  g.add(forgeLight);
+
+  // v10.24: chamas/halo discreto ao redor da superior do metal — quente sem ofuscar
+  if (hammered > 0) {
+    const heat = 0.30 + 0.45 * progress + 0.55 * pulse;
+    const haloDial = new THREE.Mesh(
+      new THREE.CircleGeometry(0.34 + progress * 0.12, 24),
+      new THREE.MeshBasicMaterial({ color: '#ff8c2a', transparent: true, opacity: heat * 0.18, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    haloDial.rotation.x = -Math.PI / 2;
+    haloDial.position.set(0, 0.612, 0);
+    g.add(haloDial);
+  }
+}
+
+// --- Porta pesada medieval (castelo) -------------------------------------------
+function buildHeavyGate(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const resistEnd = typeof spec.gateResistEndSec === 'number' ? spec.gateResistEndSec : 1.5;
+  const slowEnd = typeof spec.gateSlowEndSec === 'number' ? spec.gateSlowEndSec : 3.1;
+  const openEnd = typeof spec.gateOpenEndSec === 'number' ? spec.gateOpenEndSec : 7.0;
+  const restAngle = typeof spec.gateRestAngle === 'number' ? spec.gateRestAngle : 2.05;
+
+  const angleAt = (time: number): number => {
+    if (time <= resistEnd) return 0;
+    if (time <= slowEnd) {
+      const u = (time - resistEnd) / (slowEnd - resistEnd);
+      return 0.28 * u * u;                          // movimento lento, começa no raspa
+    }
+    if (time <= openEnd) {
+      const u = (time - slowEnd) / (openEnd - slowEnd);
+      return 0.28 + (restAngle - 0.28) * u * u;     // acelera progressivamente
+    }
+    const settle = Math.min(1, (time - openEnd) / 0.7);
+    const wobble = Math.sin(Math.min(1, (time - openEnd) / 0.7) * Math.PI) * 0.05 * (1 - settle);
+    return restAngle + wobble;                      // leve oscilação de "trinco", depois fixo
+  };
+  const angle = angleAt(t);
+
+  // Portação: pilares + arco/chave -------------------------------------------
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#4a5058', metalness: 0.25, roughness: 0.72 });
+  const stoneDark = new THREE.MeshStandardMaterial({ color: '#3b4047', metalness: 0.2, roughness: 0.78 });
+  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.62, 0.46), stoneMat);
+  pillarL.position.set(-1.78, 1.31, 0);
+  const pillarR = pillarL.clone(); pillarR.position.set(1.78, 1.31, 0);
+  // ponta/cap para a pilha
+  const capL = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.20, 0.56), stoneDark);
+  capL.position.set(-1.78, 2.72, 0);
+  const capR = capL.clone(); capR.position.set(1.78, 2.72, 0);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.98, 0.36, 0.44), stoneMat);
+  lintel.position.set(0, 2.88, 0);
+  pillarL.castShadow = true; pillarR.castShadow = true; capL.castShadow = true; capR.castShadow = true; lintel.castShadow = true;
+  g.add(pillarL, pillarR, capL, capR, lintel);
+
+  // Passagem escura atrás da porta (passage é fundo do evento) -----------------
+  const passage = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.5, 3.1),
+    new THREE.MeshBasicMaterial({ color: '#0b0d12', side: THREE.DoubleSide })
+  );
+  passage.position.set(0, 1.42, -1.1);
+  g.add(passage);
+  // sombra de chão na passagem
+  const passageFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.5, 2.6),
+    new THREE.MeshStandardMaterial({ color: '#15181f', roughness: 0.95 })
+  );
+  passageFloor.rotation.x = -Math.PI / 2;
+  passageFloor.position.set(0, 0.0, -1.35);
+  g.add(passageFloor);
+  // luz quente dentro da passagem (acende quando a porta abre — design de "presença")
+  const gateOpenP = THREE.MathUtils.clamp(angle / Math.max(0.6, restAngle), 0, 1);
+  if (angle > 0.02) {
+    const innerLight = new THREE.PointLight('#ffd9a0', 0, 3.4);
+    innerLight.position.set(0, 1.15, -0.75);
+    innerLight.intensity = 2.8 * gateOpenP * gateOpenP;
+    g.add(innerLight);
+    const innerGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.9, 2.4),
+      new THREE.MeshBasicMaterial({ color: '#ffcf8a', transparent: true, opacity: 0.18 * gateOpenP, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    innerGlow.position.set(0, 1.15, -1.04);
+    innerGlow.rotation.y = Math.PI;
+    g.add(innerGlow);
+  }
+
+  // Porta de uma folha com dobradiço na esquerda -------------------------------
+  const hingeX = -1.55, hingeZ = 0.18;
+  const doorGroup = new THREE.Group();
+  doorGroup.position.set(hingeX, 0, hingeZ);
+  doorGroup.rotation.y = angle; // gira para trás (a passagem)
+
+  // madeira
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#6b4530', roughness: 0.72 });
+  const woodMat2 = new THREE.MeshStandardMaterial({ color: '#5a3c28', roughness: 0.76 });
+  // 7 tábuas verticais
+  for (let i = 0; i < 7; i++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.42, 0.17), i % 2 === 0 ? woodMat : woodMat2);
+    plank.position.set(0.21 + i * 0.36 + 0.18, 1.32, 0);
+    plank.castShadow = true; plank.receiveShadow = true;
+    doorGroup.add(plank);
+  }
+  // maçanetas/ferragens: tiras metálicas horizontais
+  const ironMat = new THREE.MeshStandardMaterial({ color: '#33383f', metalness: 0.75, roughness: 0.36 });
+  const ironBandY = [0.42, 1.32, 2.24];
+  for (const by of ironBandY) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.17, 0.205), ironMat);
+    band.position.set(1.45, by, 0.0);
+    band.castShadow = true;
+    doorGroup.add(band);
+    for (let r = 0; r < 5; r++) {
+      const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), ironMat);
+      rivet.position.set(0.30 + r * 0.62, by, 0.115);
+      doorGroup.add(rivet);
+    }
+  }
+  // travamento central (fechamento infernal)
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, 0.22), ironMat);
+  bar.position.set(1.28, 1.32, 0.02);
+  bar.castShadow = true;
+  doorGroup.add(bar);
+  // dobradiças
+  for (const by of [0.45, 1.32, 2.19]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.34, 10), ironMat);
+    barrel.rotation.z = 0; // vertical
+    barrel.position.set(-0.02, by, 0);
+    doorGroup.add(barrel);
+  }
+  g.add(doorGroup);
+}
+
+// --- Alvo de treino (disco com anéis) ----------------------------------------------
+function buildTrainingTarget(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const hitSec = typeof spec.targetHitSec === 'number' ? spec.targetHitSec : 5.6;
+
+  // madeira / pedestal
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#6b4f35', roughness: 0.8 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 1.0, 10), woodMat);
+  post.position.set(0, 0.5, 0);
+  post.castShadow = true;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.14, 12), woodMat);
+  base.position.set(0, 0.07, 0);
+  base.castShadow = true;
+  g.add(post, base);
+
+  // disco alvo: anéis concêntricos (linho/vermelho/azul)
+  const targetGroup = new THREE.Group();
+  targetGroup.position.set(0, 1.18, 0);
+  const discR = 0.46;
+  const rings: Array<[number, string]> = [
+    [0.46, '#f3f0e6'], // pano claro
+    [0.34, '#dc2626'], // vermelho
+    [0.21, '#f3f0e6'],
+    [0.10, '#1e293b'], // alvo escuro
+  ];
+  rings.forEach(([r, col], i) => {
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(r, r, 0.045, 32),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 })
+    );
+    disc.rotation.x = Math.PI / 2;
+    disc.position.set(0, 0, 0.025 + i * 0.006);
+    disc.castShadow = true;
+    targetGroup.add(disc);
+  });
+  // estrutura do corredor (de suporte)
+  const strut = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.30, 0.06), woodMat);
+  strut.position.set(0, -0.32, 0);
+  targetGroup.add(strut);
+  g.add(targetGroup);
+
+  // reação ao impacto: ressalto + oscilação decaindo
+  const dt = t - hitSec;
+  let sway = 0;
+  if (dt >= 0 && dt < 2.2) {
+    const osc = Math.cos(dt * 16) * Math.exp(-dt * 3.0);
+    sway = Math.min(0.5, 0.55 * osc);
+  }
+  targetGroup.rotation.z = sway;           // cai para trás (longe do arco)
+  targetGroup.rotation.x = 0.04 * Math.sin(dt * 9.0) * Math.exp(-dt * 2.4);
+
+  // clara violenta no impacto (halo curto)
+  if (dt >= 0 && dt < 0.34) {
+    const p = dt / 0.34;
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16 + p * 0.5, 12, 8),
+      new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.42 * (1 - p), blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    flash.position.set(0, 1.18, 0.05);
+    g.add(flash);
+    const burst = new THREE.Mesh(
+      new THREE.CircleGeometry(0.34 + 0.22 * p, 20),
+      new THREE.MeshBasicMaterial({ color: '#fff6dd', transparent: true, opacity: 0.55 * (1 - p), blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    burst.position.set(0, 1.18, 0.10);
+    burst.rotation.y = Math.PI / 2; // raso no plano transversal
+    g.add(burst);
+  }
+}
+
+// --- Projétil de treino (flecha) ---------------------------------------------
+function buildTrainingArrow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const startSec = typeof spec.arrowStartSec === 'number' ? spec.arrowStartSec : 5.0;
+  const flight = typeof spec.arrowFlightSec === 'number' ? spec.arrowFlightSec : 0.7;
+  const delta = spec.arrowDelta ?? [2.3, -0.13, -0.35];
+  const endSec = startSec + flight;
+
+  if (t < startSec || t > startSec + flight + 1.0) {
+    g.visible = false;
+    return;
+  }
+
+  // trajetória reta com pequena queda (flecha de treino)
+  const totalLen = Math.hypot(delta[0], delta[1], delta[2]);
+  const headDir = new THREE.Vector3(delta[0], delta[1], delta[2]).normalize();
+
+  const arrowGroup = new THREE.Group();
+
+  // eixo apontando +x; ponta (ferrão+âncora) em +x, emplumado em -x
+  const shaftMat = new THREE.MeshStandardMaterial({ color: '#9a6a3a', roughness: 0.7 });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.56, 10), shaftMat);
+  shaft.rotation.z = -Math.PI / 2; // eixo → +x
+  shaft.position.x = 0;
+  shaft.castShadow = true;
+  const tipMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.7, roughness: 0.35 });
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.15, 10), tipMat);
+  tip.rotation.z = -Math.PI / 2;
+  tip.position.x = 0.36;
+  tip.castShadow = true;
+  // emplumado (fletching)
+  const featherMat = new THREE.MeshStandardMaterial({ color: '#e8e3d4', roughness: 0.6, side: THREE.DoubleSide });
+  const featherGeo = new THREE.PlaneGeometry(0.20, 0.11);
+  const feather1 = new THREE.Mesh(featherGeo, featherMat);
+  feather1.position.set(-0.24, 0, 0); feather1.rotation.z = 0.5;
+  const feather2 = new THREE.Mesh(featherGeo, featherMat);
+  feather2.position.set(-0.24, 0, 0); feather2.rotation.x = Math.PI / 2; feather2.rotation.y = 0.5;
+  const feather3 = new THREE.Mesh(featherGeo, featherMat);
+  feather3.position.set(-0.24, 0, 0); feather3.rotation.z = -0.5;
+  arrowGroup.add(shaft, tip, feather1, feather2, feather3);
+
+  const prog = THREE.MathUtils.clamp((t - startSec) / flight, 0, 1);
+  const landed = t >= endSec; // impacto
+  const landP = landed ? Math.min(1, (t - endSec) / 1.0) : 0;
+
+  const startPos = new THREE.Vector3(0, 0, 0); // spec.position = origem (world)
+  const endPos = new THREE.Vector3(delta[0], delta[1], delta[2]);
+  // durante o voo, a flecha interpola origem→alvo; no impacto, fica EMBUTIDA (fica na posição final)
+  if (!landed) {
+    const arcDrop = Math.sin(prog * Math.PI) * 0.04;
+    arrowGroup.position.set(
+      startPos.x + (endPos.x - startPos.x) * prog,
+      startPos.y + (endPos.y - startPos.y) * prog - arcDrop,
+      startPos.z + (endPos.z - startPos.z) * prog
+    );
+  } else {
+    // embúdo: mantém na posição do impacto; a ponta mergulha levemente (uma inclinação pra trás)
+    arrowGroup.position.set(
+      startPos.x + endPos.x,
+      startPos.y + endPos.y,
+      startPos.z + endPos.z
+    );
+    // flecha "travada" com inclinação iniciante suave (a cauda cai pela gravidade)
+    arrowGroup.rotation.x = 0.10 * landP;
+  }
+
+  // orientação do eixo ao longo da trajetória
+  const yaw = Math.atan2(-headDir.z, headDir.x);
+  const pitch = Math.asin(-headDir.y); // ponta para baixo → pitch pequeno
+  if (!landed) {
+    arrowGroup.rotation.y = yaw;
+    arrowGroup.rotation.z = Math.asin(headDir.y); // manter a ponta fixa na direção
+  } else {
+    arrowGroup.rotation.y = yaw;
+    arrowGroup.rotation.z = Math.asin(headDir.y) * 0.6; // inclinação residual de travamento
+  }
+  g.add(arrowGroup);
+}
+
+// --- Criatura (investidor) ----------------------------------------------------
+function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const approachEnd = typeof spec.approachEndSec === 'number' ? spec.approachEndSec : 4.2;
+  const startOffset = typeof spec.approachStartOffset === 'number' ? spec.approachStartOffset : 2.9;
+  const prepSec = typeof spec.prepSec === 'number' ? spec.prepSec : 6.15;
+  const lungeSec = typeof spec.lungeSec === 'number' ? spec.lungeSec : 6.9;
+  const lungeExt = typeof spec.lungeExt === 'number' ? spec.lungeExt : 0.30;
+
+  const bodyG = new THREE.Group();
+  const furMat = new THREE.MeshStandardMaterial({ color: '#3d2b1f', roughness: 0.85 });
+  const furDark = new THREE.MeshStandardMaterial({ color: '#2a1e14', roughness: 0.9 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: '#5c4532', roughness: 0.88 });
+
+  // aproximação (da posição partida para a ancorada) — etapa de caminhada
+  const approachP = THREE.MathUtils.clamp(t / approachEnd, 0, 1);
+  const approachEase = approachP * approachP * (3 - 2 * approachP); // smoothstep
+  const startDist = startOffset * (1 - approachEase);
+
+  // instantes dos quadros-chave
+  const isPreparing = t >= prepSec && t < lungeSec;
+  const isLunging = t >= lungeSec && t < lungeSec + 0.20;
+  const isRecovering = t >= lungeSec + 0.20 && t < lungeSec + 0.9;
+
+  // corpo bruto (pino)
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), furMat);
+  body.scale.set(1.45, 0.85, 0.72);
+  body.castShadow = true;
+  bodyG.add(body);
+
+  // abdômen/placa inferior
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), bellyMat);
+  belly.scale.set(1.28, 0.52, 0.58);
+  belly.position.set(0, -0.30, 0);
+  bodyG.add(belly);
+
+  // pernas (4)
+  const legMat = furDark;
+  const legR = 0.11;
+  const legLen = 0.68;
+  const legPositions: Array<[number, number]> = [[0.44, 0.26], [0.44, -0.26], [-0.42, 0.26], [-0.42, -0.26]];
+  const legs: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [lx, lz] = legPositions[i];
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR, legR * 0.82, legLen, 9), legMat);
+    leg.position.set(lx, 0.06, lz);
+    leg.castShadow = true;
+    legs.push(leg);
+    bodyG.add(leg);
+  }
+
+  // pescoço + cabeça
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.48, 10), furMat);
+  neck.position.set(0.58, 1.02, 0); neck.rotation.z = -0.55;
+  bodyG.add(neck);
+  const head = new THREE.Group();
+  head.position.set(0.88, 1.25, 0);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 10), furMat);
+  skull.scale.set(1.15, 0.95, 0.88);
+  skull.castShadow = true;
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.26), furDark);
+  muzzle.position.set(0.42, -0.08, 0);
+  muzzle.castShadow = true;
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.20), bellyMat);
+  jaw.position.set(0.40, -0.24, 0);
+  head.add(skull, muzzle, jaw);
+  // olhos (brilho ameaçador)
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#1f0b0b', emissive: '#ff3b1a', emissiveIntensity: 1.6, roughness: 0.4 });
+  const eyeGeo = new THREE.SphereGeometry(0.055, 8, 8);
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(0.18, 0.14, 0.16);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.18, 0.14, -0.16);
+  head.add(eyeL, eyeR);
+  // presas
+  const tuskMat = new THREE.MeshStandardMaterial({ color: '#e5e0d0', roughness: 0.5 });
+  for (const side of [-1, 1]) {
+    const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.13, 8), tuskMat);
+    tusk.position.set(0.50, -0.20, 0.13 * side);
+    tusk.rotation.x = side * 0.35;
+    head.add(tusk);
+  }
+  // orelhas/cornos
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.28, 8), tuskMat);
+    horn.position.set(0.02, 0.24, 0.22 * side);
+    horn.rotation.x = side * 0.55;
+    head.add(horn);
+  }
+  bodyG.add(head);
+
+  // espinha dorsal
+  for (let i = 0; i < 4; i++) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.34 - i * 0.05, 8), furDark);
+    spike.position.set(0.42 - i * 0.24, 1.18, 0);
+    spike.rotation.z = -0.38;
+    spike.castShadow = true;
+    bodyG.add(spike);
+  }
+
+  // cauda
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.58, 8), furMat);
+  tail.position.set(-0.86, 0.92, 0);
+  tail.rotation.z = 1.05;
+  bodyG.add(tail);
+
+  // ---- Postura e animação ------------------------------------------------------
+  const walkPhase = t * 7.2;
+  const breathe = Math.sin(t * 2.6) * 0.03;
+  let crouch = 0;
+  let lunge = 0;
+  let bodyPitch = 0;
+  let headDrop = 0;
+  let tailCurl = 0;
+
+  if (t < prepSec) {
+    // caminhando (etapa de aproximação): pernas trotando, corpo balança
+    crouch = 0;
+    for (let i = 0; i < 4; i++) {
+      legs[i].rotation.x = Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI) + (i < 2 ? 0.4 : 0)) * 0.55;
+      legs[i].position.y = 0.06 + Math.max(0, Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI))) * 0.10;
+    }
+    bodyPitch = Math.sin(walkPhase) * 0.05;
+    bodyG.position.y = 1.42 + Math.abs(Math.sin(walkPhase / 1.0)) * 0.07;
+    head.position.y = 1.25;
+    head.rotation.z = 0;
+    tail.rotation.z = 1.05 + Math.sin(t * 5.0) * 0.12;
+  } else if (isPreparing) {
+    // preparação: corpo abaixa, cabeça cai, cauda se enrosca (atração de tensão)
+    const u = THREE.MathUtils.clamp((t - prepSec) / Math.max(0.01, lungeSec - prepSec), 0, 1);
+    crouch = u;
+    bodyG.position.y = 1.42 - 0.22 * crouch;
+    bodyPitch = 0.16 * crouch;
+    headDrop = 0.38 * crouch;
+    tailCurl = -1.0 * crouch;
+    head.position.y = 1.25 - 0.30 * crouch;
+    head.rotation.z = -0.38 * crouch;
+    tail.rotation.z = 1.05 + tailCurl;
+    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = 0.06; }
+  } else if (isLunging) {
+    // investida em 0.20s: corpo avança em rampa, cabeça estende, perna da frente estende
+    const u = THREE.MathUtils.clamp((t - lungeSec) / 0.20, 0, 1);
+    lunge = u;
+    crouch = 1 - u * 0.35;
+    bodyG.position.y = 1.42 - 0.30 * crouch;
+    bodyPitch = 0.30;
+    head.position.y = 1.30 - 0.45 * u;
+    head.rotation.z = -0.55 * u;
+    tail.rotation.z = 1.05 + 0.85 * u; // cauda sobe para trás (fulcro)
+    // investida: perna da frente estende para frente
+    legs[0].rotation.x = -0.6 * u; legs[0].position.y = 0.06 + 0.08 * u;
+    legs[1].rotation.x = -0.45 * u; legs[1].position.y = 0.06 + 0.05 * u;
+    legs[2].rotation.x = 0.35 * u;
+    legs[3].rotation.x = 0.35 * u;
+  } else if (isRecovering) {
+    // recuperação: corpo volta suavemente à postura de descanso
+    const u = THREE.MathUtils.clamp((t - lungeSec - 0.20) / 0.7, 0, 1);
+    const e = 1 - (1 - u) * (1 - u);
+    bodyG.position.y = 1.42 - 0.30 * (1 - e) + breathe;
+    bodyPitch = 0.30 - 0.30 * e;
+    head.position.y = 1.30 - 0.45 * (1 - e);
+    head.rotation.z = -0.55 * (1 - e);
+    tail.rotation.z = 1.05 + 0.85 * (1 - e);
+    for (let i = 0; i < 4; i++) legs[i].rotation.x = 0;
+  } else {
+    // repouso próximo ao herói (final)
+    bodyG.position.y = 1.42 + breathe;
+    bodyPitch = 0.02 + Math.sin(t * 1.9) * 0.012;
+    head.position.y = 1.25;
+    head.rotation.z = 0;
+    tail.rotation.z = 1.05 + Math.sin(t * 4.4) * 0.10;
+    for (let i = 0; i < 4; i++) legs[i].rotation.x = 0;
+  }
+
+  // posição do corpos: avança para trás (-x) durante a aproximação; no instante da investida, ganha lungeExt
+  let xOffset = -startDist;
+  if (isLunging) xOffset = -startDist + lungeExt * (lunge + 0.18);
+  if (isRecovering) xOffset = -startDist + lungeExt * (1 - THREE.MathUtils.clamp((t - lungeSec - 0.20) / 0.7, 0, 1)) * 0.55;
+  if (t >= lungeSec + 0.9) xOffset = 0;
+
+  bodyG.position.set(xOffset, bodyG.position.y, 0);
+  bodyG.position.x += Math.max(0, -startDist) * 0; // (mantido explícito)
+  bodyG.rotation.z = bodyPitch;
+  bodyG.rotation.x = 0.0;
+
+  // Sombras de contato (achatadas sob a criatura)
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.9, 20),
+    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(xOffset, 0.02, 0);
+  shadow.scale.set(1.6, 1.0, 1);
+  g.add(shadow);
+  g.add(bodyG);
+}
+
 export function buildSceneProp(
   spec: ScenePropSpec,
   shotTimeSec: number,
@@ -1963,11 +2564,14 @@ export function buildSceneProp(
       break;
     }
     case 'mallet': {
+      // v10.24: orientar a GEOMETRIA do martelo ao longo do eixo −y do grupo —
+      // o martelo estende a partir da mão (grip) ao longo do antebraço —
+      // attachPropToHand zera rotation.y do prop, então só a geometria pode alinhar.
       const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.55, 12), woodMat);
-      handle.position.y = 0.28;
+      handle.position.y = -0.28;                       // cabo para baixo a partir da mão
       const head = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.32, 16), new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.35 }));
-      head.rotation.z = Math.PI / 2;
-      head.position.y = 0.55;
+      head.rotation.z = Math.PI / 2;                   // cabeça ao lado do cabo (eixo → x)
+      head.position.y = -0.55;                          // cabeça na ponta do cabo
       g.add(handle, head);
       if (spec.animate === 'hammer_hit') {
         g.rotation.x = Math.max(0, Math.sin(shotTimeSec * 9.5)) * 0.75;
@@ -2128,6 +2732,11 @@ export function buildSceneProp(
         else if (spec.shape === 'wood_bridge') buildWoodBridge(g, spec, shotTimeSec);
         else if (spec.shape === 'medieval_tower') buildMedievalTower(g, spec, shotTimeSec);
         else if (spec.shape === 'campfire') buildCampfire(g, spec, shotTimeSec);
+        else if (spec.shape === 'anvil_forge') buildForge(g, spec, shotTimeSec);
+        else if (spec.shape === 'heavy_gate') buildHeavyGate(g, spec, shotTimeSec);
+        else if (spec.shape === 'training_arrow') buildTrainingArrow(g, spec, shotTimeSec);
+        else if (spec.shape === 'training_target') buildTrainingTarget(g, spec, shotTimeSec);
+        else if (spec.shape === 'creature_beast') buildCreatureBeast(g, spec, shotTimeSec);
         else buildWheeledCarriage(g, spec, shotTimeSec);
         if (spec.label) {
           const lblTex = makeLabelTexture(spec.label);

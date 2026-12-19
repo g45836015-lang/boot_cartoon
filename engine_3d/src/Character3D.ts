@@ -792,7 +792,9 @@ export function attachPropToHand(
     propGroup.position.set(-center.x, -box.min.y - size.y * 0.35, 0.08 + size.z * 0.35);
     char.twoHandAnchor.add(propGroup);
   } else if (hand === 'left') {
-    propGroup.position.set(-center.x - size.x * 0.22, -box.min.y - size.y * 0.25, 0.06 + size.z * 0.25);
+    // mallet: grip na mão e geometria estendendo-se PARA BAIXO da mão (−y local) —
+    // alinha o grip do martelo ao anchor da mão sem deslocar pela caixa total.
+    propGroup.position.set(0, 0, 0);
     char.leftHandAnchor.add(propGroup);
   } else {
     propGroup.position.set(-center.x + size.x * 0.22, -box.min.y - size.y * 0.25, 0.06 + size.z * 0.25);
@@ -1167,6 +1169,140 @@ export function applyCharacterPose(
       char.leftElbow.rotation.set(-0.45, 0, 0);
       break;
     }
+    case 'forge_strike': {
+      // Ferreiro: pancadas determinísticas sobre a metalada (tempo LOCAL do shot).
+      // A malha do martelar fica na mão ESQUERDA do ferreiro (olha para a anvil em +x local).
+      const strikes = [1.0, 2.9, 4.8, 6.7, 8.6];
+      const t = shotTimeSec;
+      let raise = 0.12;
+      for (const st of strikes) {
+        const windStart = st - 0.62;
+        if (t < windStart) continue;
+        if (t < st) {
+          const u = Math.min(1, (t - windStart) / 0.62);
+          raise = 0.06 + 0.94 * (u * u * (3 - 2 * u)); // wind-up 0.06→1.0
+          break;
+        }
+        if (t < st + 0.07) {
+          raise = Math.max(0.05, 1.0 - (t - st) / 0.07); // slam (0.07s)
+          break;
+        }
+        if (t < st + 0.45) {
+          const u = (t - st - 0.07) / 0.38;
+          raise = 0.05 + 0.04 * (1 - u); // recoil hold
+          break;
+        }
+      }
+      if (raise <= 0.13) raise = 0.12 + 0.05 * Math.sin(t * 4.4); // ready bob
+      // braço esquerdo sobe/abaixa (o ferreiro fala com a esquerda em frente à bigorna)
+      char.leftArm.rotation.set(-0.60 - 1.05 * raise, -0.06 * raise, -0.14 + 0.04 * raise);
+      char.leftElbow.rotation.set(-0.35 - 0.20 * raise, 0, 0);
+      // mão direita relaxada (apoio)
+      char.rightArm.rotation.set(-0.16, 0, 0.26);
+      char.rightElbow.rotation.set(-0.34, 0, 0);
+      // torso: inclina em direção à bigorna quando o martelo está abaixo (contato)
+      char.torsoGroup.rotation.x = 0.06 + 0.22 * (1 - raise);
+      char.torsoGroup.rotation.y = 0.0;
+      char.headGroup.rotation.x = 0.10 + 0.18 * (1 - raise) + Math.sin(t * 2.1) * 0.02;
+      char.headGroup.rotation.y = 0.0;
+      break;
+    }
+    case 'push_gate': {
+      // Porta pesada: reforço → resistência → aceleração → porta aberta (tempo LOCAL).
+      // O personagem "segue" a porta (root z acompanha a face), ar mantém contato.
+      const t = shotTimeSec;
+      const REST_END = 1.5, SLOW_END = 3.1, OPEN_END = 7.0, REST_ANGLE = 2.05;
+      let gateAngle = 0;
+      if (t <= REST_END) gateAngle = 0;
+      else if (t <= SLOW_END) { const u = (t - REST_END) / (SLOW_END - REST_END); gateAngle = 0.28 * u * u; }
+      else if (t <= OPEN_END) { const u = (t - SLOW_END) / (OPEN_END - SLOW_END); gateAngle = 0.28 + (REST_ANGLE - 0.28) * u * u; }
+      else gateAngle = REST_ANGLE;
+      // contato: root z acompanha a face da porta (dobradiça em x=-1.55; dx = 1.10 até a mão)
+      char.root.position.z = 0.63 - 1.10 * Math.sin(gateAngle);
+      // esforço progressivo (braços/torso/legs)
+      let push = 0.42, lean = 0.08, armFwd = 0.0;
+      if (t <= REST_END) {
+        push = 0.42 + 0.04 * Math.sin(t * 8.0); lean = 0.08; armFwd = 0.0;
+      } else if (t <= SLOW_END) {
+        const u = (t - REST_END) / (SLOW_END - REST_END);
+        push = 0.50 + 0.30 * u; lean = 0.10 + 0.14 * u; armFwd = -0.10 * u;
+      } else if (t <= OPEN_END) {
+        const u = (t - SLOW_END) / (OPEN_END - SLOW_END);
+        push = 0.78 + 0.20 * u; lean = 0.22 + 0.18 * u; armFwd = -0.16 * u;
+      } else {
+        const u = Math.min(1, (t - OPEN_END) / 0.7);
+        push = 0.98 - 0.80 * u; lean = 0.40 - 0.32 * u; armFwd = -0.16 + 0.15 * u;
+      }
+      char.rightArm.rotation.set(-0.92 - 0.32 * push + armFwd, 0.10, 0.30);
+      char.rightElbow.rotation.set(-0.58 - 0.22 * push, 0, 0);
+      char.leftArm.rotation.set(-0.92 - 0.32 * push + armFwd, -0.10, -0.30);
+      char.leftElbow.rotation.set(-0.58 - 0.22 * push, 0, 0);
+      char.torsoGroup.rotation.x = -lean;            // inclinação ADELANTE (na porta)
+      char.torsoGroup.rotation.y = 0.0;
+      char.headGroup.rotation.x = 0.06 + 0.05 * push;
+      char.leftLeg.rotation.x = 0.24 * push * (1 + 0.10 * Math.sin(t * 3.0));
+      char.rightLeg.rotation.x = -0.24 * push * (1 + 0.10 * Math.sin(t * 3.0 + 1.4));
+      char.leftKnee.rotation.x = Math.max(0, Math.sin(t * 6.0)) * 0.22 * push;
+      char.rightKnee.rotation.x = Math.max(0, -Math.sin(t * 6.0)) * 0.22 * push;
+      char.headGroup.rotation.y = 0.0;
+      break;
+    }
+    case 'knockdown_victim': {
+      // Vítima de ataque: pé firme → choque → queda → final rente ao chão (tempo LOCAL).
+      const t = shotTimeSec;
+      const IMPACT_T = 1.0, FALL_START = 1.12, FALL_END = 2.55;
+      // choque inicial (braços abrem)
+      let shock = 0;
+      if (t >= IMPACT_T && t < IMPACT_T + 0.16) shock = 1;
+      if (t >= IMPACT_T + 0.16 && t < FALL_START) shock = Math.max(0, 1 - ((t - IMPACT_T - 0.16) / 0.04));
+      // queda: root gira (o corpo cai para trás) — e permanece deitado (final persistente)
+      let fallP = 0;
+      if (t >= FALL_START) {
+        const u = Math.min(1, (t - FALL_START) / (FALL_END - FALL_START));
+        fallP = u * u * (3 - 2 * u); // smoothstep (acelera e desacelera)... não — acelera até o fim
+        fallP = Math.min(1, u * (0.35 + 0.65 * u)); // aceleração progressiva
+      }
+      // Postura do pé/joelhos: retraídos
+      char.leftLeg.rotation.x = 0.0;
+      char.rightLeg.rotation.x = 0.0;
+      char.leftKnee.rotation.x = 0.28 * Math.min(1, fallP * 2);
+      char.rightKnee.rotation.x = 0.28 * Math.min(1, fallP * 2);
+      // braços: flare no choque, depois estendidos lateralmente quando caído
+      if (shock > 0) {
+        char.leftArm.rotation.set(-1.28 * shock, 0.30 * shock, -0.34 * shock);
+        char.rightArm.rotation.set(-1.28 * shock, -0.30 * shock, 0.34 * shock);
+        char.leftElbow.rotation.set(-0.95 * shock, 0, 0);
+        char.rightElbow.rotation.set(-0.95 * shock, 0, 0);
+      } else if (fallP > 0 && fallP < 0.9) {
+        char.leftArm.rotation.set(-0.75 * fallP, 0.18 * fallP, -0.30 * fallP);
+        char.rightArm.rotation.set(-0.75 * fallP, -0.18 * fallP, 0.30 * fallP);
+        char.leftElbow.rotation.set(-0.60 * fallP, 0, 0);
+        char.rightElbow.rotation.set(-0.60 * fallP, 0, 0);
+      } else if (fallP >= 0.9) {
+        // deitado: braços abrem e repousam ao lado do corpo
+        char.leftArm.rotation.set(0.32, 0.44, -0.42);
+        char.rightArm.rotation.set(0.32, -0.44, 0.42);
+        char.leftElbow.rotation.set(-0.12, 0, 0);
+        char.rightElbow.rotation.set(-0.12, 0, 0);
+      } else {
+        char.leftArm.rotation.set(-0.10 - 0.16 * Math.sin(t * 2.6), 0, -0.22);
+        char.rightArm.rotation.set(-0.10 + 0.16 * Math.sin(t * 2.6 + 1.2), 0, 0.22);
+        char.leftElbow.rotation.set(-0.34, 0, 0);
+        char.rightElbow.rotation.set(-0.34, 0, 0);
+      }
+      // torso: leve arqueamento antes da queda, depois deitado
+      char.torsoGroup.rotation.x = 0.06 + 0.32 * fallP; // arqueia para trás no choque
+      char.torsoGroup.rotation.y = 0.0;
+      char.torsoGroup.rotation.z = 0.0;
+      // head: cai para o lado durante a queda
+      char.headGroup.rotation.x = 0.10 - 0.12 * fallP;
+      char.headGroup.rotation.z = fallP * 0.22;
+      // root: gira para trás (corpo fica deitado) — o que NÃO travar a rotação Y
+      char.root.rotation.z = 1.50 * fallP;
+      // breathe no repouso final
+      if (fallP >= 1) char.root.rotation.z = 1.50 + Math.sin(t * 2.9) * 0.012;
+      break;
+    }
     default: {
       char.leftArm.rotation.set(-0.1, 0, -0.18 - Math.sin(shotTimeSec * 2) * 0.03);
       char.rightArm.rotation.set(-0.1, 0, 0.18 + Math.sin(shotTimeSec * 2) * 0.03);
@@ -1180,5 +1316,8 @@ export function applyCharacterPose(
     char.leftHandAnchor.children.length > 0 ||
     char.rightHandAnchor.children.length > 0 ||
     char.twoHandAnchor.children.length > 0;
+  // forge_strike: braço levanta para cima sobre a cabeça de propósito — a trava de
+  // auto-clearance (que relaxa rotation.x repetidamente) destruiria a pose.
+  if (gesture === 'forge_strike') return;
   enforceCharacterSelfClearance(char, hasHeld);
 }

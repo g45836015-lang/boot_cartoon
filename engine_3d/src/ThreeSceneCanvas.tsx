@@ -289,7 +289,7 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
       clearHeldProps(rig);
       if (cp.heldProp) {
         const heldMesh = buildSceneProp(
-          { type: cp.heldProp, position: [0, 0, 0], animate: 'none', scale: 0.75 },
+          { type: cp.heldProp, position: [0, 0, 0], animate: 'none', scale: 1.05 },
           shotTime,
           fps,
           true

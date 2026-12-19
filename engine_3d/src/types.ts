@@ -55,7 +55,10 @@ export type GestureName =
   | 'walk'
   | 'cry_hands'
   | 'nod'
-  | 'inspect_lean';
+  | 'inspect_lean'
+  | 'forge_strike'
+  | 'push_gate'
+  | 'knockdown_victim';
 
 export type AccessoryName =
   | 'beret'
@@ -272,6 +275,23 @@ export interface ScenePropSpec {
   shape?: string;
   finish?: string;
   parts?: Custom3DPart[];
+  // v10.24: campos de EVENTO BATTERY — valores LOCAIS ao shot (segundos)
+  forgeStrikeTimes?: number[];   // anvil_forge: momentos das pancadas (locais ao shot)
+  forgeTotalStrikes?: number;     // anvil_forge: total de pancadas para deformação progressiva
+  gateResistEndSec?: number;       // heavy_gate: fim da fase de resistência (locais ao shot)
+  gateSlowEndSec?: number;         // heavy_gate: fim da fase lenta / início da aceleração
+  gateOpenEndSec?: number;         // heavy_gate: fim da aceleração (porta chega no ângulo final)
+  gateRestAngle?: number;          // heavy_gate: ângulo de repouso (aberto) — radianos
+  arrowStartSec?: number;          // training_arrow: lançamento (local ao shot)
+  arrowFlightSec?: number;         // training_arrow: duração do voo — segundos
+  arrowDelta?: [number, number, number]; // training_arrow: deslocamento do alvo (world offsets)
+  targetHitSec?: number;           // training_target: impacto (local ao shot)
+  targetImpactDx?: number;         // training_target: deslocamento do golpe (world offsets, x)
+  approachEndSec?: number;         // creature_beast: fim da aproximação (local ao shot)
+  approachStartOffset?: number;    // creature_beast: distância inicial de partida (world offsets, x)
+  prepSec?: number;                // creature_beast: preparação (local ao shot)
+  lungeSec?: number;               // creature_beast: investida (local ao shot)
+  lungeExt?: number;               // creature_beast: extensão da investida (world offsets, x)
 }
 
 // v10.19: uma primitiva de um `custom_3d` — qualquer objeto real vira composição leve
