@@ -256,6 +256,8 @@ export interface ScenePropSpec {
   triggerSec?: number;
   /** Tempo (segundos dentro do shot) da ruptura — usado por giant_barrel em animate='rupture'. */
   ruptureSec?: number;
+  /** Tempo (segundos dentro do shot) do impacto do raio — usado por medieval_tower. */
+  impactSec?: number;
   color?: string;
   label?: string;
   // v10.19: objeto de domínio composto por PRIMITIVAS (canhão, trem, emu, avião...)

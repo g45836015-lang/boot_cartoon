@@ -340,7 +340,7 @@ export function buildCustomPartsMeshes(g: THREE.Group, parts: Custom3DPart[]): v
 
 // v10.22 item 1: ARQUÉTIPOS COMPOSTOS PARAMÉTRICOS — geradores bem proporcionados
 // (cor/escala parametrizáveis) que substituem primitivas soltas mal-formadas do LLM.
-export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage', 'wood_bridge']);
+export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage', 'wood_bridge', 'medieval_tower']);
 
 // ---------- v10.23 (2): SILHUETAS COMPOSTAS ----------
 // Shapes do LLM que antes caíam no fallback (placa/pilar cinza) ganham anatomia
@@ -1282,6 +1282,435 @@ function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numbe
   }
 }
 
+
+// stone texture for the tower — procedural brick coursing, cached at module scope
+let _stoneTowerTex: THREE.CanvasTexture | null = null;
+function getStoneTowerTexture(): THREE.CanvasTexture {
+  if (_stoneTowerTex) return _stoneTowerTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  ctx.fillStyle = '#7a6b5a';
+  ctx.fillRect(0, 0, 256, 512);
+  let s = 424242 >>> 0;
+  const r = (): number => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const rowH = 40;
+  for (let y = 0; y < 512; y += rowH) {
+    const row = Math.floor(y / rowH);
+    const offset = (row % 2) * 40;
+    for (let x = -offset; x < 256; x += 78) {
+      const tone = 0.84 + r() * 0.24;
+      ctx.fillStyle = `rgb(${Math.round(128 * tone)}, ${Math.round(112 * tone)}, ${Math.round(90 * tone)})`;
+      ctx.fillRect(x + 3, y + 3, 72, rowH - 6);
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillRect(x + 3, y + rowH - 7, 72, 4);
+    }
+  }
+  _stoneTowerTex = new THREE.CanvasTexture(canvas);
+  _stoneTowerTex.wrapS = THREE.RepeatWrapping;
+  _stoneTowerTex.wrapT = THREE.RepeatWrapping;
+  _stoneTowerTex.repeat.set(2.4, 2.7);
+  _stoneTowerTex.anisotropy = 2;
+  return _stoneTowerTex;
+}
+
+
+// ---------- v10.24 (3): TORRE MEDIEVAL ATINGIDA POR UM RAIO ----------
+// EVENTO 3. Torre de pedra clássica (cilindro texturizado + merlões + cúpula + bandeira)
+// sob tempestade (céu escuro + chuva procedural + relâmpagos distantes). Um raio central
+// desce do céu até a torre: trajetória legível (segmentos descia em progressão), ponto de
+// impacto identificável (flash + anel + faíscas + luz local) e DANO LOCALIZADO e PERSISTENTE
+// (rachaduras escuras, afundamento, pedras deslocadas, merlão arrancado, fragmentos de pedra
+// que despenca da região de impacto e repousam no chão). Tudo determinístico — sem física
+// real; "impacto" é um pico de luz + faíscas + gestos de dano, não colisão simulada.
+function buildMedievalTower(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const impactSec = typeof spec.impactSec === 'number' ? spec.impactSec : 5.0;
+  const boltStart = impactSec - 1.0;         // bolt begins descending
+  const damageSec = impactSec + 0.6;         // cracks/dent/loose stones appear
+  const fragmentDetach = impactSec + 0.9;    // fragments detach from the hit region
+  const rainStart = impactSec - 3.5;         // rain arrives ~3.5s before the strike
+  const gFall = 4.6;                         // deliberate slow fall (consistent with wood_bridge)
+  const groundY = 0.085;
+
+  // ---- deterministic seeded rng (same sequence every frame) ----
+  let seed = 1337 >>> 0;
+  const rng = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // ---- stone texture for the tower body (procedural canvas, cached at module scope) ----
+  const stoneTex = getStoneTowerTexture();
+
+  // ---------- tower body ----------
+  const bodyMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: '#b0a08a', roughness: 0.92 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.93, 3.4, 26, 1), bodyMat);
+  body.position.y = 1.7;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  // slightly recessed collar ring at the top
+  const collar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.94, 0.94, 0.18, 26),
+    new THREE.MeshStandardMaterial({ color: '#716451', roughness: 0.95 })
+  );
+  collar.position.y = 3.42;
+  collar.castShadow = true;
+  g.add(collar);
+
+  // battlements — 10 blocks around the top; the one at the impact azimuth is MISSING once damaged
+  const battleMat = new THREE.MeshStandardMaterial({ color: '#6e6355', roughness: 0.95 });
+  const hitA = 0.32; // azimuth of the strike, radians around the tower (0 = front/+z)
+  const damageP = THREE.MathUtils.clamp((t - damageSec) / 0.45, 0, 1);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.3;
+    const isMissing = damageP > 0 && i === 0; // block at azimuth ~0.3 is gone
+    if (isMissing) continue;
+    const block = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.25, 0.21), battleMat);
+    block.position.set(Math.sin(a) * 0.87, 3.62, Math.cos(a) * 0.87);
+    block.rotation.y = a;
+    block.castShadow = true;
+    g.add(block);
+  }
+
+  // conical roof — silhouette of a real keep
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(1.02, 0.78, 26),
+    new THREE.MeshStandardMaterial({ color: '#3c4655', roughness: 0.85 })
+  );
+  roof.position.y = 3.97;
+  roof.castShadow = true;
+  g.add(roof);
+
+  // flag pole + waving pennant
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.032, 0.032, 0.46, 8),
+    new THREE.MeshStandardMaterial({ color: '#2f2a24', roughness: 0.7 })
+  );
+  pole.position.y = 4.42;
+  g.add(pole);
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.37, 0.22),
+    new THREE.MeshStandardMaterial({
+      color: '#b33930',
+      roughness: 0.8,
+      side: THREE.DoubleSide,
+    })
+  );
+  flag.position.set(0.21, 4.47, 0);
+  flag.rotation.y = Math.sin(t * 3.4) * 0.22;
+  flag.rotation.z = Math.sin(t * 4.9 + 0.6) * 0.09;
+  g.add(flag);
+
+  // arched doorway (front) + step
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, 0.95, 0.10),
+    new THREE.MeshStandardMaterial({ color: '#241d16', roughness: 0.9 })
+  );
+  door.position.set(0, 0.46, 0.945);
+  door.castShadow = true;
+  g.add(door);
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(0.74, 0.10, 0.34),
+    new THREE.MeshStandardMaterial({ color: '#675d52', roughness: 0.95 })
+  );
+  step.position.set(0, 0.05, 0.98);
+  step.receiveShadow = true;
+  g.add(step);
+
+  // slit windows — dark insets on the tower face
+  const winMat = new THREE.MeshStandardMaterial({ color: '#1d1812', roughness: 0.95 });
+  const windowDefs: Array<[number, number]> = [
+    [0.0, 1.72], [0.62, 1.28], [-0.62, 2.28], [0.0, 2.85],
+  ];
+  for (const [a, y] of windowDefs) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.40, 0.06), winMat);
+    win.position.set(Math.sin(a) * 0.88, y, Math.cos(a) * 0.88);
+    win.rotation.y = a;
+    g.add(win);
+  }
+
+  // ---------- clouds (dark storm clouds, slight drift) ----------
+  const cloudDefs = [
+    { x: -2.35, y: 5.30, z: -1.30, s: 1.55, seed: 0.0 },
+    { x: -0.80, y: 5.55, z: -1.80, s: 1.20, seed: 1.4 },
+    { x: 0.75, y: 5.30, z: -1.55, s: 1.45, seed: 2.8 },
+    { x: 2.15, y: 5.40, z: -1.10, s: 1.25, seed: 4.2 },
+    { x: 1.05, y: 4.92, z: 0.55, s: 0.95, seed: 5.6 },
+  ];
+  const flashCenters = [0.85, 2.1, 2.85, 3.6, 4.35, 6.4, 7.7, 9.0, 10.6];
+  let ambientFlash = 0;
+  for (const c of flashCenters) {
+    const p = Math.max(0, 1 - Math.abs(t - c) / 0.20);
+    if (p > ambientFlash) ambientFlash = p;
+  }
+  const impactFlash = t >= impactSec && t <= impactSec + 0.5
+    ? Math.max(0, 1 - (t - impactSec) / 0.5)
+    : 0;
+  const effFlash = Math.max(ambientFlash * 0.85, impactFlash);
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: '#26303f',
+    roughness: 0.98,
+    emissive: '#aebccd',
+    emissiveIntensity: effFlash * 1.35,
+  });
+  for (const cnd of cloudDefs) {
+    const cloud = new THREE.Mesh(new THREE.SphereGeometry(cnd.s, 12, 10), cloudMat);
+    cloud.position.set(
+      cnd.x + Math.sin(t * 0.55 + cnd.seed) * 0.20,
+      cnd.y,
+      cnd.z
+    );
+    cloud.scale.set(1.45, 0.62, 1.0);
+    g.add(cloud);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(cnd.s * 0.62, 10, 8), cloudMat);
+    cap.position.set(cnd.x + cnd.s * 0.85, cnd.y + 0.16, cnd.z + 0.1);
+    cap.scale.set(1.3, 0.75, 1.0);
+    g.add(cap);
+  }
+
+  // distant-flash light — illuminates the tower/ground like a lightning strike
+  const flashLight = new THREE.PointLight('#cfe2ff', 0, 17);
+  flashLight.position.set(0.0, 4.8, 0.6);
+  flashLight.intensity = effFlash * 5.0;
+  g.add(flashLight);
+
+  // ---------- rain (procedural streaks) ----------
+  const rainAlpha = THREE.MathUtils.clamp((t - rainStart) / 0.9, 0, 1) * 0.42;
+  if (rainAlpha > 0.01) {
+    const rainMat = new THREE.MeshBasicMaterial({
+      color: '#a9c2dd',
+      transparent: true,
+      opacity: rainAlpha,
+      depthWrite: false,
+    });
+    const spanH = 4.9;
+    const streakGeo = new THREE.BoxGeometry(0.022, 0.42, 0.022);
+    for (let i = 0; i < 56; i++) {
+      const x = -2.9 + rng() * 5.8;
+      const z = -2.2 + rng() * 4.6;
+      const sp = 3.3 + rng() * 0.9;
+      const off = rng() * 100;
+      const y = 4.9 - ((t * sp + off) % spanH);
+      const streak = new THREE.Mesh(streakGeo, rainMat);
+      streak.position.set(x, y, z);
+      streak.rotation.x = 0.18;
+      streak.rotation.z = 0.07;
+      g.add(streak);
+    }
+  }
+
+  // ---------- lightning bolt ----------
+  // path: upper cloud -> front face of the tower at the strike azimuth
+  const hitPt = new THREE.Vector3(Math.sin(hitA) * 0.865, 2.55, Math.cos(hitA) * 0.865);
+  const topPt = new THREE.Vector3(0.30, 5.10, 0.92);
+  const SEGS = 12;
+  const pts: THREE.Vector3[] = [];
+  for (let k = 0; k <= SEGS; k++) {
+    const f = k / SEGS;
+    const jx = (k === 0 || k === SEGS) ? 0 : (rng() - 0.5) * 0.22;
+    const jz = (k === 0 || k === SEGS) ? 0 : (rng() - 0.5) * 0.10;
+    pts.push(new THREE.Vector3(
+      THREE.MathUtils.lerp(topPt.x, hitPt.x, f) + jx,
+      THREE.MathUtils.lerp(topPt.y, hitPt.y, f),
+      THREE.MathUtils.lerp(topPt.z, hitPt.z, f) + jz
+    ));
+  }
+  const progress = THREE.MathUtils.clamp((t - boltStart) / (impactSec - boltStart), 0, 1);
+  const showBolt = t >= boltStart && t <= impactSec + 0.42;
+  const boltFade = t > impactSec ? Math.max(0, 1 - (t - impactSec) / 0.40) : 1;
+  if (showBolt && boltFade > 0) {
+    const segsToDraw = t > impactSec ? SEGS : Math.max(1, Math.round(progress * SEGS));
+    for (let k = 0; k < segsToDraw; k++) {
+      const p0 = pts[k];
+      const p1 = pts[k + 1];
+      const dir = p1.clone().sub(p0);
+      const len = dir.length();
+      if (len < 0.001) continue;
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      const mid = p0.clone().add(p1).multiplyScalar(0.5);
+      const core = new THREE.Mesh(
+        new THREE.BoxGeometry(0.075, len + 0.07, 0.075),
+        new THREE.MeshBasicMaterial({ color: '#f4faff', transparent: true, opacity: 0.98 * boltFade, depthWrite: false })
+      );
+      core.position.copy(mid);
+      core.quaternion.copy(q);
+      g.add(core);
+      const glow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, len + 0.07, 0.24),
+        new THREE.MeshBasicMaterial({
+          color: '#b8d4ff',
+          transparent: true,
+          opacity: 0.30 * boltFade,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      glow.position.copy(mid);
+      glow.quaternion.copy(q);
+      g.add(glow);
+    }
+  }
+
+  // ---------- impact flash: glow + expanding ring + sparks + local light ----------
+  const sparkPre = [];
+  for (let i = 0; i < 7; i++) {
+    sparkPre.push({ a: rng() * Math.PI * 2, sp: 0.55 + rng() * 0.9, len: 0.10 + rng() * 0.12 });
+  }
+  if (impactFlash > 0) {
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.30 + (1 - impactFlash) * 0.22, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.92 * impactFlash, depthWrite: false })
+    );
+    glow.position.copy(hitPt).add(new THREE.Vector3(0, 0, 0.06));
+    g.add(glow);
+
+    const ringP = 1 - impactFlash;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14 + ringP * 0.55, 0.018, 6, 28),
+      new THREE.MeshBasicMaterial({ color: '#cfe2ff', transparent: true, opacity: 0.8 * impactFlash, depthWrite: false, side: THREE.DoubleSide })
+    );
+    ring.position.copy(hitPt).add(new THREE.Vector3(0, 0, 0.08));
+    ring.rotation.y = hitA;
+    g.add(ring);
+
+    const sparkMat = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.9 * impactFlash, depthWrite: false });
+    for (const sp of sparkPre) {
+      const spread = 0.12 + (1 - impactFlash) * sp.sp;
+      const spark = new THREE.Mesh(new THREE.BoxGeometry(0.032, sp.len, 0.032), sparkMat);
+      spark.position.set(
+        hitPt.x + Math.sin(sp.a) * spread * 0.55,
+        hitPt.y + Math.cos(sp.a) * spread * 0.55,
+        hitPt.z + 0.10
+      );
+      spark.rotation.z = sp.a;
+      g.add(spark);
+    }
+    const impactLight = new THREE.PointLight('#cfe2ff', 0, 5.2);
+    impactLight.position.copy(hitPt).add(new THREE.Vector3(0, 0, 0.25));
+    impactLight.intensity = impactFlash * 7.5;
+    g.add(impactLight);
+  }
+
+  // ---------- local damage: cracks + dent + loose stones (persist after impact) ----------
+  if (damageP > 0) {
+    const crackDefs = [
+      { a: 0.30, y: 2.36, len: 0.95, tilt: 0.18, w: 0.050 },
+      { a: 0.13, y: 2.68, len: 0.62, tilt: -0.30, w: 0.044 },
+      { a: 0.48, y: 2.36, len: 0.74, tilt: 0.44, w: 0.044 },
+      { a: 0.30, y: 2.94, len: 0.50, tilt: -0.16, w: 0.040 },
+    ];
+    for (const cd of crackDefs) {
+      const crack = new THREE.Mesh(
+        new THREE.BoxGeometry(cd.w, cd.len, 0.03),
+        new THREE.MeshBasicMaterial({ color: '#171310', transparent: true, opacity: 0.90 * damageP })
+      );
+      crack.position.set(Math.sin(cd.a) * 0.885, cd.y, Math.cos(cd.a) * 0.885);
+      crack.rotation.y = cd.a;
+      crack.rotation.z = cd.tilt;
+      g.add(crack);
+    }
+
+    // recessed dent at the hit point
+    const dent = new THREE.Mesh(
+      new THREE.BoxGeometry(0.52, 0.46, 0.05),
+      new THREE.MeshStandardMaterial({ color: '#2b221a', roughness: 1.0, transparent: true, opacity: 0.95 * damageP })
+    );
+    dent.position.set(Math.sin(hitA) * 0.858, hitPt.y, Math.cos(hitA) * 0.858);
+    dent.rotation.y = hitA;
+    g.add(dent);
+
+    // loose stones — displaced from the wall at the hit zone
+    const looseDefs = [
+      { a: 0.26, y: 2.64, d: 0.13, s: 0.14, rx: 0.4, ry: 0.7, rz: 0.5 },
+      { a: 0.44, y: 2.46, d: 0.10, s: 0.115, rx: 0.9, ry: 1.9, rz: 0.2 },
+      { a: 0.14, y: 2.28, d: 0.14, s: 0.125, rx: 0.2, ry: 2.6, rz: 0.9 },
+    ];
+    const looseMat = new THREE.MeshStandardMaterial({ color: '#7a6b58', roughness: 0.92 });
+    for (const ld of looseDefs) {
+      const rr = 0.875 + ld.d * 0.55;
+      const loose = new THREE.Mesh(new THREE.BoxGeometry(ld.s, ld.s * 0.78, ld.s * 0.82), looseMat);
+      loose.position.set(
+        Math.sin(ld.a + ld.d * 0.9) * rr,
+        ld.y,
+        Math.cos(ld.a + ld.d * 0.9) * rr
+      );
+      loose.rotation.set(ld.rx, ld.ry, ld.rz);
+      loose.castShadow = true;
+      g.add(loose);
+    }
+  }
+
+  // ---------- fragments: detach from the hit region, fall, rest on the ground ----------
+  const frags: Array<{
+    size: number; y0: number; x0: number; z0: number; delay: number;
+    drift: number; rotSpd: number; spin: number; restRX: number; restRY: number; restRZ: number;
+  }> = [];
+  for (let i = 0; i < 7; i++) {
+    const size = 0.10 + rng() * 0.13;
+    const y0 = 2.15 + rng() * 0.85;
+    const x0 = 0.27 + (rng() - 0.5) * 0.5;
+    const z0 = 0.80 + (rng() - 0.5) * 0.14;
+    const delay = rng() * 0.55;
+    const drift = (rng() - 0.5) * 1.15;
+    const rotSpd = 2.5 + rng() * 3.0;
+    const spin = rng() * Math.PI * 2;
+    const restRX = 0.18 + rng() * 0.30;
+    const restRY = rng() * Math.PI * 2;
+    const restRZ = 0.10 + rng() * 0.22;
+    frags.push({ size, y0, x0, z0, delay, drift, rotSpd, spin, restRX, restRY, restRZ });
+  }
+  const fragMat = new THREE.MeshStandardMaterial({ color: '#6f6455', roughness: 0.95 });
+  const fragDarkMat = new THREE.MeshStandardMaterial({ color: '#5d5344', roughness: 0.95 });
+  for (const f of frags) {
+    const detachT = fragmentDetach + f.delay;
+    const size = f.size;
+    const geo = new THREE.BoxGeometry(size, size * 0.78, size * 0.86);
+    const mat = (frags.indexOf(f) % 2 === 0) ? fragMat : fragDarkMat;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    if (t < detachT) {
+      // attached at the hit region (slightly jutting out) — invisible before damage
+      if (t < damageSec) { continue; }
+      mesh.position.set(f.x0, f.y0, f.z0 + 0.03);
+      mesh.rotation.set(0.3, f.spin, 0.4);
+    } else {
+      const dt = t - detachT;
+      const contactT = Math.sqrt((2 * (f.y0 - groundY)) / gFall);
+      const yFall = f.y0 - 0.5 * gFall * dt * dt;
+      if (yFall > groundY) {
+        // falling — tumbling + linear drift; drift already eased by the fall itself
+        const drift = (f.drift / contactT) * dt;
+        mesh.position.set(f.x0 + drift, yFall, f.z0 + drift * 0.22);
+        mesh.rotation.set(f.spin + dt * f.rotSpd, f.spin * 0.7 + dt * f.rotSpd * 0.6, dt * f.rotSpd * 0.8);
+      } else {
+        // resting on the ground
+        mesh.position.set(f.x0 + f.drift, groundY, f.z0 + f.drift * 0.22);
+        mesh.rotation.set(f.restRX, f.restRY, f.restRZ);
+        // dust puff at the contact moment — reads as impact of the stone
+        const ds = t - (detachT + contactT);
+        if (ds > 0 && ds < 0.48) {
+          const p = ds / 0.48;
+          const puff = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14 + p * 0.42, 8, 6),
+            new THREE.MeshBasicMaterial({ color: '#8a8074', transparent: true, opacity: 0.42 * (1 - p), depthWrite: false })
+          );
+          puff.position.set(mesh.position.x, 0.055, mesh.position.z);
+          puff.scale.set(1.3, 0.42, 1.3);
+          g.add(puff);
+        }
+      }
+    }
+    g.add(mesh);
+  }
+}
+
 export function buildSceneProp(
   spec: ScenePropSpec,
   shotTimeSec: number,
@@ -1478,6 +1907,7 @@ export function buildSceneProp(
         else if (spec.shape === 'collapsible_building') buildCollapsibleBuilding(g, spec, shotTimeSec);
         else if (spec.shape === 'quadruped_animal') buildQuadrupedAnimal(g, spec);
         else if (spec.shape === 'wood_bridge') buildWoodBridge(g, spec, shotTimeSec);
+        else if (spec.shape === 'medieval_tower') buildMedievalTower(g, spec, shotTimeSec);
         else buildWheeledCarriage(g, spec, shotTimeSec);
         if (spec.label) {
           const lblTex = makeLabelTexture(spec.label);

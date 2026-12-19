@@ -11,3 +11,4 @@ engine_3d/node_modules/.remotion/
 .venv/
 engine_3d/public/scene_plan_props.json
 engine_3d/public/bridge_event_props.json
+engine_3d/public/lightning_tower_event_props.json

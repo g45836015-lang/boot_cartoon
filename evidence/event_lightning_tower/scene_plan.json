@@ -1,0 +1,150 @@
+{
+  "title": "Torre medieval atingida por um raio",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 12.0,
+      "narrationText": "Uma torre medieval atingida por um raio durante uma tempestade.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.0,
+        2.0,
+        0.0
+      ],
+      "cameraStartPos": [
+        1.55,
+        2.7,
+        6.55
+      ],
+      "cameraEndPos": [
+        1.05,
+        2.4,
+        6.05
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#1b2536",
+          "fogColor": "#2c3a4e",
+          "fogDensity": 0.024,
+          "ambientColor": "#6a7c97",
+          "directionalColor": "#93a1b8",
+          "isIndoor": false
+        },
+        "ground": {
+          "surfaceType": "dirt",
+          "primaryColor": "#47413c",
+          "secondaryColor": "#38322d",
+          "pattern": "plain"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "rock_formation",
+            "color": "#454a52",
+            "secondaryColor": "#393e45",
+            "count": 5,
+            "minScale": 0.9,
+            "maxScale": 1.5,
+            "distribution": "horizon_ring"
+          },
+          {
+            "shapeType": "pine_tree",
+            "color": "#2b3a2e",
+            "secondaryColor": "#223024",
+            "count": 4,
+            "minScale": 0.8,
+            "maxScale": 1.3,
+            "distribution": "horizon_ring"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "medieval_tower",
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "animate": "none",
+          "triggerSec": 0.0,
+          "impactSec": 5.0,
+          "scale": 1.0
+        }
+      ],
+      "characters": [],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "lightning_tower_strike",
+    "steps": [
+      {
+        "id": "torre_intacta",
+        "startSec": 0.0,
+        "endSec": 1.8,
+        "intent": "intact medieval stone tower, storm brewing, distant flashes"
+      },
+      {
+        "id": "tempestade",
+        "startSec": 1.8,
+        "endSec": 4.0,
+        "intent": "rain visible, lightning flashes lighting the storm — tower still intact"
+      },
+      {
+        "id": "raio_atingindo",
+        "startSec": 4.0,
+        "endSec": 5.0,
+        "intent": "lightning bolt descends toward the tower — trajectory legible"
+      },
+      {
+        "id": "impacto",
+        "startSec": 4.9,
+        "endSec": 6.2,
+        "intent": "bolt hits the tower at one specific region — impact glow at the point of hit"
+      },
+      {
+        "id": "danos_localizados",
+        "startSec": 5.6,
+        "endSec": 7.8,
+        "intent": "local damage appears — cracks, dent, loose stones at the hit region"
+      },
+      {
+        "id": "queda_fragmentos",
+        "startSec": 6.4,
+        "endSec": 9.4,
+        "intent": "stone fragments detach from the hit region, fall to the ground and rest"
+      },
+      {
+        "id": "estado_final_danificado",
+        "startSec": 9.4,
+        "endSec": 11.6,
+        "intent": "tower still standing but visibly damaged — cracks, dent and fallen fragments persist"
+      }
+    ],
+    "required_archetypes": [
+      "medieval_tower"
+    ],
+    "timing_markers": {
+      "rainStartSec": 1.5,
+      "boltStartSec": 4.0,
+      "impactSec": 5.0,
+      "damageSec": 5.6,
+      "fragmentDetachSec": 5.9,
+      "fragmentRestSec": 8.6
+    }
+  }
+}
