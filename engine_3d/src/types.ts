@@ -58,7 +58,8 @@ export type GestureName =
   | 'inspect_lean'
   | 'forge_strike'
   | 'push_gate'
-  | 'knockdown_victim';
+  | 'knockdown_victim'
+  | 'aim_arrow';
 
 export type AccessoryName =
   | 'beret'
@@ -207,6 +208,7 @@ export interface ScenePropSpec {
   type:
     | 'cheese_wheel'
     | 'mallet'
+    | 'bow'
     | 'vault_door'
     | 'vault_shelves'
     | 'coin_stack'

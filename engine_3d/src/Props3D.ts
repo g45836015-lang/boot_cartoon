@@ -2265,7 +2265,7 @@ function buildTrainingArrow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   const delta = spec.arrowDelta ?? [2.3, -0.13, -0.35];
   const endSec = startSec + flight;
 
-  if (t < startSec || t > startSec + flight + 1.0) {
+  if (t < startSec) {
     g.visible = false;
     return;
   }
@@ -2576,6 +2576,27 @@ export function buildSceneProp(
       if (spec.animate === 'hammer_hit') {
         g.rotation.x = Math.max(0, Math.sin(shotTimeSec * 9.5)) * 0.75;
       }
+      break;
+    }
+    case 'bow': {
+      // Arqueiro: arco curvo em madeira com corda fina (geometria estendendo-se a
+      // partir da mão do arquivo, local +z — a flecha viaja ao longo do aro).
+      const bowMat = new THREE.MeshStandardMaterial({ color: '#6f4a2c', roughness: 0.62 });
+      const stringMat = new THREE.MeshStandardMaterial({ color: '#e8e0d0', roughness: 0.55 });
+      const arcCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, 0.42, 0.05),
+        new THREE.Vector3(0, 0, 0.30),
+        new THREE.Vector3(0, -0.42, 0.05)
+      );
+      const stave = new THREE.Mesh(new THREE.TubeGeometry(arcCurve, 16, 0.026, 8, false), bowMat);
+      stave.castShadow = true;
+      // corda vertical entre os extremos do arco
+      const stringMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.80, 6), stringMat);
+      stringMesh.position.set(0, 0, 0.05);
+      // descanso/dente para a flecha (junção pequeno na ponta superior)
+      const sight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.10), bowMat);
+      sight.position.set(0, 0.14, 0.10);
+      g.add(stave, stringMesh, sight);
       break;
     }
     case 'vault_door': {

@@ -1,0 +1,319 @@
+{
+  "title": "Arqueiro acerta no alvo",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [
+    {
+      "id": "archer",
+      "role": "archer",
+      "shirtColor": "#4a5d3a",
+      "pantsColor": "#2e2b22",
+      "skinColor": "#caa07a",
+      "outfitStyle": "casual",
+      "accessories": [
+        "cap"
+      ],
+      "scale": 1.0
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 2.0,
+      "narrationText": "Um arqueiro se aproxima do alvo de treino.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.0,
+        1.12,
+        0.2
+      ],
+      "cameraStartPos": [
+        2.35,
+        1.9,
+        5.35
+      ],
+      "cameraEndPos": [
+        2.15,
+        1.8,
+        5.1
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0d1017",
+          "fogColor": "#12161f",
+          "fogDensity": 0.022,
+          "ambientColor": "#404a56",
+          "directionalColor": "#cdd7e6",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "stone",
+          "primaryColor": "#22262d",
+          "secondaryColor": "#1a1e24",
+          "pattern": "stone_floor"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "building_block",
+            "color": "#2e333c",
+            "secondaryColor": "#242932",
+            "count": 4,
+            "minScale": 0.9,
+            "maxScale": 1.5,
+            "distribution": "both_sides"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#282c33",
+            "secondaryColor": "#1f232a",
+            "count": 6,
+            "minScale": 0.9,
+            "maxScale": 1.15,
+            "distribution": "both_sides"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "training_target",
+          "position": [
+            0.0,
+            0.0,
+            -0.45
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "targetHitSec": 4.0,
+          "scale": 1.0
+        },
+        {
+          "type": "custom_3d",
+          "shape": "training_arrow",
+          "position": [
+            0.53,
+            1.36,
+            0.44
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "arrowStartSec": 3.45,
+          "arrowFlightSec": 0.55,
+          "arrowDelta": [
+            -0.53,
+            -0.18,
+            -0.89
+          ],
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "archer",
+          "position": [
+            -1.1,
+            0.0,
+            1.3
+          ],
+          "walkEndPosition": [
+            0.0,
+            0.0,
+            1.1
+          ],
+          "rotationY": 3.14159265,
+          "gesture": "walk",
+          "expression": "determined"
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    },
+    {
+      "id": 2,
+      "startSec": 2.0,
+      "endSec": 12.0,
+      "narrationText": "O arqueiro carrega o arco, dispara e acertá o alvo.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.0,
+        1.12,
+        0.2
+      ],
+      "cameraStartPos": [
+        2.15,
+        1.8,
+        5.1
+      ],
+      "cameraEndPos": [
+        1.95,
+        1.72,
+        4.85
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0d1017",
+          "fogColor": "#12161f",
+          "fogDensity": 0.022,
+          "ambientColor": "#404a56",
+          "directionalColor": "#cdd7e6",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "stone",
+          "primaryColor": "#22262d",
+          "secondaryColor": "#1a1e24",
+          "pattern": "stone_floor"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "building_block",
+            "color": "#2e333c",
+            "secondaryColor": "#242932",
+            "count": 4,
+            "minScale": 0.9,
+            "maxScale": 1.5,
+            "distribution": "both_sides"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#282c33",
+            "secondaryColor": "#1f232a",
+            "count": 6,
+            "minScale": 0.9,
+            "maxScale": 1.15,
+            "distribution": "both_sides"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "training_target",
+          "position": [
+            0.0,
+            0.0,
+            -0.45
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "targetHitSec": 2.0,
+          "scale": 1.0
+        },
+        {
+          "type": "custom_3d",
+          "shape": "training_arrow",
+          "position": [
+            0.53,
+            1.36,
+            0.44
+          ],
+          "animate": "none",
+          "triggerSec": -1.0,
+          "arrowStartSec": 1.45,
+          "arrowFlightSec": 0.55,
+          "arrowDelta": [
+            -0.53,
+            -0.18,
+            -0.89
+          ],
+          "scale": 1.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "archer",
+          "position": [
+            0.0,
+            0.0,
+            1.1
+          ],
+          "rotationY": 3.14159265,
+          "gesture": "aim_arrow",
+          "expression": "determined",
+          "expressionAlt": "happy",
+          "expressionAltSec": 4.6,
+          "heldProp": "bow",
+          "heldHand": "left"
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "training_arrow_target",
+    "steps": [
+      {
+        "id": "alvo_em_repouso",
+        "startSec": 0.0,
+        "endSec": 1.3,
+        "intent": "target standing on the shooting lane at night — arrow not yet present"
+      },
+      {
+        "id": "arqueiro_aproxima",
+        "startSec": 1.1,
+        "endSec": 2.25,
+        "intent": "archer walks toward the shooting position — legible stride"
+      },
+      {
+        "id": "posicionado_na_mira",
+        "startSec": 1.95,
+        "endSec": 2.75,
+        "intent": "archer arrives at the shooting position — arrival reads as stationary"
+      },
+      {
+        "id": "mira_carregada",
+        "startSec": 2.6,
+        "endSec": 3.7,
+        "intent": "archer draws the bow — left arm extended, string pulled — anticipation"
+      },
+      {
+        "id": "arco_lançado",
+        "startSec": 3.35,
+        "endSec": 4.4,
+        "intent": "the arrow flies from the string to the target — flight legible"
+      },
+      {
+        "id": "impacto_no_alvo",
+        "startSec": 3.95,
+        "endSec": 5.0,
+        "intent": "the arrow lands in the target — sway, flash, visible impact"
+      },
+      {
+        "id": "arqueiro_respira",
+        "startSec": 4.9,
+        "endSec": 7.0,
+        "intent": "archer relaxes the bow — string slack, embedded arrow still in target"
+      },
+      {
+        "id": "estado_final_acertado",
+        "startSec": 6.6,
+        "endSec": 11.95,
+        "intent": "archer at rest with embedded arrow — warm light, steady state"
+      }
+    ],
+    "required_archetypes": [
+      "training_arrow",
+      "training_target"
+    ],
+    "timing_markers": {
+      "arrivalSec": 2.0,
+      "launchSec": 3.45,
+      "flightSec": 0.55,
+      "hitSec": 4.0,
+      "totalPhases": 3
+    }
+  }
+}

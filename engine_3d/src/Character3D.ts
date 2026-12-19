@@ -1282,7 +1282,57 @@ export function applyCharacterPose(
       }
       break;
     }
-    case 'knockdown_victim': {
+    case 'aim_arrow': {
+      // Arqueiro: arco carregado → lançamento (tempo LOCAL).
+      // Braço esquerdo (mão do arco) estendido na mira; mão direita (corda) puxa a
+      // corda → relâmpago de disparo → descanso. A flecha lê o impacto no alvo.
+      const t = shotTimeSec;
+      const DRAW_START = 0.55, RELEASE = 1.45, FOLLOW = 1.45 + 0.35, IMPACT = 1.45 + 0.55;
+
+      // força de mira: sobe de relaxado → cheio; libera no release; relaxa depois
+      let aim = 0;                       // 0 = relaxado (arco baixo), 1 = mira total
+      let pull = 0;                      // 0 = nunca puxou (corda solta), 1 = cheio
+      if (t < DRAW_START) {
+        aim = 0; pull = 0;
+      } else if (t < RELEASE) {
+        const u = (t - DRAW_START) / (RELEASE - DRAW_START);
+        const draw = u * u * (3 - 2 * u);                 // smoothstep draw
+        aim = draw; pull = draw;
+      } else if (t < FOLLOW) {
+        const u = (t - RELEASE) / (FOLLOW - RELEASE);      // relâmpago de disparo
+        aim = 1.0 - 0.35 * u;
+        pull = Math.max(0, 1.0 - u * 4.0);                 // corda voa pra trás
+      } else {
+        aim = 0.0;                                         // relaxado (arco baixo)
+        pull = 0;
+      }
+      // braço do arco: relaxado ~16° para a frente; mira total ~85° horizontal
+      const armRx = -0.30 - 1.10 * aim;
+
+      // mão do arco (esquerda — braço de trás do conjunto: local -x)
+      char.leftArm.rotation.set(armRx, -0.26, -0.22 - 0.06 * aim);
+      char.leftElbow.rotation.set(-0.38 + 0.28 * aim, 0, 0);
+      // mão da corda (direita): relaxado solto; enchendo, chega ao queixo
+      const rightRx = -0.28 - 0.52 * aim + 0.28 * pull * (1 - aim);
+      const rightElbowRx = -0.32 - 0.62 * aim + 0.22 * pull * (1 - aim);
+      char.rightArm.rotation.set(rightRx, 0.12 + 0.06 * aim, 0.10 + 0.06 * aim);
+      char.rightElbow.rotation.set(rightElbowRx, 0, 0);
+
+      // torso: inclina para a frente levemente (estresse da mira); leve torção sutil
+      char.torsoGroup.rotation.x = 0.06 * aim + 0.03;
+      char.torsoGroup.rotation.y = -0.05 * aim;
+      char.headGroup.rotation.x = 0.03 + 0.08 * aim;
+      char.headGroup.rotation.y = 0.0;
+      // pernas: leve apoio na mira
+      char.leftLeg.rotation.x = 0.20 * aim;
+      char.rightLeg.rotation.x = -0.20 * aim;
+      char.leftKnee.rotation.x = Math.max(0, aim * 0.55);
+      char.rightKnee.rotation.x = Math.max(0, aim * 0.55);
+      // inclinação do corpo suave (pulsação lenta de respiração)
+      char.root.rotation.x = 0.0;
+      break;
+    }
+        case 'knockdown_victim': {
       // Vítima de ataque: pé firme → choque → queda → final rente ao chão (tempo LOCAL).
       const t = shotTimeSec;
       const IMPACT_T = 1.0, FALL_START = 1.12, FALL_END = 2.55;
