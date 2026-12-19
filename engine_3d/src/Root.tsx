@@ -1,31 +1,44 @@
 import React from 'react';
 import { Composition } from 'remotion';
-import defaultPlan from '../public/scene_plan.json';
 import { ShortComposition } from './ShortComposition';
 import { ScenePlan } from './types';
 
-export const RemotionRoot: React.FC = () => {
-  const plan = defaultPlan as unknown as ScenePlan;
-  const fps = plan.fps || 30;
-  const durationInFrames = Math.max(30, Math.round((plan.durationSec || 10) * fps));
+// v17: o plano 3D é carregado em RUNTIME via CLI props (--props).
+// NOTHING é importado estaticamente aqui — assim `npm run build` / tsc não falha
+// por falta de engine_3d/public/scene_plan.json (arquivo runtime-only).
+// Quando nenhum --props é passado (ex.: remotion studio), o default mínimo é
+// usado para que a composição não quebre — o render real sempre passa --props.
+const emptyPlan: ScenePlan = {
+  title: '(plano ausente — passe --props=props.json)',
+  language: 'pt',
+  fps: 30,
+  width: 1080,
+  height: 1920,
+  durationSec: 1,
+  audioFile: '',
+  wordTimings: [],
+  charactersCatalog: [],
+  shots: [],
+};
 
+export const RemotionRoot: React.FC = () => {
   return (
     <Composition
       id="Cartoon3DShort"
       component={ShortComposition}
-      durationInFrames={durationInFrames}
-      fps={fps}
-      width={plan.width || 1080}
-      height={plan.height || 1920}
-      defaultProps={{ plan }}
+      durationInFrames={30}
+      fps={30}
+      width={1080}
+      height={1920}
+      defaultProps={{ plan: emptyPlan }}
       calculateMetadata={({ props }) => {
-        const p = (props as { plan: ScenePlan }).plan || plan;
+        const p = (props as { plan: ScenePlan }).plan || emptyPlan;
         const f = p.fps || 30;
         return {
-          durationInFrames: Math.max(30, Math.round((p.durationSec || 10) * f)),
+          durationInFrames: Math.max(30, Math.round((Number(p.durationSec) || 1) * f)),
           fps: f,
-          width: p.width || 1080,
-          height: p.height || 1920,
+          width: 1080,
+          height: 1920,
         };
       }}
     />

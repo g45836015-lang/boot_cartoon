@@ -9,3 +9,4 @@ engine_3d/public/*.mp3
 engine_3d/public/scene_plan.json
 engine_3d/node_modules/.remotion/
 .venv/
+engine_3d/public/scene_plan_props.json

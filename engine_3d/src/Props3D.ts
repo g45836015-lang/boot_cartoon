@@ -458,7 +458,89 @@ for (const k of ['ship_boat', 'boat', 'sailboat', 'fishing_boat', 'vessel', 'shi
 for (const k of ['scissors', 'tesoura', 'shears', 'giant_scissors']) SILHOUETTE_BUILDERS[k] = buildGiantScissors;
 for (const k of ['cannon', 'canhao', 'canhão', 'artillery']) SILHOUETTE_BUILDERS[k] = buildArticulatedCannon;
 
+function buildLiquidWaveFlow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  // FLUXO: o líquido SAI da abertura do tonel e cai até o chão — fluxo contínuo,
+  // puddle que cresce e se espalha. Baseado na abertura em y=1.5 (giant_barrel rupture).
+  const trig = typeof spec.triggerSec === 'number' ? spec.triggerSec : 0;
+  const dt = Math.max(0, shotTimeSec - trig);
+  const openingY = 1.5;
+  const liquidTop = spec.color || '#38bdf8';
+  const deep = new THREE.Color(liquidTop).multiplyScalar(0.62).getStyle();
+  const body = new THREE.MeshStandardMaterial({ color: liquidTop, roughness: 0.18, metalness: 0.08, emissive: liquidTop, emissiveIntensity: 0.22 });
+  const rippleMat = new THREE.MeshStandardMaterial({ color: liquidTop, roughness: 0.24, metalness: 0.06, transparent: true, opacity: 0.5 });
+
+  // O líquido sai pela FRENTE da abertura (lado da câmera). Células:
+  //   topo da coluna: junto à rachadura (y≈1.42), base: no chão (y≈0.05)
+  const exitX = 0.30;
+  const streamTop = openingY - 0.08;
+  const streamBottom = 0.05;
+  const streamH = streamTop - streamBottom;
+  const streamCenterY = (streamTop + streamBottom) / 2;
+  // centro da coluna z: desce um pouco em direção à câmera (rotação -x ~ -0.30)
+  const wobbleX = Math.sin(shotTimeSec * 6.9) * 0.06;
+  const wobbleZ = Math.cos(shotTimeSec * 5.8) * 0.05;
+  const drift = Math.min(1, dt / 1.1); // começo suave do vazamento
+
+  // (4) FLUXO — coluna suave que cai da abertura, levemente curvada para fora
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.055, streamH, 14), body);
+  stream.position.set(exitX + wobbleX, streamCenterY, 0.74 + wobbleZ * 0.4);
+  stream.rotation.x = -0.30 + Math.sin(shotTimeSec * 5.1) * 0.045;
+  stream.rotation.z = -0.10 + Math.cos(shotTimeSec * 7.3) * 0.035;
+  stream.scale.set(1, 1, 1);
+  g.add(stream);
+
+  // base suave (splash) — pequeno cone na base, oscilando levemente
+  const splashBase = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.16, 14), body);
+  splashBase.rotation.x = Math.PI; // cone apontando para baixo (base wide)
+  splashBase.position.set(exitX + wobbleX * 1.5, 0.075, 1.02);
+  splashBase.scale.set(1, 1, 1);
+  g.add(splashBase);
+
+  // (5) CONTINUIDADE — o fluxo não para: a coluna continua, oscila (magnitude de
+  // fluxo constante) a todo dt; nenhuma interrupção visual.
+  const flowPulse = 0.85 + Math.sin(shotTimeSec * 11.0) * 0.13;
+  stream.scale.x = flowPulse;
+  stream.scale.z = flowPulse;
+
+  // (6) SUPERFÍCIE — puddle formando no chão à frente (quando o líquido chega)
+  const surfaceT = Math.max(0, dt - 2.2); // "surface_contact" ~ 2.2s após o fluxo começar
+  if (surfaceT > 0) {
+    const spreadP = Math.min(1, surfaceT / 4.4);
+    const puddleZ = 1.02 + spreadP * 0.55;
+    const puddleR = Math.min(1.35, 0.26 + surfaceT * 0.34);
+    // (7) ESPALHAMENTO — puddle circular de líquido à frente do fluxo
+    const puddle = new THREE.Mesh(new THREE.CylinderGeometry(puddleR, puddleR * 0.92, 0.05, 40), body);
+    puddle.scale.set(1.25, 1, 0.95 + spreadP * 0.5);
+    puddle.position.set(exitX, 0.028, puddleZ);
+    g.add(puddle);
+    // borda externa escurecida (líquido mais profundo)
+    const outerRim = new THREE.Mesh(new THREE.TorusGeometry(puddleR * 0.97, 0.022, 8, 44), new THREE.MeshStandardMaterial({ color: deep, roughness: 0.22, metalness: 0.06, transparent: true, opacity: 0.75 }));
+    outerRim.rotation.x = Math.PI / 2;
+    outerRim.position.set(exitX, 0.052, puddleZ);
+    outerRim.scale.set(1.25, 0.95 + spreadP * 0.5, 1);
+    g.add(outerRim);
+    // anel ondulante/ripple (só antes do spread completo)
+    if (spreadP < 0.88) {
+      const ripple = new THREE.Mesh(new THREE.TorusGeometry(0.5 + spreadP * 1.15, 0.026, 8, 42), rippleMat);
+      ripple.rotation.x = Math.PI / 2;
+      ripple.position.set(exitX, 0.045, puddleZ);
+      ripple.scale.set(1.25, 0.95 + spreadP * 0.5, 1);
+      g.add(ripple);
+    }
+    if (spreadP > 0.3) {
+      const splashDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.26, 0.035, 28), body);
+      splashDrop.scale.set(spreadP, 1, spreadP);
+      splashDrop.position.set(exitX + 1.28 * spreadP, 0.022, puddleZ + 0.34 * spreadP);
+      g.add(splashDrop);
+    }
+  }
+}
+
 function buildLiquidWave(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  if (spec.animate === 'flow') {
+    buildLiquidWaveFlow(g, spec, shotTimeSec);
+    return;
+  }
   // Onda gigante que AVANÇA em direção à câmera durante o shot (tsunami/cerveja/lava)
   const waveCol = spec.color || '#1E90FF';
   const geo = new THREE.PlaneGeometry(4.6, 10.5, 26, 34);
@@ -488,34 +570,113 @@ function buildLiquidWave(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numbe
   g.add(mesh);
 }
 
-function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec): void {
+function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
   // Tonel de madeira abaulado com cintas metálicas — altura 2.7m * scale (2.5–4m reais)
+  // animate='rupture': a cuba RACHA (crack + tremor) e depois APARECE a abertura
+  // (a cuba abre-se ao meio e a abertura fica visível na marca do rachão).
   const wood = spec.color || '#8a6a48';
   const woodMat = new THREE.MeshStandardMaterial({ color: wood, roughness: 0.72 });
   const darkMat = new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.4, metalness: 0.7 });
-  const segs: Array<[number, number, number]> = [
-    [0.74, 0.85, 0.42],
-    [0.95, 1.0, 1.27],
-    [0.74, 0.85, 2.12],
-  ];
-  for (const [r, h, y] of segs) {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.97, r, h, 20), woodMat);
-    seg.position.y = y;
-    seg.castShadow = true;
-    g.add(seg);
-  }
-  for (const [r, y] of [[0.78, 0.42], [0.99, 1.27], [0.78, 2.12]] as Array<[number, number]>) {
-    const hoop = new THREE.Mesh(new THREE.TorusGeometry(r, 0.045, 8, 24), darkMat);
-    hoop.rotation.x = Math.PI / 2;
-    hoop.position.y = y;
-    g.add(hoop);
-  }
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 20), new THREE.MeshStandardMaterial({ color: '#5b3d23', roughness: 0.8 }));
-  cap.position.y = 2.55;
-  g.add(cap);
+  const ruptureMode = spec.animate === 'rupture';
+  const ruptureAt = ruptureMode ? (spec.ruptureSec ?? 0) : 0;
+  const cracking = ruptureMode && shotTimeSec >= ruptureAt;
+  const dt = Math.max(0, shotTimeSec - ruptureAt);
+  const opening = ruptureMode && dt >= 0.55;
+  const crackProgress = ruptureMode && !opening && cracking ? Math.min(1, dt / 0.55) : 0;
+  // tremor da ruptura (dique oscilatório, só durante a rachadura)
+  const wobble = crackProgress > 0 && crackProgress < 1 ? Math.sin(dt * 28) * 0.1 * (1 - crackProgress) : 0;
+
+  // O tonel é dividido ao meio na altura de 1.52m para permitir que o topo
+  // "se abra". Abaixo: corpo fechado. Acima: corpo oscilante após a ruptura.
+  const lowerY = 0.76;
+  const lowerH = 1.52;
+  const lowerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.74, lowerH, 20), woodMat);
+  lowerBody.position.y = lowerY;
+  lowerBody.castShadow = true;
+  g.add(lowerBody);
+  // parte inferior do tonel (acima do meio, oco) — será puxada após abertura
+  const upperGroup = new THREE.Group();
+  const upperBody = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.78, 0.9, 20), woodMat);
+  upperBody.position.y = 0.45;
+  upperBody.castShadow = true;
+  upperGroup.add(upperBody);
+  const upperCap = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 20), new THREE.MeshStandardMaterial({ color: '#5b3d23', roughness: 0.8 }));
+  upperCap.position.y = 0.92;
+  upperGroup.add(upperCap);
   const bung = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 10), darkMat);
-  bung.position.set(0.3, 2.6, 0.12);
-  g.add(bung);
+  bung.position.set(0.28, 0.96, 0.12);
+  upperGroup.add(bung);
+  upperGroup.position.y = lowerY + lowerH / 2;
+  if (ruptureMode && cracking) {
+    const openT = opening ? 1 : crackProgress; // 0..1 enfraquece a ruptura
+    const easeOpen = 1 - Math.pow(1 - openT, 2);
+    upperGroup.rotation.z = -easeOpen * 0.32;   // topo inclinado para a abertura
+    upperGroup.rotation.x = easeOpen * 0.18;
+    upperGroup.position.x = easeOpen * 0.46;   // topo empurrado para fora
+    upperGroup.position.y = lowerY + lowerH / 2 - easeOpen * 0.22;
+    upperGroup.rotation.y = easeOpen * -0.12;
+  } else if (ruptureMode && !cracking) {
+    // tonel intacto, sem leve instabilidade
+  }
+  g.add(upperGroup);
+
+  // cintas: inferiores (baixo) e intermediária — a "topo" segue a ruptura
+  const hoopLower = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.045, 8, 24), darkMat);
+  hoopLower.rotation.x = Math.PI / 2;
+  hoopLower.position.y = 0.42;
+  g.add(hoopLower);
+  const hoopMidLower = new THREE.Mesh(new THREE.TorusGeometry(0.87, 0.045, 8, 24), darkMat);
+  hoopMidLower.rotation.x = Math.PI / 2;
+  hoopMidLower.position.y = 1.3;
+  g.add(hoopMidLower);
+  if (!opening) {
+    const hoopTop = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.045, 8, 24), darkMat);
+    hoopTop.rotation.x = Math.PI / 2;
+    hoopTop.position.y = 2.05;
+    g.add(hoopTop);
+  }
+  // tremor/rachadura: faixa de ferrugem escura + lasca (apenas durante a ruptura)
+  if (cracking && !opening) {
+    const crack = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.055, 8, 28), new THREE.MeshStandardMaterial({ color: '#1a0e06', roughness: 0.95 }));
+    crack.rotation.x = Math.PI / 2;
+    crack.position.y = 1.5;
+    crack.scale.set(1 + crackProgress * 0.08, 1 + crackProgress * 0.08, 1);
+    g.add(crack);
+    // lascas (fragmentos de madeira) saltando para dentro do crack
+    const shardMat = new THREE.MeshStandardMaterial({ color: '#3a2a18', roughness: 0.9 });
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * Math.PI * 2;
+      const shard = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.22), shardMat);
+      shard.position.set(Math.cos(ang) * (0.95 + crackProgress * 0.12), 1.5, Math.sin(ang) * (0.95 + crackProgress * 0.12));
+      shard.lookAt(0, 1.5, 0);
+      shard.rotation.z = crackProgress * 1.6;
+      g.add(shard);
+    }
+  }
+  // ABERTURA PRINCIPAL: parede aberta vira poço escuro com bordas rasgadas
+  if (opening) {
+    // rachadura definitiva: anel escuro com arcs interrompidos (visualmente rasgado)
+    for (let k = 0; k < 5; k++) {
+      const ang0 = (k / 5) * Math.PI * 2;
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(0.88, 0.075, 6, 12, Math.PI * 0.92),
+        new THREE.MeshStandardMaterial({ color: '#241407', roughness: 0.95 })
+      );
+      arc.rotation.x = Math.PI / 2;
+      arc.rotation.z = ang0;
+      arc.position.y = 1.5;
+      g.add(arc);
+    }
+    // orifício interno (profundidade da caixa / interior escuro)
+    const openingDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.08, 22), new THREE.MeshStandardMaterial({ color: '#150d09', roughness: 0.95 }));
+    openingDisc.position.y = 1.5;
+    g.add(openingDisc);
+  }
+  // wobble da rachadura aplica inclinação ao corpo inteiro
+  if (wobble !== 0) {
+    g.rotation.z = wobble;
+    g.rotation.x = wobble * 0.6;
+  }
 }
 
 function buildCollapsibleBuilding(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
@@ -805,7 +966,7 @@ export function buildSceneProp(
       // parametrizados por cor/escala; ANTES das primitivas soltas do LLM.
       if (spec.shape && ARCHETYPE_SHAPES.has(spec.shape)) {
         if (spec.shape === 'liquid_wave') buildLiquidWave(g, spec, shotTimeSec);
-        else if (spec.shape === 'giant_barrel') buildGiantBarrel(g, spec);
+        else if (spec.shape === 'giant_barrel') buildGiantBarrel(g, spec, shotTimeSec);
         else if (spec.shape === 'collapsible_building') buildCollapsibleBuilding(g, spec, shotTimeSec);
         else if (spec.shape === 'quadruped_animal') buildQuadrupedAnimal(g, spec);
         else buildWheeledCarriage(g, spec, shotTimeSec);

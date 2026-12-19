@@ -181,7 +181,8 @@ export type ScatterShapeType =
   | 'wooden_fence'
   | 'building_block'
   | 'ocean_wave'
-  | 'street_lamp';
+  | 'street_lamp'
+  | 'cloud_puff';
 
 export interface ScatterItem {
   shapeType: ScatterShapeType;
@@ -251,8 +252,10 @@ export interface ScenePropSpec {
   endPosition?: [number, number, number];
   rotationY?: number;
   scale?: number;
-  animate?: 'none' | 'spin' | 'roll_x' | 'hammer_hit' | 'door_open' | 'bounce_in' | 'float' | 'hand_off' | 'bob_waves' | 'recoil' | 'launch_fly';
+  animate?: 'none' | 'spin' | 'roll_x' | 'hammer_hit' | 'door_open' | 'bounce_in' | 'float' | 'hand_off' | 'bob_waves' | 'recoil' | 'launch_fly' | 'rupture' | 'flow';
   triggerSec?: number;
+  /** Tempo (segundos dentro do shot) da ruptura — usado por giant_barrel em animate='rupture'. */
+  ruptureSec?: number;
   color?: string;
   label?: string;
   // v10.19: objeto de domínio composto por PRIMITIVAS (canhão, trem, emu, avião...)

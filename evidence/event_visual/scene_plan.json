@@ -1,0 +1,122 @@
+{
+  "title": "Recipiente quebra e líquido se espalha",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 12.0,
+      "narrationText": "Uma cuba de água, uma rachadura e uma enchente de líquido.",
+      "environment": "street_plaza",
+      "lightingMood": "warm_studio",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.0,
+        1.15,
+        0.0
+      ],
+      "cameraStartPos": [
+        0.45,
+        2.4,
+        4.7
+      ],
+      "cameraEndPos": [
+        0.4,
+        1.95,
+        3.35
+      ],
+      "props": [
+        {
+          "type": "giant_barrel",
+          "shape": "giant_barrel",
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "animate": "rupture",
+          "triggerSec": 0.0,
+          "ruptureSec": 3.0
+        },
+        {
+          "type": "liquid_wave",
+          "shape": "liquid_wave",
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "animate": "flow",
+          "triggerSec": 4.6
+        }
+      ],
+      "characters": [],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "container_fracture_spread",
+    "steps": [
+      {
+        "id": "recipient_idle",
+        "startSec": 0.0,
+        "endSec": 3.0,
+        "intent": "recipient appears intact on the scene"
+      },
+      {
+        "id": "rupture",
+        "startSec": 3.0,
+        "endSec": 3.55,
+        "intent": "recipient visibly ruptures"
+      },
+      {
+        "id": "opening_visible",
+        "startSec": 3.55,
+        "endSec": 4.6,
+        "intent": "the opening remains visible after rupture"
+      },
+      {
+        "id": "flow_out",
+        "startSec": 4.6,
+        "endSec": 6.0,
+        "intent": "liquid actually exits through the opening"
+      },
+      {
+        "id": "flow_continuity",
+        "startSec": 5.8,
+        "endSec": 6.8,
+        "intent": "the flow presents visual continuity across frames"
+      },
+      {
+        "id": "surface_contact",
+        "startSec": 6.8,
+        "endSec": 8.4,
+        "intent": "liquid reaches a surface (the floor)"
+      },
+      {
+        "id": "spread",
+        "startSec": 8.4,
+        "endSec": 11.6,
+        "intent": "liquid spreads across the surface"
+      }
+    ],
+    "required_archetypes": [
+      "giant_barrel",
+      "liquid_wave"
+    ],
+    "timing_markers": {
+      "ruptureSec": 3.0,
+      "openingSec": 3.55,
+      "flowSec": 4.6
+    }
+  }
+}

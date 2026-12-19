@@ -559,7 +559,7 @@ print_head("TESTE 13 — P3: alinhamento REAL wordTimings×narrationText (dados 
 # ════════════════════════════════════════════════════════════════════════════
 # Usa o scene_plan.json REAL (wordTimings de produção Whisper/EdgeTTS + narrationText
 # dos shots) — mesma tokenização efetivamente empregada pelo pipeline, não simulação.
-PLAN_REAL_PATH = ROOT / "engine_3d" / "public" / "scene_plan.json"
+PLAN_REAL_PATH = ROOT / "engine_3d" / "public" / "scene_plan_v10.json"
 plan_real = json.loads(PLAN_REAL_PATH.read_text(encoding="utf-8"))
 timings_real = plan_real.get("wordTimings") or []
 shots_real = plan_real.get("shots") or []
@@ -1078,5 +1078,18 @@ ok(style19("5 mi habitantes") == "counter_3d",
 ok(style19("5 m habitantes") == "sign_board",
    "T19-3 R3 '5 m' (minúsculo, nunca magnitude) → sign_board")
 
-print()
-print(f"🏆 TODOS OS {PASS} ASSERTS PASSARAM — Fase 2 (monetary_context) validada!")
+if __name__ == "__main__":
+    print()
+    print(f"🏆 TODOS OS {PASS} ASSERTS PASSARAM — Fase 2 (monetary_context) validada!")
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# Harness pytest — o script acima é executado no import (coleta), então os
+# asserts saltam ANTES de qualquer teste ser coletado: se qualquer assert falha,
+# a coleta quebra (mesmo comportamento standalone original). O teste abaixo
+# expõe o total de asserts passados como um gate explícito do pytest.
+# ════════════════════════════════════════════════════════════════════════════
+
+def test_monetary_context_full_suite_asserts():
+    """O script inteiro rodou no import (todos os asserts). Deve ter contado >0."""
+    assert PASS > 100, f"Only {PASS} asserts ran (expected >100) — the suite did not execute"

@@ -31,17 +31,18 @@ from src.voice_engine import synthesize_and_align_narration
 from src.warmup import should_post_today
 from src.youtube_uploader import upload_3d_short
 from src.social_publishers import publish_to_social
+from src.publication import pick_publish_attempt, publish_decision_summary, sha256_file
 
 load_dotenv()
 
 
 def _render_with_remotion(scene_plan: Dict[str, Any], out_mp4: Path) -> None:
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
     pub_dir = ENGINE_DIR / "public"
     pub_dir.mkdir(parents=True, exist_ok=True)
-    (pub_dir / "scene_plan.json").write_text(
-        json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    # v17: props carregadas via CLI (--props) — Root.tsx não faz import estático
+    props_file = pub_dir / "scene_plan_props.json"
+    props_file.write_text(json.dumps({"plan": scene_plan}, indent=2, ensure_ascii=False), encoding="utf-8")
     remotion_bin = ENGINE_DIR / "node_modules" / ".bin" / "remotion"
     # v10 perf: runner do Actions tem 4 vCPU -> concurrency=3 (deixa 1 núcleo p/ encode);
     # JPEG no framebuffer acelera o screenshot ~20-30% com diferença visual imperceptível.
@@ -54,6 +55,7 @@ def _render_with_remotion(scene_plan: Dict[str, Any], out_mp4: Path) -> None:
         "--jpeg-quality=95",
         "--timeout=90000",
         "--log=error",
+        f"--props={props_file}",
     ]
     subprocess.run(cmd, cwd=str(ENGINE_DIR), check=True)
 
@@ -189,11 +191,10 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     mix_voice_and_sfx(voice_mp3, scene_plan, work_dir, mix_mp3)
 
     max_attempts = max(1, int(os.getenv("MAX_PUBLISH_ATTEMPTS", "3")))
-    fallback_floor = float(os.getenv("MIN_FALLBACK_PUBLISH_SCORE", "88.0"))
     excellent_score = float(os.getenv("EXCELLENT_SCORE", "95.0"))
-    attempt_scores: Dict[str, float] = {}
+    attempt_records: List[Dict[str, Any]] = []  # {attempt, mp4, plan, report}
     repair_used = False  # v10.10: auto-reparo de câmera no máximo 1x por run
-    best_report, best_mp4, best_plan, audit_feedback = None, None, None, ""
+    audit_feedback = ""
 
     for attempt in range(1, max_attempts + 1):
         if attempt > 1 and min_left() < 15.0:
@@ -253,10 +254,11 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         print(f"[{job_id}] 6/6 Executando Quality Gate 3D (> {MIN_PUBLISH_QUALITY_SCORE:.0f}) [tomada {attempt}/{max_attempts}]...")
         report = _audit_with_retries(attempt_mp4, scene_plan, channel.code, job_id)
         if report is None:
-            if best_report is not None:
-                print(f"[{job_id}] Gate indisponível na tomada {attempt}; usando a melhor tomada anterior.")
-                break
-            raise RuntimeError(f"[{job_id}] Quality gate indisponível após 2 tentativas. O MP4 deste run está salvo no artifact 'short-3d-{channel.code}' — nada perdido.")
+            # Gate indisponível: registramos o registro da tentativa SEM relatório;
+            # a decisão final só é possível no tail (por motivos de binding).
+            attempt_records.append({"attempt": attempt, "mp4": str(attempt_mp4), "plan": scene_plan, "report": None})
+            print(f"[{job_id}] Gate indisponível na tomada {attempt} (relatório ausente) — tomada não publishável.")
+            break  # não há gate válido para esta tomada; segue para a decisão final
 
         # Auto-reparo de câmera se reprovou por tomada obstruída (não consome nova tomada;
         # v10.10: no máximo 1 reparo por tomada — sem loop render+audit infinito)
@@ -282,75 +284,104 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         (out_dir / f"scene_plan_a{attempt}.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
         record_leaderboard(report, label=f"{job_id}_3d" if attempt == 1 else f"{job_id}_3d_a{attempt}")
 
-        attempt_scores[str(attempt_mp4)] = report.total_score
-        if best_report is None or report.total_score > best_report.total_score:
-            best_report, best_mp4, best_plan = report, attempt_mp4, scene_plan
-        if report.total_score >= excellent_score:
-            # v10.6: tomada EXCELENTE -> para por aqui. Acima deste nível, tentativas
-            # extras raramente superam a atual (retornos decrescentes); economiza ~11 min cada.
-            print(f"[{job_id}] Nota {report.total_score:.2f} >= {excellent_score:.0f} (excelente): publicando esta tomada.")
+        attempt_records.append({"attempt": attempt, "mp4": str(attempt_mp4), "plan": scene_plan, "report": report})
+        # v10.6: tomada EXCELENTE (e APROVADA) -> para por aqui. Acima deste nível,
+        # tentativas extras raramente superam a atual (retornos decrescentes).
+        if report.approved_to_publish and report.total_score >= excellent_score:
+            print(f"[{job_id}] Nota {report.total_score:.2f} >= {excellent_score:.0f} (excelente, aprovada): publicando esta tomada.")
             break
         audit_feedback = _build_gate_feedback(report)
         if attempt < max_attempts:
-            print(f"[{job_id}] Nota {report.total_score:.2f} < {excellent_score:.0f}: gerando a tomada {attempt + 1}/{max_attempts} para buscar o melhor vídeo possível...")
+            print(f"[{job_id}] Nota {report.total_score:.2f}: gerando a tomada {attempt + 1}/{max_attempts} para buscar o melhor vídeo possível...")
 
-    if best_report is None or best_mp4 is None:
-        raise RuntimeError(f"[{job_id}] Nenhuma tomada foi auditada com sucesso.")
-    report, scene_plan, out_mp4 = best_report, best_plan, best_mp4
+    # Decisão de publicação — EXPLÍCITA e PURE. Nunca publicação incondicional.
+    # Ninguém publica sem que exista um relatório válido vinculado ao artefato.
+    chosen = pick_publish_attempt(attempt_records)
+    decision_summary = publish_decision_summary(attempt_records)
 
-    (out_dir / "scene_plan.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
-    (out_dir / "quality_report.json").write_text(json.dumps(asdict(report), indent=2, ensure_ascii=False), encoding="utf-8")
+    if chosen is None:
+        # Bloqueio — artefatos permanecem para revisão; nada é publicado.
+        print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — nenhuma tentativa passou com relatório válido.")
+        for att in decision_summary["attempts"]:
+            print(f"[{job_id}]   tomada {att['attempt']}: {'válida' if att['valid'] else 'BLOQUEADA'} — motivo: {att['reason']}")
+        try:
+            record_attempted_topic(str(topic.get("topic_key", "")), channel.code, 0.0, str(topic.get("title_en", "")))
+        except Exception as att_exc:
+            print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
+        try:
+            (out_dir / "publication_decision.json").write_text(json.dumps({
+                "job_id": job_id,
+                "channel": channel.code,
+                "decision": "blocked",
+                "recorded_attempts": decision_summary["attempts"],
+                "reason": "nenhuma tomada passou com relatório válido e vinculado",
+                "recorded_at": datetime.now(timezone.utc).isoformat(),
+            }, indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception as exc:
+            print(f"[{job_id}] Aviso: falhou ao gravar publication_decision.json: {exc}")
+        mix_mp3.unlink(missing_ok=True)
+        shutil.rmtree(work_dir, ignore_errors=True)
+        print(f"[{job_id}] CONCLUÍDO (BLOQUEADO) -> {out_dir}")
+        return
 
-    # Política v10.11 — SEMPRE PUBLICA: todo run termina com o melhor vídeo publicado
-    # (pedido explícito do dono: "sempre que o programa rodar precisa obrigatoriamente
-    # postar um vídeo"). Meta 92/piso 88 viram CLASSIFICAÇÃO no histórico, nunca bloqueio.
-    publicar = True
-    if not report.approved_to_publish:
-        print(f"[{job_id}] NOTA ABAIXO DA META ({report.total_score:.2f} < meta {MIN_PUBLISH_QUALITY_SCORE:.0f}; piso {fallback_floor:.0f}) — publicando MESMO ASSIM: todo run publica o melhor vídeo produzido.")
+    chosen_report = chosen["report"]
+    chosen_plan = chosen.get("plan") or scene_plan
+    out_mp4 = Path(chosen["mp4"])
+    out_mp4_sha256 = sha256_file(out_mp4)
 
-    # v10.5: artifact limpo — quando uma tomada é publicada, remove os MP4s rejeitados
-    # (abaixo do piso) para não subir "vídeo duplicado" junto. Se NADA for publicado,
-    # mantém todos os MP4s no artifact para revisão manual.
-    if publicar:
-        for mp4_path, sc in list(attempt_scores.items()):
-            if mp4_path != str(out_mp4):
-                Path(mp4_path).unlink(missing_ok=True)
-                print(f"[{job_id}] Tomada não-publicada removida do artifact (nota {sc:.2f}): {Path(mp4_path).name}")
+    (out_dir / "scene_plan.json").write_text(json.dumps(chosen_plan, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "quality_report.json").write_text(json.dumps(asdict(chosen_report), indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "publication_decision.json").write_text(json.dumps({
+        "job_id": job_id,
+        "channel": channel.code,
+        "decision": "published",
+        "attempt": chosen["attempt"],
+        "artifact": str(out_mp4),
+        "artifact_sha256": out_mp4_sha256,
+        "score": chosen_report.total_score,
+        "binding_reason": chosen["binding"].get("reason"),
+        "recorded_attempts": decision_summary["attempts"],
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # v10.5: artifact limpo — remove as outras tomadas (não-publicadas) para não subir "vídeo duplicado"
+    for rec in attempt_records:
+        if Path(rec["mp4"]) != out_mp4:
+            Path(rec["mp4"]).unlink(missing_ok=True)
+            print(f"[{job_id}] Tomada não-publicada removida do artifact (nota {(rec.get('report').total_score if rec.get('report') else None)}): {Path(rec['mp4']).name}")
 
     yt_id = ""
     social_ids: Dict[str, str] = {}
-    if publicar:
-        yt_id = upload_3d_short(
-            channel=channel,
-            video_path=out_mp4,
-            title=script.get("youtube_title", topic.get("title_en", "3D Story")),
-            description=script.get("youtube_description", ""),
-            tags=channel.default_hashtags,
-        ) or ""
-        social_ids = {k: (v or "") for k, v in publish_to_social(
-            channel.code,
-            out_mp4,
-            script.get("youtube_title", topic.get("title_en", "3D Story")),
-            script.get("youtube_description", ""),
-            channel.default_hashtags,
-        ).items()}
-        _record_history({
-            "published_at": datetime.now(timezone.utc).isoformat(),
-            "channel": channel.code,
-            "topic_key": topic.get("topic_key", ""),
-            "title": script.get("youtube_title", ""),
-            "score": report.total_score,
-            "fallback": not report.approved_to_publish,
-            "yt_video_id": yt_id,
-            "tiktok_publish_id": social_ids.get("tiktok", ""),
-            "instagram_post_id": social_ids.get("instagram", ""),
-        })
-        # v10.11: tema registrado SEMPRE (publicado ou não) -> nunca se repete,
-        # e o dedupe encontra em ambas as fontes (posted_history + attempted_topics)
-        try:
-            record_attempted_topic(str(topic.get("topic_key", "")), channel.code, float(report.total_score), str(topic.get("title_en", "")))
-        except Exception as att_exc:
-            print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
+    yt_id = upload_3d_short(
+        channel=channel,
+        video_path=out_mp4,
+        title=script.get("youtube_title", topic.get("title_en", "3D Story")),
+        description=script.get("youtube_description", ""),
+        tags=channel.default_hashtags,
+    ) or ""
+    social_ids = {k: (v or "") for k, v in publish_to_social(
+        channel.code,
+        out_mp4,
+        script.get("youtube_title", topic.get("title_en", "3D Story")),
+        script.get("youtube_description", ""),
+        channel.default_hashtags,
+    ).items()}
+    _record_history({
+        "published_at": datetime.now(timezone.utc).isoformat(),
+        "channel": channel.code,
+        "topic_key": topic.get("topic_key", ""),
+        "title": script.get("youtube_title", ""),
+        "score": chosen_report.total_score,
+        "fallback": not chosen_report.approved_to_publish,
+        "yt_video_id": yt_id,
+        "tiktok_publish_id": social_ids.get("tiktok", ""),
+        "instagram_post_id": social_ids.get("instagram", ""),
+    })
+    # v10.11: tema registrado SEMPRE (publicado ou não) -> nunca se repete
+    try:
+        record_attempted_topic(str(topic.get("topic_key", "")), channel.code, float(chosen_report.total_score), str(topic.get("title_en", "")))
+    except Exception as att_exc:
+        print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
 
     mix_mp3.unlink(missing_ok=True)
     shutil.rmtree(work_dir, ignore_errors=True)
