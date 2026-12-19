@@ -987,7 +987,7 @@ function buildWheeledCarriage(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: 
 function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
   const t = shotTimeSec;
   const ruptureSec = typeof spec.ruptureSec === 'number' ? spec.ruptureSec : 5.0;
-  const instabilitySec = ruptureSec - 2.6;   // sag starts ~2.6s before the break
+  const instabilitySec = ruptureSec - 2.0;   // sag starts ~2.0s before the break
   const gFall = 4.6;                        // gravity (m/s^2) — deliberate slow collapse
   const waterY = 0.0;
   const deckY = 1.0;                         // plank-center height of the deck
@@ -1052,22 +1052,22 @@ function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numbe
   // continuous water reaction: every floating part wakes a soft ripple (tied to the part)
   const emitWakeRipple = (x: number, z: number, accent: number): void => {
     const pulse = 0.5 + 0.5 * Math.sin(t * 1.7 + accent * 2.1);
-    const rr = new THREE.Mesh(new THREE.TorusGeometry(0.30 + 0.24 * pulse, 0.012, 6, 24), rippleMat.clone());
-    (rr.material as THREE.MeshStandardMaterial).opacity = 0.16 + 0.12 * pulse;
+    const rr = new THREE.Mesh(new THREE.TorusGeometry(0.36 + 0.26 * pulse, 0.012, 6, 24), rippleMat.clone());
+    (rr.material as THREE.MeshStandardMaterial).opacity = 0.20 + 0.14 * pulse;
     rr.rotation.x = Math.PI / 2;
     rr.position.set(x, waterY + 0.008, z);
-    rr.scale.set(1.35, 1.0, 1);
+    rr.scale.set(1.4, 1.0, 1);
     g.add(rr);
   };
 
-  // part wrapper: falls from y0 -> contactY, then floats
+  // part wrapper: falls from y0 (sagged pose at startT) -> contactY, then floats
   const fallAndFloat = (
     x0: number, y0: number, z0: number,
-    delay: number, contactY: number, radiusMult: number,
+    startT: number, contactY: number,
     accent: number, dir: number,
     bobAmp: number, tumble: number
   ): { y: number; rotX: number; rotZ: number; impactT: number; impacted: boolean } => {
-    const dt = t - ruptureSec - delay;
+    const dt = t - startT;
     if (dt <= 0) {
       return { y: y0, rotX: 0, rotZ: 0, impactT: 0, impacted: false };
     }
@@ -1077,37 +1077,41 @@ function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numbe
       return {
         y: yFall,
         rotX: fallP * tumble * dir,
-        rotZ: fallP * 0.28 * (accent % 2 === 0 ? 1 : -1),
+        rotZ: fallP * 0.34 * (accent % 2 === 0 ? 1 : -1),
         impactT: 0,
         impacted: false,
       };
     }
-    const impactT = ruptureSec + delay + Math.sqrt((2 * (y0 - contactY)) / gFall);
+    const impactT = startT + Math.sqrt((2 * (y0 - contactY)) / gFall);
     const ds = t - impactT;
     const bob = Math.sin(t * 2.2 + accent * 1.3) * bobAmp;
     const yFloat = contactY + bob;
-    const zDrift = Math.min(0.45, ds * 0.055);
-    const rotX = Math.sin(t * 1.9 + accent * 1.1) * 0.045;
-    const rotZ = Math.sin(t * 1.7 + accent * 0.9) * 0.055;
+    const rotX = Math.sin(t * 1.9 + accent * 1.1) * 0.065;
+    const rotZ = Math.sin(t * 1.7 + accent * 0.9) * 0.085;
     // first 0.6s after impact, lerp from the tumbling pose to the floating pose
     const settle = Math.min(1, ds / 0.6);
     const fallP = 1;
     return {
       y: yFloat,
       rotX: (fallP * tumble * dir * (1 - settle)) + rotX * settle,
-      rotZ: (fallP * 0.28 * (accent % 2 === 0 ? 1 : -1) * (1 - settle)) + rotZ * settle,
+      rotZ: (fallP * 0.34 * (accent % 2 === 0 ? 1 : -1) * (1 - settle)) + rotZ * settle,
       impactT,
       impacted: true,
     };
   };
 
-  // --- deck planks (9): independent instability + fall + float ---
-  const plankX: number[] = [];
+  // instability sag shared by every deck part — grows quadratically from the sag start
+  const sagAt = (time: number, k: number): number => {
+    const localS = Math.max(0, time - instabilitySec);
+    return Math.min(0.40, 0.062 * localS * localS) * (1 - 0.10 * Math.abs(k));
+  };
+
+  // --- deck planks (9): independent instability + gradual fall + float ---
   for (let i = 0; i < 9; i++) {
     const x = -1.5 + i * 0.375;
-    plankX.push(x);
-    const delay = 0.08 + Math.abs(i - 4) * 0.15;
-    const y0 = deckY;
+    const isCritical = Math.abs(i - 4) <= 1;    // center planks release first
+    const delay = 0.06 + Math.abs(i - 4) * 0.16;   // staggered separation
+    const startT = isCritical ? ruptureSec - 0.35 : ruptureSec + delay;
     const contactY = 0.10;
     const seed = i * 1.7 + 0.4;
     const plank = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 1.5), plankMats[i % plankMats.length]);
@@ -1115,24 +1119,28 @@ function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numbe
     plank.receiveShadow = true;
 
     if (t < instabilitySec) {
-      plank.position.set(x, y0, 0);
-    } else if (t < ruptureSec) {
-      // instability: mid-deck sags (quadratic) — a REAL geometry change, never whole-bridge motion
+      plank.position.set(x, deckY, 0);
+    } else if (t < startT) {
+      // instability: mid-deck sags (quadratic, per-plank) — a REAL geometry
+      // change, never whole-bridge motion
       const localS = t - instabilitySec;
-      const sag = Math.min(0.24, 0.032 * localS * localS) * (1 - 0.11 * Math.abs(i - 4));
-      const slope = sag * 0.55 * (x < 0 ? -1 : 1);
-      plank.position.set(x, y0 - sag, 0);
-      plank.rotation.z = slope + Math.sin(i * 2.1) * 0.03 * localS * 0.12;
-      plank.rotation.x = Math.sin(t * 7.0 + i * 1.3) * 0.02 * Math.min(1, localS * 0.6);
+      const sag = sagAt(t, Math.abs(i - 4));
+      const slope = sag * 0.9 * (x < 0 ? -1 : 1) * Math.min(1, Math.abs(i - 4) * 0.5 + 0.5);
+      plank.position.set(x, deckY - sag, 0);
+      plank.rotation.z = slope + Math.sin(i * 2.1) * 0.04 * Math.min(1, localS * 0.7);
+      plank.rotation.x = Math.sin(t * 9.0 + i * 1.3) * 0.035 * Math.min(1, localS * 0.5)
+                         + localS * 0.014 * (i % 2 === 0 ? 1 : -1);
     } else {
-      const res = fallAndFloat(x, y0, 0, delay, contactY, 1, i, (i % 2 === 0 ? 1 : -1), 0.062, 0.55);
+      // fall from the sagged position — the collapse is continuous, not a pop
+      const y0 = deckY - sagAt(startT, Math.abs(i - 4));
+      const res = fallAndFloat(x, y0, 0, startT, contactY, i, (i % 2 === 0 ? 1 : -1), 0.072, 0.62);
       if (!res.impacted) {
         plank.position.set(x, res.y, 0);
         plank.rotation.x = res.rotX;
         plank.rotation.z = res.rotZ;
       } else {
-        const drift = 0.055 + (i % 3) * 0.045;
-        const zDrift = Math.min(0.55, Math.max(0, t - res.impactT) * drift);
+        const drift = 0.09 + (i % 3) * 0.055;
+        const zDrift = Math.min(0.85, Math.max(0, t - res.impactT) * drift);
         plank.position.set(x, res.y, zDrift);
         plank.rotation.x = res.rotX;
         plank.rotation.z = res.rotZ;
@@ -1143,77 +1151,86 @@ function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numbe
     g.add(plank);
   }
 
-  // --- under-deck beams (2): fall + splash + float ---
-  for (const [beamZ, beamDelay, beamDir] of [[0.55, 0.12, 1], [-0.55, 0.24, -1]] as Array<[number, number, number]>) {
+  // --- under-deck beams (2): progressive support loss then fall + splash + float ---
+  for (const [beamZ, beamDelay] of [[0.55, 0.10], [-0.55, 0.30]] as Array<[number, number]>) {
     const y0 = 0.86;
     const contactY = 0.09;
+    const startT = ruptureSec + beamDelay;
     const beam = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.15, 0.14), beamMat);
     beam.castShadow = true;
     if (t < instabilitySec) {
       beam.position.set(0, y0, beamZ);
-    } else if (t < ruptureSec) {
+    } else if (t < startT) {
+      // beam sags progressively + shears at the ends — loss of support
       const localS = t - instabilitySec;
-      beam.position.set(0, y0 - Math.min(0.07, 0.018 * localS * localS) * 0.9, beamZ);
-      beam.rotation.z = Math.sin(t * 6.2) * 0.008 * Math.min(1, localS);
+      const sag = Math.min(0.20, 0.05 * localS * localS);
+      beam.position.set(0, y0 - sag, beamZ);
+      beam.rotation.z = Math.sin(t * 6.4) * 0.014 * Math.min(1, localS * 0.6)
+                        + localS * 0.010 * (beamZ > 0 ? 1 : -1);
     } else {
-      const res = fallAndFloat(0, y0, beamZ, beamDelay, contactY, 1, 40 + Math.round(beamZ * 10), beamDir, 0.028, 0.35);
+      const y0eff = y0 - Math.min(0.20, 0.05 * (startT - instabilitySec) * (startT - instabilitySec));
+      const res = fallAndFloat(0, y0eff, beamZ, startT, contactY, 40 + Math.round(beamZ * 10), beamZ > 0 ? 1 : -1, 0.032, 0.38);
       if (!res.impacted) {
         beam.position.set(0, res.y, beamZ);
         beam.rotation.z = res.rotZ;
         beam.rotation.x = res.rotX;
       } else {
-        const zDrift = Math.min(0.5, Math.max(0, t - res.impactT) * 0.06);
+        const zDrift = Math.min(0.75, Math.max(0, t - res.impactT) * 0.11);
         beam.position.set(0, res.y, beamZ + zDrift);
         beam.rotation.x = res.rotX;
         beam.rotation.z = res.rotZ;
-        emitImpact(0, beamZ + zDrift, res.impactT, 1.6, 47 + beamDir);
-        emitWakeRipple(0, beamZ + zDrift, 47 + beamDir);
+        emitImpact(0, beamZ + zDrift, res.impactT, 1.6, 47 + (beamZ > 0 ? 1 : -1));
+        emitWakeRipple(0, beamZ + zDrift, 47 + (beamZ > 0 ? 1 : -1));
       }
     }
     g.add(beam);
   }
 
-  // --- support columns (4): lean -> break (tilt + sink into water) ---
+  // --- support columns (4): lean -> break progressively (tilt + sink into water) ---
   for (const [cx, cz, colDir] of [[1.15, 0.5, 1], [1.15, -0.5, 1], [-1.15, 0.5, -1], [-1.15, -0.5, -1]] as Array<[number, number, number]>) {
     const column = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.07, 0.24), columnMat);
     column.castShadow = true;
     if (t < instabilitySec) {
       column.position.set(cx, 0.255, cz);
-    } else if (t < ruptureSec) {
-      // creak: lean inward toward the mid-deck (NOT movement of the whole bridge)
+    } else if (t < ruptureSec - 0.15) {
+      // creak: lean inward toward the mid-deck + wobble (NOT movement of the whole bridge)
       const localS = t - instabilitySec;
-      column.rotation.z = -0.028 * localS * colDir * (Math.abs(cx) > 0 ? 1 : 1);
-      column.rotation.z += Math.sin(t * 13.0 + cx) * 0.012 * Math.min(1, localS * 0.6);
+      column.rotation.z = -0.050 * localS * colDir;
+      column.rotation.z += Math.sin(t * 13.0 + cx) * 0.018 * Math.min(1, localS * 0.6);
       column.position.set(cx, 0.255, cz);
     } else {
-      const dt = t - ruptureSec;
-      column.rotation.z = colDir * Math.min(0.85, dt * 1.45);
-      column.position.set(cx + colDir * Math.min(0.22, dt * 0.30), 0.255 - Math.min(0.34, dt * 0.42), cz);
+      // break: columns shear out — tilt harder + sink into the water
+      const dt = t - (ruptureSec - 0.15);
+      column.rotation.z = colDir * Math.min(0.95, 0.35 + dt * 1.55);
+      column.position.set(cx + colDir * Math.min(0.26, dt * 0.34), 0.255 - Math.min(0.42, 0.16 + dt * 0.38), cz);
     }
     g.add(column);
   }
 
   // --- railing top rails (2): detach, fall, splash, float ---
-  for (const [railZ, railDelay] of [[0.68, 0.20], [-0.68, 0.34]] as Array<[number, number]>) {
+  for (const [railZ, railDelay] of [[0.68, 0.15], [-0.68, 0.40]] as Array<[number, number]>) {
     const y0 = 1.63;
     const contactY = 0.085;
+    const startT = ruptureSec + railDelay;
     const rail = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.07, 0.07), railMat);
     rail.castShadow = true;
     if (t < instabilitySec) {
       rail.position.set(0, y0, railZ);
-    } else if (t < ruptureSec) {
+    } else if (t < startT) {
       const localS = t - instabilitySec;
-      rail.position.set(0, y0 - Math.min(0.10, 0.03 * localS * localS), railZ);
-      rail.rotation.z = 0.025 * localS * (railZ > 0 ? 1 : -1) * 0.5;
-      rail.rotation.x = Math.sin(t * 5.4 + railZ) * 0.012 * Math.min(1, localS * 0.5);
+      const sag = Math.min(0.22, 0.055 * localS * localS);
+      rail.position.set(0, y0 - sag, railZ);
+      rail.rotation.z = 0.040 * localS * (railZ > 0 ? 1 : -1) * 0.5;
+      rail.rotation.x = Math.sin(t * 5.4 + railZ) * 0.018 * Math.min(1, localS * 0.5);
     } else {
-      const res = fallAndFloat(0, y0, railZ, railDelay, contactY, 1, 60 + Math.round(railZ * 10), railZ > 0 ? 1 : -1, 0.026, 0.25);
+      const y0eff = y0 - Math.min(0.22, 0.055 * (startT - instabilitySec) * (startT - instabilitySec));
+      const res = fallAndFloat(0, y0eff, railZ, startT, contactY, 60 + Math.round(railZ * 10), railZ > 0 ? 1 : -1, 0.030, 0.30);
       if (!res.impacted) {
         rail.position.set(0, res.y, railZ);
         rail.rotation.z = res.rotZ;
         rail.rotation.x = res.rotX;
       } else {
-        const zDrift = Math.min(0.45, Math.max(0, t - res.impactT) * 0.055);
+        const zDrift = Math.min(0.70, Math.max(0, t - res.impactT) * 0.10);
         rail.position.set(0, res.y, railZ + zDrift);
         rail.rotation.x = res.rotX;
         rail.rotation.z = res.rotZ;
@@ -1231,27 +1248,30 @@ function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numbe
       const y0 = 1.36;
       const contactY = 0.11;
       const delay = 0.06 + (Math.abs(px) / 1.5) * 0.30;
+      const startT = ruptureSec + delay;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), postMat);
       post.castShadow = true;
       if (t < instabilitySec) {
         post.position.set(px, y0, sideZ);
-      } else if (t < ruptureSec) {
+      } else if (t < startT) {
         const localS = t - instabilitySec;
-        const sag = Math.min(0.06, 0.012 * localS * localS) * 0.9;
+        const sag = Math.min(0.09, 0.022 * localS * localS);
         post.position.set(px, y0 - sag, sideZ);
-        post.rotation.x = Math.sin(t * 6.1 + px) * 0.02 * Math.min(1, localS * 0.5);
+        post.rotation.x = Math.sin(t * 6.1 + px) * 0.028 * Math.min(1, localS * 0.5)
+                          + localS * 0.012 * (i % 2 === 0 ? 1 : -1);
       } else {
-        const res = fallAndFloat(px, y0, sideZ, delay, contactY, 1, 70 + i * 3 + (sideZ > 0 ? 1 : 0), sideDir, 0.025, 0.5);
+        const y0eff = y0 - Math.min(0.09, 0.022 * (startT - instabilitySec) * (startT - instabilitySec));
+        const res = fallAndFloat(px, y0eff, sideZ, startT, contactY, 70 + i * 3 + (sideZ > 0 ? 1 : 0), sideDir, 0.030, 0.46);
         if (!res.impacted) {
           post.position.set(px, res.y, sideZ);
           post.rotation.x = res.rotX;
           post.rotation.z = res.rotZ;
         } else {
-          const postDrift = 0.04 + (i % 5) * 0.012;
-          const zDrift = Math.min(0.4, Math.max(0, t - res.impactT) * postDrift);
+          const postDrift = 0.06 + (i % 5) * 0.02;
+          const zDrift = Math.min(0.55, Math.max(0, t - res.impactT) * postDrift);
           post.position.set(px, res.y, sideZ + zDrift);
           // wet posts tip slightly in the water — reads as floating debris
-          post.rotation.x = res.rotX + Math.sin(t * 1.5 + i * 1.2) * 0.22;
+          post.rotation.x = res.rotX + Math.sin(t * 1.5 + i * 1.2) * 0.30;
           post.rotation.z = res.rotZ;
           emitImpact(px, sideZ + zDrift, res.impactT, 0.85, 70 + i * 3 + (sideZ > 0 ? 1 : 0));
           emitWakeRipple(px, sideZ + zDrift, 70 + i * 3 + (sideZ > 0 ? 1 : 0));

@@ -54,15 +54,15 @@ ARCHETYPES_SUPPORTED = (
 )
 
 # Janelas narrativas — o QUEDA/IMPACTO ficam alinhadas com o builder real
-# (instabilidade desde 2.4s; ruptura na 5.0s; quedas 5.06–6.2s; impactos 5.6–6.5s;
+# (instabilidade desde 3.0s; ruptura na 5.0s; quedas 4.65–5.8s; impactos 5.3–6.7s;
 #  consequência persiste até o fim do vídeo).
 STEP_WINDOWS = (
-    ("ponte_intacta", 0.0, 2.4),
-    ("estrutura_cedendo", 2.4, 5.0),
-    ("ruptura", 5.0, 5.55),
-    ("queda", 5.35, 6.45),
-    ("impacto_na_agua", 6.2, 7.2),
-    ("consequencia", 7.2, 11.6),
+    ("ponte_intacta", 0.0, 3.0),
+    ("estrutura_cedendo", 3.0, 5.0),
+    ("ruptura", 5.0, 5.5),
+    ("queda", 5.3, 6.5),
+    ("impacto_na_agua", 6.0, 7.0),
+    ("consequencia", 6.8, 11.6),
 )
 
 # worldSpec: rio com onda procedural, sem deck/harbor (surfaceType ≠ 'water'
@@ -151,10 +151,10 @@ def build_bridge_event_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
             "steps": steps,
             "required_archetypes": [BRIDGE_ARCHETYPE],
             "timing_markers": {
-                "instabilitySec": rupture_at - 2.6,
+                "instabilitySec": rupture_at - 2.0,
                 "ruptureSec": rupture_at,
-                "fallWindow": [rupture_at + 0.06, rupture_at + 1.2],
-                "impactWindow": [rupture_at + 0.5, rupture_at + 1.6],
+                "fallWindow": [rupture_at + 0.1, rupture_at + 1.3],
+                "impactWindow": [rupture_at + 0.6, rupture_at + 1.8],
             },
         },
     }
