@@ -61,15 +61,29 @@ relatório inválido; score alto com fatal issue; missão de artefato; vínculo 
   representativos em `evidence/event_visual/frames/`. A evidência de frames é a
   comprovação visual — não o plano.
 
-### Render real (2026-12-18)
-- Comando: `python3 -m src.visual_event` (via `render_event_video`) →
-  `remotion render src/index.ts Cartoon3DShort <mp4> --gl=swangle --concurrency=2
+### Render real (2026-12-19 — continuidade da ruptura/fluxo)
+- Comando: `remotion render src/index.ts Cartoon3DShort <mp4> --gl=swangle --concurrency=2
+  --image-format=jpeg --jpeg-quality=95 --timeout=90000
   --props=engine_3d/public/scene_plan_props.json --browser-executable=/tmp/chromium`
-  (Chromium 158.0.8127.0 do @sparticuz/chromium@158.0.1, swiftshader .so junto ao binário).
-- Resultado: MP4 produzido, 360/360 frames stitched, ~3.5MB.
-- Frames extraídos (frames/): 1.0s (recipient intact), 3.4s (rupture), 3.8s/3.55s
-  (opening visible), 5.3s (flow out), 5.3-10.0s (flow continuity — coluna contínua),
-  7.0s (surface contact), 8.6s/10.0s (spread).
+  (Chromium 158.0.8127.0 do @sparticuz/chromium@158.0.1, swiftshader .so junto ao binário;
+  `LD_LIBRARY_PATH=/tmp/al2023/lib FONTCONFIG_PATH=/tmp/fonts HOME=/tmp`).
+- Resultado: MP4 produzido, 360/360 frames stitched, `output/event_container_fracture.mp4`
+  (6.1 MB, 1080x1920, 30fps). Render levou ~192s.
+- Frames extraídos (frames/, `remotion still`) nas 8 instantes pedidas:
+  3.20s (ruptura), 3.80s (abertura + conteúdo azul visível dentro), 4.60s (início do
+  fluxo, prop entra com pop-in), 5.00s (fluxo saindo da abertura + splash),
+  6.00s (fluxo contínuo + início da poça), 7.00s (poça se espalhando), 8.00s (espalhamento
+  completo + colapso das goteiras), 10.00s (continuidade: fluxo + poça estável).
+- Verificação visual (aceitacao P0/continuidade):
+  - Abertura expõe o conteúdo azul dentro do tonel (dome + menisco na borda frontal).
+  - Primeiro ponto do fluxo coincide com a borda da abertura (lip + coluna nasce na boca).
+  - Coluna conecta abertura → splash → poça, sem gap; thickness variation + S-curve +
+    goteiras ligadas ao fluxo; a poça avança no chão e acompanha o impacto da coluna.
+  - Ruptura vem do corpo do barrel (cracks verticais na madeira + teeth rasgados do seam +
+    tábuas de madeira soltas), e a cap ainda se inclina — não é apenas a tampa saindo.
+- Limites honestos: conteúdo azul dentro do tonel é um próprio do render estiloizado
+  (sem física real); sem ffprobe/audio; a profundidade visual da cavidade interior é
+  a padronizada (dark disc + dome) e não uma cavidade geométrica completa.
 
 ### Testes (executados)
 `test_visual_event.py` — **13/13 PASS** (pytest). Cobre: happy path válido;
@@ -98,7 +112,7 @@ arquipes suportados pelo motor.
   (`/tmp/libEGL.so` etc.) → still FALHA com "Error creating WebGL context";
   restaurar → render OK. Prova que os arquivos são load-bearing.
 
-## 4. Testes — status (2026-12-18)
+## 4. Testes — status (2026-12-19)
 
 | Arquivo | Tests | Status |
 |---|---|---|

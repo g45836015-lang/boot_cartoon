@@ -459,8 +459,10 @@ for (const k of ['scissors', 'tesoura', 'shears', 'giant_scissors']) SILHOUETTE_
 for (const k of ['cannon', 'canhao', 'canhão', 'artillery']) SILHOUETTE_BUILDERS[k] = buildArticulatedCannon;
 
 function buildLiquidWaveFlow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
-  // FLUXO: o líquido SAI da abertura do tonel (rim y≈1.5, z≈0.74) e cai até o chão.
-  // Conexão visual contínua entre a agulha e a abertura: a coluna nasce no rim.
+  // FLUXO: o líquido SAI da abertura do tonel (rim y≈1.5) e cai até o chão.
+  // A coluna nasce DENTRO da abertura (logo sobre a borda frontal do seam) e cai
+  // em direção à câmera. O conteúdo azul visível dentro do seam é o "indicador"
+  // de continuidade entre a abertura e a coluna.
   const trig = typeof spec.triggerSec === 'number' ? spec.triggerSec : 0;
   const dt = Math.max(0, shotTimeSec - trig);
   const liquidTop = spec.color || '#38bdf8';
@@ -469,71 +471,102 @@ function buildLiquidWaveFlow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: n
   const rippleMat = new THREE.MeshStandardMaterial({ color: liquidTop, roughness: 0.22, metalness: 0.08, transparent: true, opacity: 0.34 });
   const foamMat = new THREE.MeshStandardMaterial({ color: '#e0f2fe', roughness: 0.5, transparent: true, opacity: 0.55 });
 
-  const rimX = 0.30;
-  const rimY = 1.47;
-  const rimZ = 0.88;
+  const rimX = 0.0;          // alinhado ao seam (aberto ao centro)
+  const rimY = 1.50;         // top do fluxo ≈ altura da abertura
+  const rimZ = 0.84;         // flexível: largada na borda frontal do seam
 
-  // (4) FLUXO — coluna curva (deslocamento de vértices) que nasce NA abertura
-  const H = 1.42;
-  const streamGeo = new THREE.CylinderGeometry(0.070, 0.056, H, 16, 22);
+  // a coluna encolhe quando o conteúdo acabou — o barril esvaziamento visual
+  // o fluxo continua visível por todo o shot — continuidade da abertura ao impacto
+
+  const H = 1.46;
+  const streamGeo = new THREE.CylinderGeometry(0.098, 0.078, H, 18, 30);
   const posAttr = streamGeo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < posAttr.count; i++) {
     const y = posAttr.getY(i);
     const t = (y + H / 2) / H;                       // 0 (base) → 1 (topo)
-    const droop = Math.pow(1 - t, 1.35) * 0.46;       // base avança em direção à câmera
-    const wobbleX = Math.sin(t * 4.6 + shotTimeSec * 8.2) * 0.034 * (1 - t);
-    const wobbleZ = Math.cos(t * 5.6 + shotTimeSec * 7.3) * 0.030 * (1 - t);
-    posAttr.setX(i, posAttr.getX(i) + wobbleX);
-    posAttr.setZ(i, posAttr.getZ(i) + droop + wobbleZ);
+    // curva: a coluna nasce DENTRO da abertura (t≈1, z≈0.50) e arrasta a
+    // água sobre a borda frontal do seam — a coluna cai DE FORA do tonel, livre
+    const droop = -0.10 + 0.52 * Math.pow(1 - t, 0.62);
+    const swerve = Math.sin(shotTimeSec * 2.2 + t * 3.0) * 0.13 * (1 - t);   // S-curva: sway cresce na base
+    const wing = Math.sin(shotTimeSec * 3.4 + t * 5.2) * 0.045 * (1 - t);
+    const wobbleX = Math.sin(t * 4.6 + shotTimeSec * 8.2) * 0.032 * (1 - t)
+                  + Math.sin(t * 2.1 + shotTimeSec * 3.1) * 0.070 * t
+                  + swerve + wing;
+    const wobbleZ = Math.cos(t * 5.6 + shotTimeSec * 7.3) * 0.032 * (1 - t)
+                  + Math.sin(t * 3.2 + shotTimeSec * 4.2) * 0.025 * t;
+    const thickness = (0.88 + 0.46 * t) * (1.0 + 0.19 * Math.sin(t * 8.5 + shotTimeSec * 6.8))
+                    * (1.0 + 0.14 * Math.sin(t * 2.6 + shotTimeSec * 2.4));   // estrias irregulares
+    const origX = posAttr.getX(i);
+    const origZ = posAttr.getZ(i);
+    const origR = Math.sqrt(origX * origX + origZ * origZ);
+    const theta = Math.atan2(origZ, origX);
+    posAttr.setX(i, Math.cos(theta) * origR * thickness + wobbleX);
+    posAttr.setZ(i, Math.sin(theta) * origR * thickness + droop + wobbleZ);
   }
   streamGeo.computeVertexNormals();
   const stream = new THREE.Mesh(streamGeo, body);
-  stream.position.set(rimX, rimY - H / 2, rimZ);   // topo toca rim y≈1.47
+  stream.position.set(rimX, rimY - H / 2, rimZ);      // topo ≈ rim y=1.50
   stream.position.x += Math.sin(shotTimeSec * 7.4) * 0.018;
-  const flowPulse = 0.88 + Math.sin(shotTimeSec * 11.0) * 0.12;
+  const flowPulse = 0.92 + Math.sin(shotTimeSec * 11.0) * 0.12;
   stream.scale.set(flowPulse, 1, flowPulse);
-  stream.rotation.z = Math.sin(shotTimeSec * 6.6) * 0.055;
+  stream.rotation.z = Math.sin(shotTimeSec * 6.6) * 0.045;
   g.add(stream);
 
-  // Goteiras lançadas do orifício — leitura de "escape" (x: difusão, y: queda)
-  for (let i = 0; i < 4; i++) {
-    const angle = (i / 4) * Math.PI * 2 + 0.5;
-    const cycle = (shotTimeSec * 1.55 + i * 0.37) % 1.0;
-    const outX = Math.cos(angle) * 0.23;
-    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), body);
-    drop.position.set(
-      rimX + outX + Math.sin(shotTimeSec * 9.5 + i) * 0.03,
-      rimY - 0.05 - (1 - Math.pow(1 - cycle, 2)) * 1.28,
-      rimZ + 0.02 + cycle * 0.40 + Math.abs(Math.cos(angle)) * 0.05
-    );
-    const ds = 1.0 - cycle * 0.30;
-    drop.scale.set(ds, ds * 1.25, ds);
-    g.add(drop);
-  }
+  // lip de líquido na borda frontal da abertura — conecta visualmente a coluna à abertura
+  const lip = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), body);
+  lip.position.set(rimX + Math.sin(shotTimeSec * 5.3) * 0.04, rimY - 0.012, rimZ - 0.04);
+  lip.scale.set(1.45, 0.40, 0.58);
+  g.add(lip);
 
-  // rivulets — dois fios finos ao lado do fluxo principal
+  // rivulets — dois fios finos aclopados ao fluxo principal (conectados por origem)
   for (let i = 0; i < 2; i++) {
-    const rivGeo = new THREE.CylinderGeometry(0.022, 0.016, H * 0.82, 8, 12);
+    const rivGeo = new THREE.CylinderGeometry(0.046, 0.028, H * 0.86, 10, 18);
     const rivPos = rivGeo.attributes.position as THREE.BufferAttribute;
+    const H2 = H * 0.86;
     for (let j = 0; j < rivPos.count; j++) {
       const y = rivPos.getY(j);
-      const t = (y + (H * 0.82) / 2) / (H * 0.82);
-      const small = Math.pow(1 - t, 1.4) * 0.42;
-      rivPos.setZ(j, rivPos.getZ(j) + small + Math.sin(t * 5.2 + shotTimeSec * 7.0 + i * 1.7) * 0.03 * (1 - t));
-      rivPos.setX(j, rivPos.getX(j) + Math.cos(t * 4.6 + shotTimeSec * 6.3 + i * 1.9) * 0.030 * (1 - t));
+      const t = (y + H2 / 2) / H2;
+      const droop = 0.40 * Math.pow(1 - t, 0.62);
+      const swerve = Math.sin(shotTimeSec * 2.2 + t * 3.0) * 0.11 * (1 - t);
+      const wobble = Math.sin(t * 5.2 + shotTimeSec * 7.0 + i * 1.7) * 0.036 * (1 - t)
+                  + Math.sin(t * 2.4 + shotTimeSec * 2.9 + i * 2.1) * 0.060 * t
+                  + swerve;
+      const thickness = (0.78 + 0.36 * t) * (1.0 + 0.19 * Math.sin(t * 8.0 + shotTimeSec * 7.4 + i * 1.9));
+      const origX = rivPos.getX(j);
+      const origZ = rivPos.getZ(j);
+      const origR = Math.sqrt(origX * origX + origZ * origZ);
+      const theta = Math.atan2(origZ, origX);
+      rivPos.setX(j, Math.cos(theta) * origR * thickness + wobble);
+      rivPos.setZ(j, Math.sin(theta) * origR * thickness + droop + Math.cos(t * 4.6 + shotTimeSec * 6.3 + i * 1.9) * 0.028 * (1 - t));
     }
     rivGeo.computeVertexNormals();
     const riv = new THREE.Mesh(rivGeo, body);
-    riv.position.set(rimX + (i === 0 ? -0.14 : 0.14), rimY - (H * 0.82) / 2 + 0.12, rimZ + 0.02);
+    riv.position.set(rimX + (i === 0 ? -0.13 : 0.13), rimY - H2 / 2 + 0.02, rimZ + 0.03);
     riv.scale.set(0.85, 1, 0.85);
     g.add(riv);
+  }
+
+  // goteiras ao longo do fluxo — caem da abertura para o chão
+  for (let i = 0; i < 6; i++) {
+    const cycle = (shotTimeSec * 2.1 + i * 0.169) % 1.0;
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), body);
+    const yDrop = rimY - 0.06 - cycle * 1.40;
+    const zDrop = rimZ + 0.06 + Math.pow(cycle, 0.55) * 0.42;
+    drop.position.set(
+      rimX + Math.sin(i * 1.9 + shotTimeSec * 7.0) * 0.11,
+      yDrop,
+      zDrop
+    );
+    const ds = 1.0 - cycle * 0.30;
+    drop.scale.set(ds, ds * 1.28, ds);
+    g.add(drop);
   }
 
   // Splash — cone irregular na base da coluna (onde pousa no chão)
   const landing = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.14, 14), body);
   landing.rotation.x = Math.PI + Math.sin(shotTimeSec * 9.0) * 0.06;
-  landing.position.set(rimX + Math.sin(shotTimeSec * 3.4) * 0.05, 0.075, rimZ + 0.34);
-  landing.scale.set(1, 1, 1);
+  landing.position.set(rimX + Math.sin(shotTimeSec * 2.2) * 0.13, 0.075, rimZ + 0.42);
+  landing.scale.setScalar(1.0);
   g.add(landing);
 
   // (5) CONTINUIDADE — os espirros não param: a coluna oscila, as goteiras seguem
@@ -544,16 +577,17 @@ function buildLiquidWaveFlow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: n
     const rippleT = (shotTimeSec * 1.4 + k * 0.40) % 1.0;
     const ripple = new THREE.Mesh(new THREE.TorusGeometry(0.09 + rippleT * 0.26, 0.011, 6, 20), foamMat);
     ripple.rotation.x = Math.PI / 2;
-    ripple.position.set(rimX, 0.030, rimZ + 0.32 + rippleT * 0.14);
+    ripple.position.set(rimX + Math.sin(shotTimeSec * 2.2) * 0.13, 0.030, rimZ + 0.38 + rippleT * 0.12);
     ripple.scale.set(1.4, 1.0, 1);
     g.add(ripple);
   }
 
   // (6) SUPERFÍCIE — poça irregular (sem circulo perfeito)
-  const surfaceT = Math.max(0, dt - 2.2);   // surface_contact ~ 2.2s após o fluxo começar
+  const surfaceT = Math.max(0, dt - 0.9);   // poça nasce logo que a coluna começa a cair
   if (surfaceT > 0) {
     const spreadP = Math.min(1, surfaceT / 4.4);
-    const puddleZ = 1.10 + spreadP * 0.30;
+    const puddleZ = 1.28 + spreadP * 0.26;
+    const puddleX = 0.10 + Math.sin(shotTimeSec * 2.2) * 0.02;   // poça fica estagnada no chão
     const puddleR = Math.min(1.16, 0.26 + surfaceT * 0.27);
     // helper — poça irregular com borda ruidosa (determinístico)
     const irregularDisc = (radius: number, seed: number): THREE.CircleGeometry => {
@@ -579,20 +613,20 @@ function buildLiquidWaveFlow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: n
     const deepDisc = new THREE.Mesh(irregularDisc(puddleR * 1.06, 2.3), new THREE.MeshStandardMaterial({ color: deep, roughness: 0.2, metalness: 0.06, transparent: true, opacity: 0.88 }));
     deepDisc.rotation.x = -Math.PI / 2;
     deepDisc.scale.set(1.28, 1.06 + spreadP * 0.28, 1);
-    deepDisc.position.set(rimX, 0.020, puddleZ);
+    deepDisc.position.set(puddleX, 0.020, puddleZ);
     g.add(deepDisc);
 
     const puddle = new THREE.Mesh(irregularDisc(puddleR, 1.2), body);
     puddle.rotation.x = -Math.PI / 2;
     puddle.scale.set(1.22, 0.98 + spreadP * 0.26, 1);
-    puddle.position.set(rimX, 0.028, puddleZ);
+    puddle.position.set(puddleX, 0.028, puddleZ);
     g.add(puddle);
 
     // brilho central — líquido "molhado"
     const shine = new THREE.Mesh(irregularDisc(puddleR * 0.62, 4.1), new THREE.MeshStandardMaterial({ color: '#dbeafe', roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.5 }));
     shine.rotation.x = -Math.PI / 2;
     shine.scale.set(1.15, 1.15, 1);
-    shine.position.set(rimX, 0.036, puddleZ);
+    shine.position.set(puddleX, 0.036, puddleZ);
     g.add(shine);
 
     // (7) ESPALHAMENTO — poças secundárias (gotas estaladas) + anéis de propagação
@@ -601,20 +635,20 @@ function buildLiquidWaveFlow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: n
       const sec = new THREE.Mesh(secGeo, body);
       sec.rotation.x = -Math.PI / 2;
       sec.scale.set(spreadP + 0.25, spreadP + 0.25, 1);
-      sec.position.set(rimX + 1.10 * spreadP, 0.022, puddleZ + 0.34 * spreadP);
+      sec.position.set(puddleX + 1.10 * spreadP, 0.022, puddleZ + 0.34 * spreadP);
       g.add(sec);
       const sec2Geo = irregularDisc(0.22, 8.4);
       const sec2 = new THREE.Mesh(sec2Geo, body);
       sec2.rotation.x = -Math.PI / 2;
       sec2.scale.set(spreadP + 0.18, spreadP + 0.18, 1);
-      sec2.position.set(rimX - 0.92 * spreadP, 0.020, puddleZ + 0.18 * spreadP);
+      sec2.position.set(puddleX - 0.92 * spreadP, 0.020, puddleZ + 0.18 * spreadP);
       g.add(sec2);
     }
     for (let k = 0; k < 2; k++) {
       const rippleT = (shotTimeSec * 0.85 + k * 0.42) % 1.0;
       const ripple = new THREE.Mesh(new THREE.TorusGeometry(puddleR * (1.10 + k * 0.13 + rippleT * 0.16), 0.016, 6, 38), rippleMat);
       ripple.rotation.x = Math.PI / 2;
-      ripple.position.set(rimX, 0.045 + k * 0.006, puddleZ);
+      ripple.position.set(puddleX, 0.045 + k * 0.006, puddleZ);
       ripple.scale.set(1.22, 0.98 + spreadP * 0.26, 1);
       g.add(ripple);
     }
@@ -681,6 +715,26 @@ function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numb
   lowerBody.castShadow = true;
   g.add(lowerBody);
 
+  // --- Cracks verticais no corpo — a madeira ceding (crescentes durante a rachadura) ---
+  if (cracking) {
+    const crackMat = new THREE.MeshStandardMaterial({ color: '#2b1809', roughness: 0.95 });
+    const crackGroup = new THREE.Group();
+    const crackHeights = [0.42, 0.70, 0.36, 0.60, 0.50];
+    for (let k = 0; k < 5; k++) {
+      const ang = 0.50 + k * 0.52 + Math.sin(k * 2.1) * 0.28;   // arco frontal-direita
+      const hgt = crackHeights[k] * (cracking ? Math.min(1, 0.45 + crackProgress * 0.6) : 1);
+      const width = 0.030 + (k % 2) * 0.018;
+      const crack = new THREE.Mesh(new THREE.BoxGeometry(width, hgt, 0.04), crackMat);
+      const r = 0.805;
+      crack.position.set(Math.cos(ang) * r, rimY - 0.10 - hgt / 2, Math.sin(ang) * r);
+      crack.rotation.y = Math.PI / 2 - ang;
+      crack.rotation.x += Math.sin(k * 1.7) * 0.10;
+      crack.rotation.z += Math.cos(k * 2.3) * 0.10;
+      crackGroup.add(crack);
+    }
+    g.add(crackGroup);
+  }
+
   // --- Cintas fixas no corpo inferior — nunca flutuantes ---
   const hoopLower = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.045, 8, 24), darkMat);
   hoopLower.rotation.x = Math.PI / 2;
@@ -698,7 +752,11 @@ function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numb
     const vis = cracking ? Math.min(1, crackProgress * 1.4 + 0.12) : 0;
     for (let k = 0; k < teeth; k++) {
       const ang = (k / teeth) * Math.PI * 2 + Math.sin(k * 1.7) * 0.16;
-      const h = 0.11 + (k % 3) * 0.05;
+      // teeth na FRONTE (facing camera) são curtos — deixam a abertura visível;
+      // teeth na parte de trás são altos (bordo rasgado)
+      const frontness = Math.sin(ang);   // +1 = frente
+      const isFront = frontness > 0.3;
+      const h = isFront ? 0.045 + (k % 3) * 0.02 : 0.12 + (k % 3) * 0.055;
       const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.055, h, 0.15), toothMat);
       const r = 0.79;
       tooth.position.set(Math.cos(ang) * r, rimY + 0.02 + h * 0.20 * vis, Math.sin(ang) * r);
@@ -715,19 +773,22 @@ function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numb
     crackBand.scale.set(1 + crackProgress * 0.04, 0.4 + 0.6 * Math.max(crackProgress, opening ? 1 : 0), 1 + crackProgress * 0.04);
     g.add(crackBand);
     // interior escuro — a cavidade visível ATRAVÉS do seam
-    const interior = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.05, 22), new THREE.MeshStandardMaterial({ color: '#140d09', roughness: 0.97 }));
+    const interior = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.05, 22), new THREE.MeshStandardMaterial({ color: '#140d09', roughness: 0.97 }));
     interior.position.y = rimY - 0.055;
     g.add(interior);
   }
 
   // --- Fragmentos (shards) — soltam do seam durante cracking, caem para o chão depois ---
   if (cracking) {
-    const shardMat = new THREE.MeshStandardMaterial({ color: '#4a2c14', roughness: 0.9 });
     const N = 10;
     for (let k = 0; k < N; k++) {
       const ang = (k / N) * Math.PI * 2 + 0.35;
       const seed = k * 0.61;
-      const shard = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.055, 0.24), shardMat);
+      // tábua de madeira — dimensões/cores varia × k (parisson realista)
+      const shardColors = ['#4a2c14', '#3a2a18', '#5b3a1e'];
+      const plankGeo = [[0.09, 0.06, 0.36], [0.075, 0.05, 0.24], [0.06, 0.045, 0.16]][k % 3];
+      const shardMat = new THREE.MeshStandardMaterial({ color: shardColors[k % 3], roughness: 0.9 });
+      const shard = new THREE.Mesh(new THREE.BoxGeometry(plankGeo[0], plankGeo[1], plankGeo[2]), shardMat);
       if (!opening) {
         const vis = Math.min(1, crackProgress * 1.3);
         const r = 0.74 + crackProgress * 0.24;
@@ -749,21 +810,23 @@ function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numb
     }
   }
 
-  // --- Conteúdo visível dentro da abertura — drena com o fluxo ---
+  // --- Conteúdo visível dentro da abertura — líquido enchenche até o rim ---
   if (opening) {
-    const flowAt = ruptureAt + 1.55;        // ≈ 4.55s — flow_out
-    const drain = Math.max(0, shotTimeSec - flowAt);
-    const contentsScale = Math.max(0, 1 - drain / 1.6);
-    if (contentsScale > 0.02) {
-      const liquidCol = spec.color || '#38bdf8';
-      const liq = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.62, 0.62, 0.05, 22),
-        new THREE.MeshStandardMaterial({ color: liquidCol, roughness: 0.2, metalness: 0.06, emissive: liquidCol, emissiveIntensity: 0.36 })
-      );
-      liq.position.y = rimY - 0.02;
-      liq.scale.set(contentsScale, 1, contentsScale);
-      g.add(liq);
-    }
+    const liquidCol = spec.color || '#38bdf8';
+    const dome = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.72, 0.72, 0.16, 26),
+      new THREE.MeshStandardMaterial({ color: liquidCol, roughness: 0.12, metalness: 0.05, emissive: liquidCol, emissiveIntensity: 0.50 })
+    );
+    dome.position.y = rimY - 0.03;   // topo ≈ rimY + 0.05
+    g.add(dome);
+    // meniscus na borda frontal da abertura — líquido "over the rim", conecta
+    // conteúdo → stream (első ponto do flow coincide com a abertura)
+    const meniscus = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.72, 0.72, 0.14, 22, 1, true, -0.85, 1.70),
+      new THREE.MeshStandardMaterial({ color: liquidCol, roughness: 0.16, metalness: 0.05, emissive: liquidCol, emissiveIntensity: 0.50, side: THREE.DoubleSide })
+    );
+    meniscus.position.y = rimY - 0.02;
+    g.add(meniscus);
   }
 
   // --- Corpo superior — virou após ruptura ---
@@ -787,8 +850,8 @@ function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numb
     const openT = opening ? 1 : crackProgress;
     const ease = 1 - Math.pow(1 - openT, 2);
     // tampa recua/abre — revela o interior; a ruptura continua centrada no seam
-    upperGroup.rotation.z = -ease * 0.10;
-    upperGroup.rotation.x = -ease * 0.30;
+    upperGroup.rotation.z = -ease * 0.08;
+    upperGroup.rotation.x = -ease * 0.22;
     upperGroup.position.x = ease * 0.14;
     upperGroup.position.y = rimY - ease * 0.06;
     upperGroup.rotation.y = ease * -0.06;
@@ -798,7 +861,9 @@ function buildGiantBarrel(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: numb
       const teeth = 10;
       for (let k = 0; k < teeth; k++) {
         const ang = (k / teeth) * Math.PI * 2 + Math.sin(k * 2.3) * 0.22;
-        const h = 0.07 + (k % 3) * 0.035;
+        const frontness = Math.sin(ang);
+        const isFront = frontness > 0.3;
+        const h = isFront ? 0.05 + (k % 3) * 0.02 : 0.08 + (k % 3) * 0.035;
         const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.055, h, 0.12), upperTooth);
         const r = 0.74;
         tooth.position.set(Math.cos(ang) * r, -0.04, Math.sin(ang) * r);
