@@ -340,7 +340,7 @@ export function buildCustomPartsMeshes(g: THREE.Group, parts: Custom3DPart[]): v
 
 // v10.22 item 1: ARQUÉTIPOS COMPOSTOS PARAMÉTRICOS — geradores bem proporcionados
 // (cor/escala parametrizáveis) que substituem primitivas soltas mal-formadas do LLM.
-export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage']);
+export const ARCHETYPE_SHAPES = new Set(['liquid_wave', 'giant_barrel', 'collapsible_building', 'quadruped_animal', 'wheeled_carriage', 'wood_bridge']);
 
 // ---------- v10.23 (2): SILHUETAS COMPOSTAS ----------
 // Shapes do LLM que antes caíam no fallback (placa/pilar cinza) ganham anatomia
@@ -976,6 +976,292 @@ function buildWheeledCarriage(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: 
   }
 }
 
+// ---------- EVENTO 2: PONTE DE MADEIRA DESABANDO ----------
+// New additive archetype (does NOT touch existing builders or the barrel/liquid event).
+// Deterministic per-frame choreography:
+//   intact -> instability (mid-deck sags + supports lean) -> rupture (supports
+//   break, planks/beams/rails/posts DETACH for real) -> fall (independent quadratic
+//   fall per part, staggered) -> impact (splash cone + foam + ripple rings at each
+//   impact point) -> consequence (wood floats on the surface, bobbing and drifting).
+// The whole bridge NEVER moves as one object; every part moves independently.
+function buildWoodBridge(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
+  const t = shotTimeSec;
+  const ruptureSec = typeof spec.ruptureSec === 'number' ? spec.ruptureSec : 5.0;
+  const instabilitySec = ruptureSec - 2.6;   // sag starts ~2.6s before the break
+  const gFall = 4.6;                        // gravity (m/s^2) — deliberate slow collapse
+  const waterY = 0.0;
+  const deckY = 1.0;                         // plank-center height of the deck
+
+  const plankTones = ['#8a6a48', '#7a5c3c', '#96714e', '#84613f'];
+  const plankMats = plankTones.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.74 }));
+  const beamMat = new THREE.MeshStandardMaterial({ color: '#5e3f24', roughness: 0.72 });
+  const columnMat = new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 0.8 });
+  const railMat = new THREE.MeshStandardMaterial({ color: '#5b3d23', roughness: 0.72 });
+  const postMat = new THREE.MeshStandardMaterial({ color: '#7a5a38', roughness: 0.72 });
+  const splashMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.18, emissive: '#38bdf8', emissiveIntensity: 0.22, transparent: true, opacity: 0.9 });
+  const foamMat = new THREE.MeshStandardMaterial({ color: '#e0f2fe', roughness: 0.45, transparent: true, opacity: 0.6 });
+  const rippleMat = new THREE.MeshStandardMaterial({ color: '#7dd3fc', roughness: 0.3, transparent: true, opacity: 0.42 });
+
+  // helper: impact splash (cone + foam puff + expanding ripple rings + droplets)
+  const emitImpact = (x: number, z: number, tImpact: number, radiusMult: number, splashSeed: number): void => {
+    const ds = t - tImpact;
+    if (ds < 0 || ds > 2.4) return;
+    // ripple rings — active for ~2.3s, expanding
+    for (let k = 0; k < 3; k++) {
+      const ringT = (ds - 0.16 * k) / 0.9;
+      if (ringT < 0 || ringT > 1) continue;
+      const r = (0.13 + ringT * 0.46) * radiusMult;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014 * radiusMult, 6, 26), rippleMat.clone());
+      (ring.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.42 * (1 - ringT));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x, waterY + 0.012 + k * 0.004, z);
+      ring.scale.set(1.28, 1.0, 1);
+      g.add(ring);
+    }
+    // short-lived splash cone + foam puff + droplets
+    if (ds <= 1.05) {
+      const fade = Math.max(0, 1 - ds / 1.0);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.15 * radiusMult, 0.20 * radiusMult, 12), splashMat.clone());
+      (cone.material as THREE.MeshStandardMaterial).opacity = fade * 0.9;
+      cone.rotation.x = Math.PI + Math.sin(t * 9.0 + splashSeed) * 0.08;
+      cone.position.set(x, waterY + 0.055 + 0.10 * fade, z);
+      cone.scale.set(1 + ds * 1.1, Math.max(0.15, 1 - ds * 0.75), 1 + ds * 1.1);
+      g.add(cone);
+      const foam = new THREE.Mesh(new THREE.SphereGeometry(0.10 * radiusMult, 10, 8), foamMat.clone());
+      (foam.material as THREE.MeshStandardMaterial).opacity = fade * 0.62;
+      foam.position.set(x, waterY + 0.028, z);
+      foam.scale.set(1.2 + ds * 1.8, 0.42, 1.2 + ds * 1.8);
+      g.add(foam);
+      for (let d = 0; d < 4; d++) {
+        const dT = ds * 1.45 - 0.05 * d;
+        if (dT < 0 || dT > 0.85) continue;
+        const ang = splashSeed * 2.4 + d * 1.9 + Math.sin(splashSeed + d) * 0.9;
+        const dr = 0.16 + d * 0.07;
+        const droplet = new THREE.Mesh(new THREE.SphereGeometry(0.045 * radiusMult, 7, 6), splashMat.clone());
+        (droplet.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.92 - ds * 0.55);
+        droplet.position.set(
+          x + Math.cos(ang) * dr * Math.min(1, dT * 2.4),
+          waterY + 0.05 + 0.42 * Math.sin(Math.PI * Math.min(1, dT)) * (1 - 0.42 * dT),
+          z + Math.sin(ang) * dr * Math.min(1, dT * 2.4)
+        );
+        g.add(droplet);
+      }
+    }
+  };
+
+  // continuous water reaction: every floating part wakes a soft ripple (tied to the part)
+  const emitWakeRipple = (x: number, z: number, accent: number): void => {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 1.7 + accent * 2.1);
+    const rr = new THREE.Mesh(new THREE.TorusGeometry(0.30 + 0.24 * pulse, 0.012, 6, 24), rippleMat.clone());
+    (rr.material as THREE.MeshStandardMaterial).opacity = 0.16 + 0.12 * pulse;
+    rr.rotation.x = Math.PI / 2;
+    rr.position.set(x, waterY + 0.008, z);
+    rr.scale.set(1.35, 1.0, 1);
+    g.add(rr);
+  };
+
+  // part wrapper: falls from y0 -> contactY, then floats
+  const fallAndFloat = (
+    x0: number, y0: number, z0: number,
+    delay: number, contactY: number, radiusMult: number,
+    accent: number, dir: number,
+    bobAmp: number, tumble: number
+  ): { y: number; rotX: number; rotZ: number; impactT: number; impacted: boolean } => {
+    const dt = t - ruptureSec - delay;
+    if (dt <= 0) {
+      return { y: y0, rotX: 0, rotZ: 0, impactT: 0, impacted: false };
+    }
+    const yFall = y0 - 0.5 * gFall * dt * dt;
+    if (yFall > contactY) {
+      const fallP = Math.min(1, dt / 0.51);
+      return {
+        y: yFall,
+        rotX: fallP * tumble * dir,
+        rotZ: fallP * 0.28 * (accent % 2 === 0 ? 1 : -1),
+        impactT: 0,
+        impacted: false,
+      };
+    }
+    const impactT = ruptureSec + delay + Math.sqrt((2 * (y0 - contactY)) / gFall);
+    const ds = t - impactT;
+    const bob = Math.sin(t * 2.2 + accent * 1.3) * bobAmp;
+    const yFloat = contactY + bob;
+    const zDrift = Math.min(0.45, ds * 0.055);
+    const rotX = Math.sin(t * 1.9 + accent * 1.1) * 0.045;
+    const rotZ = Math.sin(t * 1.7 + accent * 0.9) * 0.055;
+    // first 0.6s after impact, lerp from the tumbling pose to the floating pose
+    const settle = Math.min(1, ds / 0.6);
+    const fallP = 1;
+    return {
+      y: yFloat,
+      rotX: (fallP * tumble * dir * (1 - settle)) + rotX * settle,
+      rotZ: (fallP * 0.28 * (accent % 2 === 0 ? 1 : -1) * (1 - settle)) + rotZ * settle,
+      impactT,
+      impacted: true,
+    };
+  };
+
+  // --- deck planks (9): independent instability + fall + float ---
+  const plankX: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const x = -1.5 + i * 0.375;
+    plankX.push(x);
+    const delay = 0.08 + Math.abs(i - 4) * 0.15;
+    const y0 = deckY;
+    const contactY = 0.10;
+    const seed = i * 1.7 + 0.4;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 1.5), plankMats[i % plankMats.length]);
+    plank.castShadow = true;
+    plank.receiveShadow = true;
+
+    if (t < instabilitySec) {
+      plank.position.set(x, y0, 0);
+    } else if (t < ruptureSec) {
+      // instability: mid-deck sags (quadratic) — a REAL geometry change, never whole-bridge motion
+      const localS = t - instabilitySec;
+      const sag = Math.min(0.24, 0.032 * localS * localS) * (1 - 0.11 * Math.abs(i - 4));
+      const slope = sag * 0.55 * (x < 0 ? -1 : 1);
+      plank.position.set(x, y0 - sag, 0);
+      plank.rotation.z = slope + Math.sin(i * 2.1) * 0.03 * localS * 0.12;
+      plank.rotation.x = Math.sin(t * 7.0 + i * 1.3) * 0.02 * Math.min(1, localS * 0.6);
+    } else {
+      const res = fallAndFloat(x, y0, 0, delay, contactY, 1, i, (i % 2 === 0 ? 1 : -1), 0.062, 0.55);
+      if (!res.impacted) {
+        plank.position.set(x, res.y, 0);
+        plank.rotation.x = res.rotX;
+        plank.rotation.z = res.rotZ;
+      } else {
+        const drift = 0.055 + (i % 3) * 0.045;
+        const zDrift = Math.min(0.55, Math.max(0, t - res.impactT) * drift);
+        plank.position.set(x, res.y, zDrift);
+        plank.rotation.x = res.rotX;
+        plank.rotation.z = res.rotZ;
+        emitImpact(x, zDrift, res.impactT, 1.0, seed);
+        emitWakeRipple(x, zDrift, seed);
+      }
+    }
+    g.add(plank);
+  }
+
+  // --- under-deck beams (2): fall + splash + float ---
+  for (const [beamZ, beamDelay, beamDir] of [[0.55, 0.12, 1], [-0.55, 0.24, -1]] as Array<[number, number, number]>) {
+    const y0 = 0.86;
+    const contactY = 0.09;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.15, 0.14), beamMat);
+    beam.castShadow = true;
+    if (t < instabilitySec) {
+      beam.position.set(0, y0, beamZ);
+    } else if (t < ruptureSec) {
+      const localS = t - instabilitySec;
+      beam.position.set(0, y0 - Math.min(0.07, 0.018 * localS * localS) * 0.9, beamZ);
+      beam.rotation.z = Math.sin(t * 6.2) * 0.008 * Math.min(1, localS);
+    } else {
+      const res = fallAndFloat(0, y0, beamZ, beamDelay, contactY, 1, 40 + Math.round(beamZ * 10), beamDir, 0.028, 0.35);
+      if (!res.impacted) {
+        beam.position.set(0, res.y, beamZ);
+        beam.rotation.z = res.rotZ;
+        beam.rotation.x = res.rotX;
+      } else {
+        const zDrift = Math.min(0.5, Math.max(0, t - res.impactT) * 0.06);
+        beam.position.set(0, res.y, beamZ + zDrift);
+        beam.rotation.x = res.rotX;
+        beam.rotation.z = res.rotZ;
+        emitImpact(0, beamZ + zDrift, res.impactT, 1.6, 47 + beamDir);
+        emitWakeRipple(0, beamZ + zDrift, 47 + beamDir);
+      }
+    }
+    g.add(beam);
+  }
+
+  // --- support columns (4): lean -> break (tilt + sink into water) ---
+  for (const [cx, cz, colDir] of [[1.15, 0.5, 1], [1.15, -0.5, 1], [-1.15, 0.5, -1], [-1.15, -0.5, -1]] as Array<[number, number, number]>) {
+    const column = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.07, 0.24), columnMat);
+    column.castShadow = true;
+    if (t < instabilitySec) {
+      column.position.set(cx, 0.255, cz);
+    } else if (t < ruptureSec) {
+      // creak: lean inward toward the mid-deck (NOT movement of the whole bridge)
+      const localS = t - instabilitySec;
+      column.rotation.z = -0.028 * localS * colDir * (Math.abs(cx) > 0 ? 1 : 1);
+      column.rotation.z += Math.sin(t * 13.0 + cx) * 0.012 * Math.min(1, localS * 0.6);
+      column.position.set(cx, 0.255, cz);
+    } else {
+      const dt = t - ruptureSec;
+      column.rotation.z = colDir * Math.min(0.85, dt * 1.45);
+      column.position.set(cx + colDir * Math.min(0.22, dt * 0.30), 0.255 - Math.min(0.34, dt * 0.42), cz);
+    }
+    g.add(column);
+  }
+
+  // --- railing top rails (2): detach, fall, splash, float ---
+  for (const [railZ, railDelay] of [[0.68, 0.20], [-0.68, 0.34]] as Array<[number, number]>) {
+    const y0 = 1.63;
+    const contactY = 0.085;
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.07, 0.07), railMat);
+    rail.castShadow = true;
+    if (t < instabilitySec) {
+      rail.position.set(0, y0, railZ);
+    } else if (t < ruptureSec) {
+      const localS = t - instabilitySec;
+      rail.position.set(0, y0 - Math.min(0.10, 0.03 * localS * localS), railZ);
+      rail.rotation.z = 0.025 * localS * (railZ > 0 ? 1 : -1) * 0.5;
+      rail.rotation.x = Math.sin(t * 5.4 + railZ) * 0.012 * Math.min(1, localS * 0.5);
+    } else {
+      const res = fallAndFloat(0, y0, railZ, railDelay, contactY, 1, 60 + Math.round(railZ * 10), railZ > 0 ? 1 : -1, 0.026, 0.25);
+      if (!res.impacted) {
+        rail.position.set(0, res.y, railZ);
+        rail.rotation.z = res.rotZ;
+        rail.rotation.x = res.rotX;
+      } else {
+        const zDrift = Math.min(0.45, Math.max(0, t - res.impactT) * 0.055);
+        rail.position.set(0, res.y, railZ + zDrift);
+        rail.rotation.x = res.rotX;
+        rail.rotation.z = res.rotZ;
+        emitImpact(0, railZ + zDrift, res.impactT, 2.2, 60 + Math.round(railZ * 10));
+        emitWakeRipple(0, railZ + zDrift, 60 + Math.round(railZ * 10));
+      }
+    }
+    g.add(rail);
+  }
+
+  // --- railing posts (10): each detaches, falls, splashes, floats ---
+  for (const [sideZ, sideDir] of [[0.68, 1], [-0.68, -1]] as Array<[number, number]>) {
+    for (let i = 0; i < 5; i++) {
+      const px = -1.5 + i * 0.75;
+      const y0 = 1.36;
+      const contactY = 0.11;
+      const delay = 0.06 + (Math.abs(px) / 1.5) * 0.30;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), postMat);
+      post.castShadow = true;
+      if (t < instabilitySec) {
+        post.position.set(px, y0, sideZ);
+      } else if (t < ruptureSec) {
+        const localS = t - instabilitySec;
+        const sag = Math.min(0.06, 0.012 * localS * localS) * 0.9;
+        post.position.set(px, y0 - sag, sideZ);
+        post.rotation.x = Math.sin(t * 6.1 + px) * 0.02 * Math.min(1, localS * 0.5);
+      } else {
+        const res = fallAndFloat(px, y0, sideZ, delay, contactY, 1, 70 + i * 3 + (sideZ > 0 ? 1 : 0), sideDir, 0.025, 0.5);
+        if (!res.impacted) {
+          post.position.set(px, res.y, sideZ);
+          post.rotation.x = res.rotX;
+          post.rotation.z = res.rotZ;
+        } else {
+          const postDrift = 0.04 + (i % 5) * 0.012;
+          const zDrift = Math.min(0.4, Math.max(0, t - res.impactT) * postDrift);
+          post.position.set(px, res.y, sideZ + zDrift);
+          // wet posts tip slightly in the water — reads as floating debris
+          post.rotation.x = res.rotX + Math.sin(t * 1.5 + i * 1.2) * 0.22;
+          post.rotation.z = res.rotZ;
+          emitImpact(px, sideZ + zDrift, res.impactT, 0.85, 70 + i * 3 + (sideZ > 0 ? 1 : 0));
+          emitWakeRipple(px, sideZ + zDrift, 70 + i * 3 + (sideZ > 0 ? 1 : 0));
+        }
+      }
+      g.add(post);
+    }
+  }
+}
+
 export function buildSceneProp(
   spec: ScenePropSpec,
   shotTimeSec: number,
@@ -1171,6 +1457,7 @@ export function buildSceneProp(
         else if (spec.shape === 'giant_barrel') buildGiantBarrel(g, spec, shotTimeSec);
         else if (spec.shape === 'collapsible_building') buildCollapsibleBuilding(g, spec, shotTimeSec);
         else if (spec.shape === 'quadruped_animal') buildQuadrupedAnimal(g, spec);
+        else if (spec.shape === 'wood_bridge') buildWoodBridge(g, spec, shotTimeSec);
         else buildWheeledCarriage(g, spec, shotTimeSec);
         if (spec.label) {
           const lblTex = makeLabelTexture(spec.label);

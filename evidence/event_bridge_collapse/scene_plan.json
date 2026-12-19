@@ -1,0 +1,129 @@
+{
+  "title": "Ponte de madeira desaba sobre um rio",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 12.0,
+      "narrationText": "Uma ponte de madeira que desaba sobre um rio.",
+      "environment": "ocean_harbor",
+      "lightingMood": "sunny_plaza",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.0,
+        0.72,
+        0.0
+      ],
+      "cameraStartPos": [
+        0.55,
+        2.12,
+        6.35
+      ],
+      "cameraEndPos": [
+        0.38,
+        1.78,
+        5.55
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#7ec3ee",
+          "fogColor": "#cfe4f2",
+          "fogDensity": 0.009,
+          "ambientColor": "#fffaf0",
+          "directionalColor": "#fff2d0",
+          "isIndoor": false
+        },
+        "ground": {
+          "surfaceType": "river",
+          "primaryColor": "#1a5b8f",
+          "secondaryColor": "#2f7fb5",
+          "pattern": "water_waves"
+        },
+        "perimeterScatter": []
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "wood_bridge",
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "animate": "rupture",
+          "triggerSec": 0.0,
+          "ruptureSec": 5.0,
+          "scale": 1.0
+        }
+      ],
+      "characters": [],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "wood_bridge_collapse",
+    "steps": [
+      {
+        "id": "ponte_intacta",
+        "startSec": 0.0,
+        "endSec": 2.4,
+        "intent": "whole bridge visible, supported, water below"
+      },
+      {
+        "id": "estrutura_cedendo",
+        "startSec": 2.4,
+        "endSec": 5.0,
+        "intent": "visible instability — geometry changes, not whole-bridge motion"
+      },
+      {
+        "id": "ruptura",
+        "startSec": 5.0,
+        "endSec": 5.55,
+        "intent": "planks/beams/supports detach — independent parts move"
+      },
+      {
+        "id": "queda",
+        "startSec": 5.35,
+        "endSec": 6.45,
+        "intent": "independent parts fall toward the water"
+      },
+      {
+        "id": "impacto_na_agua",
+        "startSec": 6.2,
+        "endSec": 7.2,
+        "intent": "parts reach the water surface — contact identifiable"
+      },
+      {
+        "id": "consequencia",
+        "startSec": 7.2,
+        "endSec": 11.6,
+        "intent": "water reacts (splashes/ripples) — wood floats/drifts after impact"
+      }
+    ],
+    "required_archetypes": [
+      "wood_bridge"
+    ],
+    "timing_markers": {
+      "instabilitySec": 2.4,
+      "ruptureSec": 5.0,
+      "fallWindow": [
+        5.06,
+        6.2
+      ],
+      "impactWindow": [
+        5.5,
+        6.6
+      ]
+    }
+  }
+}
