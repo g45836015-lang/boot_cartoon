@@ -31,7 +31,14 @@ from src.voice_engine import synthesize_and_align_narration
 from src.warmup import should_post_today
 from src.youtube_uploader import upload_3d_short
 from src.social_publishers import publish_to_social
-from src.publication import pick_publish_attempt, publish_decision_summary, sha256_file
+from src.publication import (
+    pick_publish_attempt,
+    publish_decision_summary,
+    sha256_file,
+    bind_record,
+    sanitize_report,
+    final_publish_check,
+)
 
 load_dotenv()
 
@@ -88,6 +95,31 @@ def _audit_with_retries(out_mp4: Path, scene_plan: Dict[str, Any], channel_code:
                 import time as _t
                 _t.sleep(20)
     return None
+
+
+def _audit_and_bind(out_mp4: Path, scene_plan: Dict[str, Any], channel_code: str, job_id: str, attempt: int) -> Dict[str, Any]:
+    """Audita o artefato corrente e vincula o relatório ao hash do CONTEÚDO auditado.
+
+    Garante que:
+      - o relatório só entre em vigor quando for estruturalmente válido;
+      - o hash de auditoria seja o hash do arquivo EFETIVAMENTE auditado (hash do
+        conteúdo no instante da aprovação);
+      - se a auditoria não produzir um relatório válido, o registro fica
+        report=None e a tentativa permanece bloqueada.
+    """
+    try:
+        report = sanitize_report(_audit_with_retries(out_mp4, scene_plan, channel_code, job_id))
+    except Exception as audit_exc:
+        # Auditoria lançou exceção -> report=None (fail-closed). Nenhum caminho alternativo.
+        print(f"[{job_id}] Auditoria lançou exceção ({type(audit_exc).__name__}: {audit_exc}) — sem evidência de aprovação.")
+        return bind_record(attempt, Path(out_mp4), None)
+    if report is None:
+        return bind_record(attempt, Path(out_mp4), None)
+    try:
+        return bind_record(attempt, Path(out_mp4), report, audit_sha256=sha256_file(Path(out_mp4)))
+    except Exception as hash_exc:
+        print(f"[{job_id}] Aviso: falhou ao calcular sha256 do artefato auditado ({hash_exc}) — tomada bloqueada por falta de evidência de conteúdo.")
+        return bind_record(attempt, Path(out_mp4), None)
 
 
 def _build_gate_feedback(report) -> str:
@@ -252,12 +284,13 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         _render_with_remotion(scene_plan, attempt_mp4)
 
         print(f"[{job_id}] 6/6 Executando Quality Gate 3D (> {MIN_PUBLISH_QUALITY_SCORE:.0f}) [tomada {attempt}/{max_attempts}]...")
-        report = _audit_with_retries(attempt_mp4, scene_plan, channel.code, job_id)
+        record = _audit_and_bind(attempt_mp4, scene_plan, channel.code, job_id, attempt)
+        report = record["report"]
         if report is None:
-            # Gate indisponível: registramos o registro da tentativa SEM relatório;
-            # a decisão final só é possível no tail (por motivos de binding).
-            attempt_records.append({"attempt": attempt, "mp4": str(attempt_mp4), "plan": scene_plan, "report": None})
-            print(f"[{job_id}] Gate indisponível na tomada {attempt} (relatório ausente) — tomada não publishável.")
+            # Gate indisponível ou relatório inválido: sem evidência, a tentativa não
+            # publishável — registramos sem relatório; decisão final só no tail.
+            attempt_records.append({**record, "plan": scene_plan})
+            print(f"[{job_id}] Gate indisponível na tomada {attempt} (relatório ausente/inválido) — tomada não publishável.")
             break  # não há gate válido para esta tomada; segue para a decisão final
 
         # Auto-reparo de câmera se reprovou por tomada obstruída (não consome nova tomada;
@@ -266,10 +299,17 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             repair_used = True
             print(f"[{job_id}] Auto-reparando ângulo de câmera das tomadas {report.bad_shot_ids}...")
             if _patch_bad_shots(scene_plan, report.bad_shot_ids):
+                # Novo render SUBSTITUI o MP4 — o relatório antigo fica imediatamente
+                # inválido. Não reutilizamos a aprovação anterior sob nenhuma hipótese.
                 _render_with_remotion(scene_plan, attempt_mp4)
-                report2 = _audit_with_retries(attempt_mp4, scene_plan, channel.code, job_id)
-                if report2 is not None:
-                    report = report2
+                report = None
+                record = _audit_and_bind(attempt_mp4, scene_plan, channel.code, job_id, attempt)
+                report = record["report"]
+                if report is None:
+                    # Auditoria pós-reparo não produziu evidência válida -> tentativa bloqueada
+                    attempt_records.append({**record, "plan": scene_plan})
+                    print(f"[{job_id}] Auditoria pós-reparo indisponível — tomada {attempt} bloqueada (relatório antigo descartado).")
+                    break
 
         print(
             f"[{job_id}] QUALITY GATE 3D [tomada {attempt}/{max_attempts}]: {report.total_score:.2f}/100 "
@@ -284,7 +324,7 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         (out_dir / f"scene_plan_a{attempt}.json").write_text(json.dumps(scene_plan, indent=2, ensure_ascii=False), encoding="utf-8")
         record_leaderboard(report, label=f"{job_id}_3d" if attempt == 1 else f"{job_id}_3d_a{attempt}")
 
-        attempt_records.append({"attempt": attempt, "mp4": str(attempt_mp4), "plan": scene_plan, "report": report})
+        attempt_records.append({**record, "plan": scene_plan})
         # v10.6: tomada EXCELENTE (e APROVADA) -> para por aqui. Acima deste nível,
         # tentativas extras raramente superam a atual (retornos decrescentes).
         if report.approved_to_publish and report.total_score >= excellent_score:
@@ -299,22 +339,35 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
     chosen = pick_publish_attempt(attempt_records)
     decision_summary = publish_decision_summary(attempt_records)
 
+    # Última verificação imediatamente antes da publicação (re-checagem independente).
+    final_check = None
+    if chosen is not None:
+        final_check = final_publish_check(chosen)
+        if not final_check["valid"]:
+            print(f"[{job_id}] Última verificação antes da publicação FALHOU: {final_check['reason']} — publicação bloqueada.")
+            chosen = None
+
     if chosen is None:
         # Bloqueio — artefatos permanecem para revisão; nada é publicado.
-        print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — nenhuma tentativa passou com relatório válido.")
+        if final_check is not None:
+            print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — {final_check['reason']}.")
+        else:
+            print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — nenhuma tentativa passou com relatório válido.")
         for att in decision_summary["attempts"]:
             print(f"[{job_id}]   tomada {att['attempt']}: {'válida' if att['valid'] else 'BLOQUEADA'} — motivo: {att['reason']}")
         try:
             record_attempted_topic(str(topic.get("topic_key", "")), channel.code, 0.0, str(topic.get("title_en", "")))
         except Exception as att_exc:
             print(f"[{job_id}] Aviso: falhou ao registrar tema tentado: {att_exc}")
+        blocked_reason = (final_check or {}).get("reason") or "nenhuma tomada passou com relatório válido e vinculado"
         try:
             (out_dir / "publication_decision.json").write_text(json.dumps({
                 "job_id": job_id,
                 "channel": channel.code,
                 "decision": "blocked",
                 "recorded_attempts": decision_summary["attempts"],
-                "reason": "nenhuma tomada passou com relatório válido e vinculado",
+                "reason": blocked_reason,
+                "final_check": final_check,
                 "recorded_at": datetime.now(timezone.utc).isoformat(),
             }, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception as exc:

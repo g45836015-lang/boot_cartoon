@@ -4,6 +4,10 @@
 Cobre: aprovação; reprovação por score; gate indisponível; relatório de outra
 tentativa; tentativa anterior com relatório inválido; score alto com fatal issue;
 missão de artefato; vínculo sha256.
+
+(Novo contrato P0: o binding exige o hash do conteúdo efetivamente auditado —
+`audit_sha256` — e recusa aprovação sem ele. Os testes preservam o conteúdo
+original, apenas alimentam o contrato novo com o hash do arquivo.)
 """
 import json
 import sys
@@ -15,7 +19,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from src.quality_gate_3d import Quality3DReport
-from src.publication import attempt_binding, pick_publish_attempt
+from src.publication import attempt_binding, pick_publish_attempt, sha256_file
 
 
 def _report(video_path: Path, score: float = 90.0, approved: bool = True,
@@ -44,12 +48,26 @@ def mp4(tmp_path):
 
 
 def _record(mp4: Path, score: float, attempt: int = 1, approved: bool = True, fatal=None):
-    return {"attempt": attempt, "mp4": str(mp4), "report": _report(mp4, score=score, approved=approved, fatal=fatal)}
+    mp4 = Path(mp4)
+    audit_sha256 = sha256_file(mp4) if mp4.exists() else None
+    return {"attempt": attempt, "mp4": str(mp4),
+            "report": _report(mp4, score=score, approved=approved, fatal=fatal),
+            "audit_sha256": audit_sha256}
+
+
+def _binding(rec):
+    """Liga o record ao conteúdo efetivamente auditado (novo contrato P0)."""
+    return attempt_binding(
+        int(rec["attempt"]),
+        Path(rec["mp4"]),
+        rec.get("report"),
+        rec.get("audit_sha256"),
+    )
 
 
 def test_binding_valid_ok(mp4):
     rec = _record(mp4, 95.0)
-    b = attempt_binding(1, mp4, rec["report"])
+    b = _binding(rec)
     assert b["valid"] is True
     assert b["reason"] == "ok"
     assert b["score"] == 95.0
@@ -64,7 +82,7 @@ def test_binding_report_none_blocks(mp4):
 
 def test_binding_missing_mp4_blocks(tmp_path):
     mp = tmp_path / "ghost.mp4"
-    b = attempt_binding(1, mp, _report(mp))
+    b = attempt_binding(1, mp, _report(mp), None)
     assert b["valid"] is False
     assert b["reason"] == "mp4_ausente"
 
@@ -72,24 +90,25 @@ def test_binding_missing_mp4_blocks(tmp_path):
 def test_binding_report_wrong_path_blocks(tmp_path, mp4):
     other = tmp_path / "other.mp4"
     other.write_bytes(b"other")
-    # report binds to `other`, mas o MP4 do registro é `mp4` — risco de mistura
+    # report binds to `other`, mas o registro aponta para `mp4` — risco de mistura
     rec = _record(other, 99.0)
-    # attempt_binding contra a tentativa correta
-    b = attempt_binding(1, mp4, rec["report"])
+    rec["mp4"] = str(mp4)  # record points at the correct target, with its hash
+    rec["audit_sha256"] = sha256_file(mp4)
+    b = _binding(rec)
     assert b["valid"] is False
     assert b["reason"] == "relatorio_de_outra_tentativa"
 
 
 def test_binding_fatal_issues_block(mp4):
     rec = _record(mp4, 99.0, fatal=["frame_preto:min_luma=3.0"])
-    b = attempt_binding(1, mp4, rec["report"])
+    b = _binding(rec)
     assert b["valid"] is False
     assert b["reason"].startswith("fatal_issues")
 
 
 def test_binding_not_approved_block(mp4):
     rec = _record(mp4, 80.0, approved=False)
-    b = attempt_binding(1, mp4, rec["report"])
+    b = _binding(rec)
     assert b["valid"] is False
     assert b["reason"] == "gate_reprovou"
 
@@ -106,9 +125,8 @@ def test_pick_best_valid_attempt(mp4):
 def test_pick_skips_invalid_even_if_higher_score(tmp_path):
     mp4 = tmp_path / "a.mp4"
     mp4.write_bytes(b"valid")
-    mp4 = tmp_path / "a.mp4"  # recreate
-    good = {"attempt": 1, "mp4": str(mp4), "report": _report(mp4, 99.0)}
-    bad = {"attempt": 2, "mp4": str(mp4), "report": _report(mp4, 120.0, approved=False)}
+    good = {"attempt": 1, "mp4": str(mp4), "report": _report(mp4, 99.0), "audit_sha256": sha256_file(mp4)}
+    bad = {"attempt": 2, "mp4": str(mp4), "report": _report(mp4, 120.0, approved=False), "audit_sha256": sha256_file(mp4)}
     chosen = pick_publish_attempt([good, bad])
     assert chosen is not None
     assert chosen["attempt"] == 1  # a tentativa com score maior foi rejeitada pelo gate
@@ -117,7 +135,7 @@ def test_pick_skips_invalid_even_if_higher_score(tmp_path):
 def test_publish_attempt_none_when_all_unavailable(tmp_path):
     mp4 = tmp_path / "x.mp4"
     mp4.write_bytes(b"x")
-    rec = {"attempt": 1, "mp4": str(mp4), "report": None}
+    rec = {"attempt": 1, "mp4": str(mp4), "report": None, "audit_sha256": None}
     assert pick_publish_attempt([rec]) is None
 
 
@@ -127,7 +145,8 @@ def test_publish_attempt_report_of_another_attempt_ignored(tmp_path):
     mp_other = tmp_path / "other.mp4"
     mp_other.write_bytes(b"other")
     # report fala do `mp_good` mas tentativa 2 carrega um artefato diferente
-    rec = {"attempt": 2, "mp4": str(mp_other), "report": _report(mp_good, 90.0)}
+    rec = {"attempt": 2, "mp4": str(mp_other), "report": _report(mp_good, 90.0),
+           "audit_sha256": sha256_file(mp_other)}
     assert pick_publish_attempt([rec]) is None
 
 
@@ -135,5 +154,5 @@ def test_high_score_with_fatal_blocks():
     # alta nota não compensa fatal issues
     mp = Path("/nonexistent.mp4")
     rec = _record(mp, 99.0, fatal=["cena_congelada"])
-    b = attempt_binding(1, mp, rec["report"])
+    b = _binding(rec)
     assert b["valid"] is False
