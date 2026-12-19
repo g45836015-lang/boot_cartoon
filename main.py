@@ -134,6 +134,25 @@ def _audit_and_bind(out_mp4: Path, scene_plan: Dict[str, Any], channel_code: str
     return bind_record(attempt, mp4, report, audit_sha256=after_sha)
 
 
+def _verify_snapshot_for_upload(snapshot_mp4: Path, expected_sha256: str, stage: str) -> Optional[str]:
+    """Verifica a integridade do snapshot imediatamente antes de um upload.
+
+    Retorna None se o snapshot estiver íntegro (mesmo hash do artefato aprovado);
+    senão retorna o motivo do bloqueio. Rodado antes de CADA upload
+    (YouTube e social) — a integridade nunca é assumida, sempre re-checada
+    no instante do consumo pelo uploader.
+    """
+    mp4 = Path(snapshot_mp4)
+    try:
+        current = sha256_file(mp4)
+    except Exception:
+        return f"snapshot_ilegivel_antes_do_upload_{stage}"
+    expected = str(expected_sha256 or "").strip().lower()
+    if current != expected:
+        return f"snapshot_alterado_antes_do_upload_{stage}"
+    return None
+
+
 def _build_gate_feedback(report) -> str:
     """Traduz o relatório do gate em instruções objetivas para re-coreografar a próxima tomada."""
     linhas: List[str] = []
@@ -365,6 +384,15 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             try:
                 snapshot_mp4 = out_dir / f"{job_id}_approved_artifact.mp4"
                 shutil.copyfile(Path(chosen["mp4"]), snapshot_mp4)
+                # Proteção de best-effort contra alterações acidentais: o snapshot
+                # não precisa ser reescrito pela publicação. Permissões não tornam
+                # o arquivo absolutamente imutável (um processo com permissões de
+                # gravação pode alterá-lo) — a garantia é a re-verificação de hash
+                # imediatamente antes de CADA upload (ver _verify_snapshot_for_upload).
+                try:
+                    os.chmod(snapshot_mp4, 0o444)
+                except Exception:
+                    print(f"[{job_id}] Aviso: não foi possível aplicar permissões de somente leitura no snapshot (best-effort).")
                 snapshot_sha256 = sha256_file(snapshot_mp4)
             except Exception as snap_exc:
                 print(f"[{job_id}] Aviso: falhou ao criar snapshot do artefato aprovado ({snap_exc}) — bloqueando.")
@@ -379,7 +407,7 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             print(f"[{job_id}] Última verificação antes da publicação FALHOU: {final_check['reason']} — publicação bloqueada.")
             chosen = None
 
-    def _block_and_return(reason: str, final: Optional[Dict[str, Any]]):
+    def _block_and_return(reason: str, final: Optional[Dict[str, Any]], partial_uploads: Optional[List[str]] = None):
         print(f"[{job_id}] DECISÃO DE PUBLICAÇÃO: BLOQUEADO — {reason}.")
         for att in decision_summary["attempts"]:
             print(f"[{job_id}]   tomada {att['attempt']}: {'válida' if att['valid'] else 'BLOQUEADA'} — motivo: {att['reason']}")
@@ -395,6 +423,7 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
                 "recorded_attempts": decision_summary["attempts"],
                 "reason": reason,
                 "final_check": final,
+                "partial_uploads": partial_uploads or [],
                 "recorded_at": datetime.now(timezone.utc).isoformat(),
             }, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception as exc:
@@ -444,6 +473,15 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
             Path(rec["mp4"]).unlink(missing_ok=True)
             print(f"[{job_id}] Tomada não-publicada removida do artifact (nota {(rec.get('report').total_score if rec.get('report') else None)}): {Path(rec['mp4']).name}")
 
+    # Integridade re-conferida imediatamente antes de CADA upload (YouTube + social).
+    # Se a divergência for detectada, bloqueia o upload imediato e registra o motivo —
+    # o artefato nunca é declarado publicado sem integridade garantida.
+    snapshot_expected = str(chosen.get("audit_sha256") or "").strip().lower()
+    integ_youtube = _verify_snapshot_for_upload(snapshot_mp4, snapshot_expected, "youtube")
+    if integ_youtube:
+        print(f"[{job_id}] Bloqueando upload YouTube: {integ_youtube}")
+        _block_and_return(integ_youtube, {"valid": False, "reason": integ_youtube, "stage": "youtube"})
+        return
     yt_id = ""
     social_ids: Dict[str, str] = {}
     yt_id = upload_3d_short(
@@ -453,6 +491,11 @@ def produce_channel(channel: Channel3DConfig, force: bool = False) -> None:
         description=script.get("youtube_description", ""),
         tags=channel.default_hashtags,
     ) or ""
+    integ_social = _verify_snapshot_for_upload(snapshot_mp4, snapshot_expected, "social")
+    if integ_social:
+        print(f"[{job_id}] Bloqueando upload social: {integ_social} (partial_uploads=[youtube])")
+        _block_and_return(integ_social, {"valid": False, "reason": integ_social, "stage": "social"}, partial_uploads=["youtube"])
+        return
     social_ids = {k: (v or "") for k, v in publish_to_social(
         channel.code,
         out_mp4,
