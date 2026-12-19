@@ -34,6 +34,11 @@ sys.modules["src.voice_engine"] = _ve
 from src.storyboard_director import _validate_and_fix_geometry, inject_final_cta, SAFE_CHIP_POS_BY_ENV, CTA_ENDCARD_POS
 from src.quality_gate_3d import check_wyhiwys_gaps, _has_final_cta
 
+# Restore the real module: edge_tts may be unavailable in offline envs for these
+# legacy tests, but the stub must not leak into other test modules that import
+# main (e.g. test_publication_integrity / test_repair_flow_integration).
+sys.modules.pop("src.voice_engine", None)
+
 v9 = json.loads((ROOT / "engine_3d/public/scene_plan_v9_original.json").read_text(encoding="utf-8"))
 v10 = json.loads((ROOT / "engine_3d/public/scene_plan_v10.json").read_text(encoding="utf-8"))
 
