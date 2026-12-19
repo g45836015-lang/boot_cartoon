@@ -178,30 +178,37 @@ prop 2 = liquid_wave (animate='flow', triggerSec=4.6).
 
 | Step | Janela | Modo 3D | Frame verificado | Status |
 |---|---|---|---|---|
-| recipient_idle | 0.0-3.0s | giant_barrel intact (ruptureSec=3.0, sem rupture antes) | 1.0s | ✅ verificado |
-| rupture | 3.0-3.55s | crack (anel escuro + shards) + wobble | 3.4s / 3.1s | ✅ verificado (subtle start, 3.4s shows dark arc + shards) |
-| opening_visible | 3.55-4.6s | top inclinado + disc escuro (interior) | 3.8s | ✅ verificado |
-| flow_out | 4.6-6.0s | coluna de líquido saindo da rachadura (z frente) | 5.3s | ✅ verificado |
-| flow_continuity | 5.8-6.8s | coluna contínua oscilante (flowPulse) | 5.3s, 7.0s | ✅ verificado |
-| surface_contact | 6.8-8.4s | puddle + ripple no chão | 7.0s | ✅ verificado |
-| spread | 8.4-11.6s | puddle e anel expandindo ~40%/s | 8.6s / 10.0s | ✅ verificado |
+| recipient_idle | 0.0–3.0s | giant_barrel intact (ruptureSec=3.0, sem rupture antes) | 1.0s | ✅ verificado |
+| rupture | 3.0–3.55s | crack (anel escuro + teeth + shards saindo) + wobble | 3.2s | ✅ verificado (crack + primeiros shards) |
+| opening_visible | 3.55–4.6s | tampa atrás + interior escuro + conteúdo azul + teeth irregulares | 3.7s | ✅ verificado (interior visível ATRAVÉS do seam) |
+| flow_out | 4.6–6.0s | coluna de líquido saindo do seam + rivulets + splash + goteiras | 5.1s | ✅ verificado (conexão visual abertura→coluna clara) |
+| flow_continuity | 5.8–6.8s | coluna contínua oscilante + goteiras + rivulets + pulso de fluxo | 6.0s | ✅ verificado (flowPulse + wobble) |
+| surface_contact | 6.8–8.4s | poça irregular + splash + espuma + ripples | 7.0s | ✅ verificado (poça irregular na base) |
+| spread | 8.4–11.6s | poça principal + 2 secundárias + anéis de propagação | 8.6s / 10.5s | ✅ verificado (espalhamento irregular) |
 
 Identidade/continuidade: `giant_barrel` e `liquid_wave` com mesmo `position=[0,0,0]`
 no MISMO shot — o recipiente não muda de identidade entre steps.
 
-- Fluxo: `water`-like color #38bdf8 (azul); puddle com borda externa escurecida.
-- Ruptura: crack → abertura (0.55s) → topo inclinado (0.32 rad z, 0.18 rad x).
-- Flow: coluna (y 1.42 → 0.05, z 0.62 → 1.05, leve curva), flowPulse, splash cone.
-- Spread: puddleR (0.26 + superfícieT*0.34, cap 1.35), outerRim, ripple (<0.88 spread),
-  puddle secundário (>0.3 spread).
+- Fluxo: cor azul #38bdf8; coluna principal (cilíndrica com droop) + dois rivulets
+  finos + 4 goteiras de rim + splash cone + pulso de fluxo.
+- Ruptura: teeth irregulares no rim (sérrios de madeira), rim escuro rasgada,
+  10 fragmentos de madeira que saem do seam e caem para o chão, tampa que recua
+  para trás revelando o interior (teeth na borda inferior da tampa).
+- Conteúdo: disco azul visível DURANTE a abertura (drena a partir de 4.55s).
+- Spread: poça com borda ruidosa determinística (amp 0.16→0.40), 2 poças
+  secundárias, 2 anéis de propagação, camada profunda escurecida + brilho molhado.
 
 ### ⚠️ Limitações honestas
-- A coluna é curva-reto (CylinderGeometry rotatado), NÃO uma trajetória física curva;
-  sem física de splash.
-- O puddle é um disco achatado (sem escala de raio por zona) — amplitude simétrica.
-- A ruptura ocorre no eixo z=0 (frente/trás); shards saem para o arco 0..2π.
-- Fragmentos (shards) são caixas estilizadas — não são fragmentos de madeira simulação física.
-- Sem sombra dinâmica da coluna (BasicShadowMap resolve, sem blur).
-- Sem som/áudio (aguado-rising) — plano tem audioFile vazio.
+- A ruptura é estilizada (teeth/shards discretos) — não é simulação física de madeira.
+- A coluna é geometria cilíndrica com deslocamento de vértices — não é simulação de
+  queda real ou splash; droplets/rivulets/foam apenas visuais.
+- Interior do tonel é disco plano (interior escuro + conteúdo azul) — não é caixa com
+  geometria interior/verdadeira profundidade.
+- Shards caem por velocidade/ângulo determinístico — não falam de gravidade real.
+- Spread: poça com borda ruidosa e 3 blobs — não é simulação de gota real.
+- Sem som/áudio (plano tem audioFile vazio).
+- Gate de qualidade (ffprobe) NÃO foi executado.
+- render do MP4 leva ~175s com `--concurrency=2` neste ambiente (2 cores).
+
 - Gate de qualidade (ffprobe) NÃO foi executado.
 - render do MP4 leva ~170s com `--concurrency=2` neste ambiente (2 cores).
