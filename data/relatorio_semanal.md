@@ -1,4 +1,4 @@
-# 📈 Relatório Semanal de Performance — 2026-12-13
+# 📈 Relatório Semanal de Performance — 2026-12-20
 
 ## Canal `en`
 
