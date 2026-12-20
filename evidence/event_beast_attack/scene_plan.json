@@ -1,0 +1,291 @@
+{
+  "title": "Besta assalta o viajante",
+  "language": "pt",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "durationSec": 12.0,
+  "audioFile": "",
+  "wordTimings": [],
+  "charactersCatalog": [
+    {
+      "id": "traveler",
+      "role": "traveler",
+      "shirtColor": "#4a4035",
+      "pantsColor": "#2a2620",
+      "skinColor": "#c8956c",
+      "outfitStyle": "casual",
+      "accessories": [
+        "scarf"
+      ],
+      "scale": 1.0
+    }
+  ],
+  "shots": [
+    {
+      "id": 1,
+      "startSec": 0.0,
+      "endSec": 2.55,
+      "narrationText": "O viajante percorre o campo à noite — a besta se aproxima na escuridão.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.28,
+        0.95,
+        0.1
+      ],
+      "cameraStartPos": [
+        1.05,
+        2.1,
+        6.35
+      ],
+      "cameraEndPos": [
+        0.9,
+        1.85,
+        5.75
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0c0f1a",
+          "fogColor": "#12161f",
+          "fogDensity": 0.022,
+          "ambientColor": "#3a4458",
+          "directionalColor": "#b9c8e0",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "dirt",
+          "primaryColor": "#26251f",
+          "secondaryColor": "#1e1d18",
+          "pattern": "plain"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "pine_tree",
+            "color": "#16241c",
+            "secondaryColor": "#101a14",
+            "count": 7,
+            "minScale": 0.8,
+            "maxScale": 1.35,
+            "distribution": "horizon_ring"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#282c33",
+            "secondaryColor": "#1f232a",
+            "count": 4,
+            "minScale": 0.7,
+            "maxScale": 1.2,
+            "distribution": "both_sides"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "creature_beast",
+          "position": [
+            -0.75,
+            0.0,
+            0.1
+          ],
+          "rotationY": 0.0,
+          "animate": "none",
+          "triggerSec": -1.0,
+          "prepSec": 0.35,
+          "lungeSec": 1.05,
+          "lungeExt": 0.55,
+          "scale": 1.0,
+          "approachEndSec": 2.0,
+          "approachStartOffset": 2.9
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "traveler",
+          "position": [
+            1.5,
+            0.0,
+            0.55
+          ],
+          "walkEndPosition": [
+            1.15,
+            0.0,
+            0.4
+          ],
+          "rotationY": -1.5708,
+          "gesture": "walk",
+          "expression": "determined"
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    },
+    {
+      "id": 2,
+      "startSec": 2.55,
+      "endSec": 12.0,
+      "narrationText": "A besta se aproxima, prepara a investida e ataca o viajante.",
+      "environment": "battlefield",
+      "lightingMood": "cool_night",
+      "cameraMove": "wide_establishing",
+      "cameraTarget": [
+        0.28,
+        0.95,
+        0.1
+      ],
+      "cameraStartPos": [
+        0.9,
+        1.85,
+        5.75
+      ],
+      "cameraEndPos": [
+        0.78,
+        1.7,
+        5.35
+      ],
+      "worldSpec": {
+        "atmosphere": {
+          "skyColor": "#0c0f1a",
+          "fogColor": "#12161f",
+          "fogDensity": 0.022,
+          "ambientColor": "#3a4458",
+          "directionalColor": "#b9c8e0",
+          "isIndoor": true
+        },
+        "ground": {
+          "surfaceType": "dirt",
+          "primaryColor": "#26251f",
+          "secondaryColor": "#1e1d18",
+          "pattern": "plain"
+        },
+        "perimeterScatter": [
+          {
+            "shapeType": "pine_tree",
+            "color": "#16241c",
+            "secondaryColor": "#101a14",
+            "count": 7,
+            "minScale": 0.8,
+            "maxScale": 1.35,
+            "distribution": "horizon_ring"
+          },
+          {
+            "shapeType": "rock_formation",
+            "color": "#282c33",
+            "secondaryColor": "#1f232a",
+            "count": 4,
+            "minScale": 0.7,
+            "maxScale": 1.2,
+            "distribution": "both_sides"
+          }
+        ]
+      },
+      "props": [
+        {
+          "type": "custom_3d",
+          "shape": "creature_beast",
+          "position": [
+            -0.75,
+            0.0,
+            0.1
+          ],
+          "rotationY": 0.0,
+          "animate": "none",
+          "triggerSec": -1.0,
+          "prepSec": 0.35,
+          "lungeSec": 1.05,
+          "lungeExt": 0.55,
+          "scale": 1.0,
+          "approachEndSec": 0.001,
+          "approachStartOffset": 0.0
+        }
+      ],
+      "characters": [
+        {
+          "characterId": "traveler",
+          "position": [
+            1.15,
+            0.0,
+            0.4
+          ],
+          "rotationY": -1.5708,
+          "gesture": "knockdown_victim",
+          "expression": "determined",
+          "expressionAlt": "shocked",
+          "expressionAltSec": 3.55
+        }
+      ],
+      "crowds": [],
+      "infoProps": [],
+      "sfxEvents": []
+    }
+  ],
+  "event": {
+    "id": "beast_attack",
+    "steps": [
+      {
+        "id": "viajante_repouso",
+        "startSec": 0.0,
+        "endSec": 1.3,
+        "intent": "traveler calm in the field, beast unseen in the dark"
+      },
+      {
+        "id": "besta_aproxima",
+        "startSec": 1.15,
+        "endSec": 2.55,
+        "intent": "beast slides in from the shadows, head down, legs tripod"
+      },
+      {
+        "id": "viajante_atraido",
+        "startSec": 2.4,
+        "endSec": 3.55,
+        "intent": "traveler notices the silhouette, freezes, shock expression"
+      },
+      {
+        "id": "besta_prepara",
+        "startSec": 2.85,
+        "endSec": 3.55,
+        "intent": "beast drops to a crouch, tail curls, head descends — tension"
+      },
+      {
+        "id": "besta_investe",
+        "startSec": 3.5,
+        "endSec": 4.05,
+        "intent": "beast lunges toward the traveler"
+      },
+      {
+        "id": "viajante_desfalece",
+        "startSec": 3.55,
+        "endSec": 4.9,
+        "intent": "traveler takes the brunt of the lunge and falls"
+      },
+      {
+        "id": "besta_recupera",
+        "startSec": 3.9,
+        "endSec": 4.95,
+        "intent": "beast recovers, breaths, head rises slowly"
+      },
+      {
+        "id": "estado_final_inseguro",
+        "startSec": 4.8,
+        "endSec": 11.95,
+        "intent": "traveler flat on the ground, beast breathing calmly — ominous still"
+      }
+    ],
+    "required_archetypes": [
+      "creature_beast"
+    ],
+    "timing_markers": {
+      "shot2StartSec": 2.55,
+      "approachEndSec": 2.0,
+      "prepLocalSec": 0.35,
+      "lungeSec": 3.5999999999999996,
+      "lungeExt": 0.55,
+      "fallSec": 3.67,
+      "recoverEndSec": 4.5,
+      "totalPhases": 3
+    }
+  }
+}

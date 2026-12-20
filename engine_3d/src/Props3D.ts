@@ -2372,16 +2372,16 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   belly.position.set(0, -0.30, 0);
   bodyG.add(belly);
 
-  // pernas (4)
+  // pernas (4) — estendem do corpo até o chão
   const legMat = furDark;
   const legR = 0.11;
-  const legLen = 0.68;
+  const legLen = 0.60;
   const legPositions: Array<[number, number]> = [[0.44, 0.26], [0.44, -0.26], [-0.42, 0.26], [-0.42, -0.26]];
   const legs: THREE.Mesh[] = [];
   for (let i = 0; i < 4; i++) {
     const [lx, lz] = legPositions[i];
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR, legR * 0.82, legLen, 9), legMat);
-    leg.position.set(lx, 0.06, lz);
+    leg.position.set(lx, -0.32, lz);
     leg.castShadow = true;
     legs.push(leg);
     bodyG.add(leg);
@@ -2389,10 +2389,10 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
 
   // pescoço + cabeça
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.48, 10), furMat);
-  neck.position.set(0.58, 1.02, 0); neck.rotation.z = -0.55;
+  neck.position.set(0.58, 0.32, 0); neck.rotation.z = -0.55;
   bodyG.add(neck);
   const head = new THREE.Group();
-  head.position.set(0.88, 1.25, 0);
+  head.position.set(0.88, 0.45, 0);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 10), furMat);
   skull.scale.set(1.15, 0.95, 0.88);
   skull.castShadow = true;
@@ -2428,16 +2428,16 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   // espinha dorsal
   for (let i = 0; i < 4; i++) {
     const spike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.34 - i * 0.05, 8), furDark);
-    spike.position.set(0.42 - i * 0.24, 1.18, 0);
+    spike.position.set(0.42 - i * 0.24, 0.58, 0);
     spike.rotation.z = -0.38;
     spike.castShadow = true;
     bodyG.add(spike);
   }
 
   // cauda
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.58, 8), furMat);
-  tail.position.set(-0.86, 0.92, 0);
-  tail.rotation.z = 1.05;
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.42, 8), furMat);
+  tail.position.set(-0.86, 0.42, 0);
+  tail.rotation.z = 1.30;
   bodyG.add(tail);
 
   // ---- Postura e animação ------------------------------------------------------
@@ -2454,58 +2454,58 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
     crouch = 0;
     for (let i = 0; i < 4; i++) {
       legs[i].rotation.x = Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI) + (i < 2 ? 0.4 : 0)) * 0.55;
-      legs[i].position.y = 0.06 + Math.max(0, Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI))) * 0.10;
+      legs[i].position.y = -0.32 + Math.max(0, Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI))) * 0.10;
     }
     bodyPitch = Math.sin(walkPhase) * 0.05;
-    bodyG.position.y = 1.42 + Math.abs(Math.sin(walkPhase / 1.0)) * 0.07;
-    head.position.y = 1.25;
+    bodyG.position.y = 0.60 + Math.abs(Math.sin(walkPhase / 1.0)) * 0.07;
+    head.position.y = 0.45;
     head.rotation.z = 0;
-    tail.rotation.z = 1.05 + Math.sin(t * 5.0) * 0.12;
+    tail.rotation.z = 1.30 + Math.sin(t * 5.0) * 0.12;
   } else if (isPreparing) {
     // preparação: corpo abaixa, cabeça cai, cauda se enrosca (atração de tensão)
     const u = THREE.MathUtils.clamp((t - prepSec) / Math.max(0.01, lungeSec - prepSec), 0, 1);
     crouch = u;
-    bodyG.position.y = 1.42 - 0.22 * crouch;
-    bodyPitch = 0.16 * crouch;
+    bodyG.position.y = 0.60 - 0.30 * crouch;
+    bodyPitch = 0.24 * crouch;
     headDrop = 0.38 * crouch;
     tailCurl = -1.0 * crouch;
-    head.position.y = 1.25 - 0.30 * crouch;
-    head.rotation.z = -0.38 * crouch;
-    tail.rotation.z = 1.05 + tailCurl;
-    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = 0.06; }
+    head.position.y = 0.45 - 0.20 * crouch;
+    head.rotation.z = -0.45 * crouch;
+    tail.rotation.z = 1.30 + tailCurl;
+    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.32; }
   } else if (isLunging) {
     // investida em 0.20s: corpo avança em rampa, cabeça estende, perna da frente estende
     const u = THREE.MathUtils.clamp((t - lungeSec) / 0.20, 0, 1);
     lunge = u;
     crouch = 1 - u * 0.35;
-    bodyG.position.y = 1.42 - 0.30 * crouch;
+    bodyG.position.y = 0.60 - 0.30 * crouch;
     bodyPitch = 0.30;
-    head.position.y = 1.30 - 0.45 * u;
+    head.position.y = 0.45 - 0.30 * u;
     head.rotation.z = -0.55 * u;
-    tail.rotation.z = 1.05 + 0.85 * u; // cauda sobe para trás (fulcro)
+    tail.rotation.z = 1.30 + 0.55 * u; // cauda sobe para trás (fulcro)
     // investida: perna da frente estende para frente
-    legs[0].rotation.x = -0.6 * u; legs[0].position.y = 0.06 + 0.08 * u;
-    legs[1].rotation.x = -0.45 * u; legs[1].position.y = 0.06 + 0.05 * u;
+    legs[0].rotation.x = -0.6 * u; legs[0].position.y = -0.32 + 0.08 * u;
+    legs[1].rotation.x = -0.45 * u; legs[1].position.y = -0.32 + 0.05 * u;
     legs[2].rotation.x = 0.35 * u;
     legs[3].rotation.x = 0.35 * u;
   } else if (isRecovering) {
     // recuperação: corpo volta suavemente à postura de descanso
     const u = THREE.MathUtils.clamp((t - lungeSec - 0.20) / 0.7, 0, 1);
     const e = 1 - (1 - u) * (1 - u);
-    bodyG.position.y = 1.42 - 0.30 * (1 - e) + breathe;
+    bodyG.position.y = 0.60 - 0.30 * (1 - e) + breathe;
     bodyPitch = 0.30 - 0.30 * e;
-    head.position.y = 1.30 - 0.45 * (1 - e);
+    head.position.y = 0.45 - 0.30 * (1 - e);
     head.rotation.z = -0.55 * (1 - e);
-    tail.rotation.z = 1.05 + 0.85 * (1 - e);
+    tail.rotation.z = 1.30 + 0.55 * (1 - e);
     for (let i = 0; i < 4; i++) legs[i].rotation.x = 0;
   } else {
     // repouso próximo ao herói (final)
-    bodyG.position.y = 1.42 + breathe;
+    bodyG.position.y = 0.60 + breathe;
     bodyPitch = 0.02 + Math.sin(t * 1.9) * 0.012;
-    head.position.y = 1.25;
+    head.position.y = 0.45;
     head.rotation.z = 0;
-    tail.rotation.z = 1.05 + Math.sin(t * 4.4) * 0.10;
-    for (let i = 0; i < 4; i++) legs[i].rotation.x = 0;
+    tail.rotation.z = 1.30 + Math.sin(t * 4.4) * 0.10;
+    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.32; }
   }
 
   // posição do corpos: avança para trás (-x) durante a aproximação; no instante da investida, ganha lungeExt
