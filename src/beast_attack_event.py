@@ -69,7 +69,7 @@ CREATURE_POS = [-0.75, 0.0, 0.10]
 TRAVELER_START = [1.50, 0.0, 0.55]
 TRAVELER_ARRIVAL = [1.15, 0.0, 0.40]
 TRAVELER_ROT_Y = -1.5708           # frente para a besta (world −x)
-CAM_TARGET = [0.28, 0.95, 0.10]
+CAM_TARGET = [0.0, 0.85, 0.10]
 
 # Mundo — campo noturno (céu de lua, chão frio, pinheiros ao fundo)
 FIELD_WORLD = {
@@ -119,7 +119,7 @@ def _creature_spec(shot_start: float, with_approach: bool) -> Dict[str, Any]:
         "prepSec": PREP_LOCAL,
         "lungeSec": LUNGE_LOCAL,
         "lungeExt": LUNGE_EXT,
-        "scale": 1.0,
+        "scale": 0.85,
     }
     if with_approach:
         # shot 1: besta chega à âncora (aproximação)
@@ -145,8 +145,8 @@ def build_beast_attack_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
             "lightingMood": "cool_night",
             "cameraMove": "wide_establishing",
             "cameraTarget": list(CAM_TARGET),
-            "cameraStartPos": [1.05, 2.10, 6.35],
-            "cameraEndPos": [0.90, 1.85, 5.75],
+            "cameraStartPos": [0.55, 1.95, 7.30],
+            "cameraEndPos": [0.45, 1.78, 6.65],
             "worldSpec": copy.deepcopy(FIELD_WORLD),
             "props": [_creature_spec(0.0, with_approach=True)],
             "characters": [
@@ -172,8 +172,8 @@ def build_beast_attack_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
             "lightingMood": "cool_night",
             "cameraMove": "wide_establishing",
             "cameraTarget": list(CAM_TARGET),
-            "cameraStartPos": [0.90, 1.85, 5.75],
-            "cameraEndPos": [0.78, 1.70, 5.35],
+            "cameraStartPos": [0.45, 1.78, 6.65],
+            "cameraEndPos": [0.40, 1.62, 6.15],
             "worldSpec": copy.deepcopy(FIELD_WORLD),
             "props": [_creature_spec(SHOT2_START, with_approach=False)],
             "characters": [
@@ -202,7 +202,7 @@ def build_beast_attack_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
             "skinColor": "#c8956c",
             "outfitStyle": "casual",
             "accessories": ["scarf"],
-            "scale": 1.0,
+            "scale": 0.85,
         },
     ]
 

@@ -60,7 +60,7 @@ ARCHETYPES_SUPPORTED = (
 # --------------------------------------------------------------------------
 ARRIVAL_TIME = 2.0                   # arqueiro chega na mira
 ARROW_LAUNCH_LOCAL = 1.45            # lançamento local ao shot 2
-ARROW_FLIGHT = 0.55                   # duração do voo — segundos
+ARROW_FLIGHT = 1.45                   # duração do voo — segundos (voo percetível)
 TARGET_HIT_LOCAL = ARROW_LAUNCH_LOCAL + ARROW_FLIGHT   # impacto local ao shot 2
 ARROW_LAUNCH_SEC = ARRIVAL_TIME + ARROW_LAUNCH_LOCAL   # absoluto
 TARGET_HIT_SEC = ARRIVAL_TIME + TARGET_HIT_LOCAL       # absoluto
@@ -102,10 +102,10 @@ STEP_WINDOWS = (
     ("arqueiro_aproxima", 1.1, 2.25),
     ("posicionado_na_mira", 1.95, 2.75),
     ("mira_carregada", 2.6, 3.7),
-    ("arco_lançado", 3.35, 4.4),
-    ("impacto_no_alvo", 3.95, 5.0),
-    ("arqueiro_respira", 4.9, 7.0),
-    ("estado_final_acertado", 6.6, 11.95),
+    ("arco_lançado", 3.35, 5.0),
+    ("impacto_no_alvo", 4.75, 5.8),
+    ("arqueiro_respira", 5.6, 7.6),
+    ("estado_final_acertado", 6.8, 11.95),
 )
 
 
@@ -163,8 +163,8 @@ def build_training_arrow_target_plan(total_duration_sec: float = 12.0) -> Dict[s
             "lightingMood": "cool_night",
             "cameraMove": "wide_establishing",
             "cameraTarget": list(CAM_TARGET),
-            "cameraStartPos": [2.35, 1.90, 5.35],
-            "cameraEndPos": [2.15, 1.80, 5.10],
+            "cameraStartPos": [6.15, 2.75, 3.00],
+            "cameraEndPos": [5.35, 2.45, 2.45],
             "worldSpec": copy.deepcopy(TRAINING_WORLD),
             "props": [_target_spec(0.0), _arrow_spec(0.0)],
             "characters": [
@@ -190,8 +190,8 @@ def build_training_arrow_target_plan(total_duration_sec: float = 12.0) -> Dict[s
             "lightingMood": "cool_night",
             "cameraMove": "wide_establishing",
             "cameraTarget": list(CAM_TARGET),
-            "cameraStartPos": [2.15, 1.80, 5.10],
-            "cameraEndPos": [1.95, 1.72, 4.85],
+            "cameraStartPos": [5.35, 2.45, 2.45],
+            "cameraEndPos": [4.70, 2.10, 1.45],
             "worldSpec": copy.deepcopy(TRAINING_WORLD),
             "props": [_target_spec(shot1_end), _arrow_spec(shot1_end)],
             "characters": [
@@ -202,7 +202,7 @@ def build_training_arrow_target_plan(total_duration_sec: float = 12.0) -> Dict[s
                     "gesture": "aim_arrow",
                     "expression": "determined",
                     "expressionAlt": "happy",
-                    "expressionAltSec": 4.6,
+                    "expressionAltSec": 5.3,
                     "heldProp": "bow",
                     "heldHand": "left",
                 },

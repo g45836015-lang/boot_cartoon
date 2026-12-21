@@ -18,7 +18,7 @@
       "accessories": [
         "scarf"
       ],
-      "scale": 1.0
+      "scale": 0.85
     }
   ],
   "shots": [
@@ -31,19 +31,19 @@
       "lightingMood": "cool_night",
       "cameraMove": "wide_establishing",
       "cameraTarget": [
-        0.28,
-        0.95,
+        0.0,
+        0.85,
         0.1
       ],
       "cameraStartPos": [
-        1.05,
-        2.1,
-        6.35
+        0.55,
+        1.95,
+        7.3
       ],
       "cameraEndPos": [
-        0.9,
-        1.85,
-        5.75
+        0.45,
+        1.78,
+        6.65
       ],
       "worldSpec": {
         "atmosphere": {
@@ -96,7 +96,7 @@
           "prepSec": 0.35,
           "lungeSec": 1.05,
           "lungeExt": 0.55,
-          "scale": 1.0,
+          "scale": 0.85,
           "approachEndSec": 2.0,
           "approachStartOffset": 2.9
         }
@@ -132,19 +132,19 @@
       "lightingMood": "cool_night",
       "cameraMove": "wide_establishing",
       "cameraTarget": [
-        0.28,
-        0.95,
+        0.0,
+        0.85,
         0.1
       ],
       "cameraStartPos": [
-        0.9,
-        1.85,
-        5.75
+        0.45,
+        1.78,
+        6.65
       ],
       "cameraEndPos": [
-        0.78,
-        1.7,
-        5.35
+        0.4,
+        1.62,
+        6.15
       ],
       "worldSpec": {
         "atmosphere": {
@@ -197,7 +197,7 @@
           "prepSec": 0.35,
           "lungeSec": 1.05,
           "lungeExt": 0.55,
-          "scale": 1.0,
+          "scale": 0.85,
           "approachEndSec": 0.001,
           "approachStartOffset": 0.0
         }

@@ -294,7 +294,7 @@ export const ThreeSceneCanvas: React.FC<{ plan: ScenePlan }> = ({ plan }) => {
           fps,
           true
         );
-        attachPropToHand(rig, heldMesh, cp.heldHand || 'right');
+        attachPropToHand(rig, heldMesh, cp.heldHand || 'right', cp.heldProp);
       }
 
       const rPos = resolvedChars[cIdx] || { x: cp.position[0], y: cp.position[1], z: cp.position[2], rotY: cp.rotationY ?? 0 };

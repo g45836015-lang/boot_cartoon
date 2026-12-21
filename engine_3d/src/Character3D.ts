@@ -772,7 +772,8 @@ export function clearHeldProps(char: RiggedCharacter): void {
 export function attachPropToHand(
   char: RiggedCharacter,
   propGroup: THREE.Group,
-  hand: 'right' | 'left' | 'both' = 'right'
+  hand: 'right' | 'left' | 'both' = 'right',
+  handPropType?: string
 ): void {
   propGroup.position.set(0, 0, 0);
   propGroup.rotation.set(0, 0, 0);
@@ -795,6 +796,12 @@ export function attachPropToHand(
     // mallet: grip na mão e geometria estendendo-se PARA BAIXO da mão (−y local) —
     // alinha o grip do martelo ao anchor da mão sem deslocar pela caixa total.
     propGroup.position.set(0, 0, 0);
+    if (handPropType === 'bow') {
+      // bow: mantém o arco (quase) vertical no mundo — compensa a inclinação do braço
+      // no eixo X do braço para a corda ficar de pé e não diagonal.
+      propGroup.rotation.x = -char.leftArm.rotation.x * 0.92;
+      propGroup.rotation.z = char.rightElbow.rotation.x * 0.0;
+    }
     char.leftHandAnchor.add(propGroup);
   } else {
     propGroup.position.set(-center.x + size.x * 0.22, -box.min.y - size.y * 0.25, 0.06 + size.z * 0.25);
@@ -1193,6 +1200,22 @@ export function applyCharacterPose(
           break;
         }
       }
+      const lastStrike = strikes[strikes.length - 1];
+      const inInspect = t >= lastStrike + 0.45;  // smith inspeciona após a ultima pancada
+      if (inInspect) {
+        // INSPEÇÃO: martelo abaixa à cintura, mão direita solta, cabeça cai sobre o metal
+        const u = Math.min(1, (t - lastStrike - 0.45) / 0.85);
+        const e = u * u * (3 - 2 * u);
+        char.leftArm.rotation.set(-0.42 - 0.14 * (1 - e), -0.06, -0.16 + 0.05 * (1 - e));
+        char.leftElbow.rotation.set(-0.52, 0, 0);
+        char.rightArm.rotation.set(-0.14, 0.24, 0.18);
+        char.rightElbow.rotation.set(-0.42, 0, 0);
+        char.torsoGroup.rotation.x = 0.16 + 0.12 * e;
+        char.torsoGroup.rotation.y = 0.0;
+        char.headGroup.rotation.x = 0.24 + 0.24 * e + Math.sin(t * 2.4) * 0.015;
+        char.headGroup.rotation.y = 0.0;
+        break;
+      }
       if (raise <= 0.13) raise = 0.12 + 0.05 * Math.sin(t * 4.4); // ready bob
       // braço esquerdo sobe/abaixa (o ferreiro fala com a esquerda em frente à bigorna)
       char.leftArm.rotation.set(-0.60 - 1.05 * raise, -0.06 * raise, -0.14 + 0.04 * raise);
@@ -1404,6 +1427,6 @@ export function applyCharacterPose(
   // forge_strike / push_gate / knockdown_victim: poses deliberadas que esticam braços
   // através da máscara de cabeça/corpo — a trava de auto-clearance (que relaxa
   // rotation.x repetidamente e rotaciona rotation.z) destruiria a pose.
-  if (gesture === 'forge_strike' || gesture === 'push_gate' || gesture === 'knockdown_victim') return;
+  if (gesture === 'forge_strike' || gesture === 'push_gate' || gesture === 'knockdown_victim' || gesture === 'aim_arrow') return;
   enforceCharacterSelfClearance(char, hasHeld);
 }

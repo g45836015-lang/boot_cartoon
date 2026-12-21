@@ -36,14 +36,14 @@
         0.2
       ],
       "cameraStartPos": [
-        2.35,
-        1.9,
-        5.35
+        6.15,
+        2.75,
+        3.0
       ],
       "cameraEndPos": [
-        2.15,
-        1.8,
-        5.1
+        5.35,
+        2.45,
+        2.45
       ],
       "worldSpec": {
         "atmosphere": {
@@ -92,25 +92,25 @@
           ],
           "animate": "none",
           "triggerSec": -1.0,
-          "targetHitSec": 4.0,
+          "targetHitSec": 4.9,
           "scale": 1.0
         },
         {
           "type": "custom_3d",
           "shape": "training_arrow",
           "position": [
-            0.53,
-            1.36,
-            0.44
+            0.51,
+            1.32,
+            0.52
           ],
           "animate": "none",
           "triggerSec": -1.0,
           "arrowStartSec": 3.45,
-          "arrowFlightSec": 0.55,
+          "arrowFlightSec": 1.45,
           "arrowDelta": [
-            -0.53,
-            -0.18,
-            -0.89
+            -0.51,
+            -0.14,
+            -0.97
           ],
           "scale": 1.0
         }
@@ -151,14 +151,14 @@
         0.2
       ],
       "cameraStartPos": [
-        2.15,
-        1.8,
-        5.1
+        5.35,
+        2.45,
+        2.45
       ],
       "cameraEndPos": [
-        1.95,
-        1.72,
-        4.85
+        4.7,
+        2.1,
+        1.45
       ],
       "worldSpec": {
         "atmosphere": {
@@ -207,25 +207,25 @@
           ],
           "animate": "none",
           "triggerSec": -1.0,
-          "targetHitSec": 2.0,
+          "targetHitSec": 2.9,
           "scale": 1.0
         },
         {
           "type": "custom_3d",
           "shape": "training_arrow",
           "position": [
-            0.53,
-            1.36,
-            0.44
+            0.51,
+            1.32,
+            0.52
           ],
           "animate": "none",
           "triggerSec": -1.0,
           "arrowStartSec": 1.45,
-          "arrowFlightSec": 0.55,
+          "arrowFlightSec": 1.45,
           "arrowDelta": [
-            -0.53,
-            -0.18,
-            -0.89
+            -0.51,
+            -0.14,
+            -0.97
           ],
           "scale": 1.0
         }
@@ -242,7 +242,7 @@
           "gesture": "aim_arrow",
           "expression": "determined",
           "expressionAlt": "happy",
-          "expressionAltSec": 4.6,
+          "expressionAltSec": 5.3,
           "heldProp": "bow",
           "heldHand": "left"
         }
@@ -282,24 +282,24 @@
       {
         "id": "arco_lançado",
         "startSec": 3.35,
-        "endSec": 4.4,
+        "endSec": 5.0,
         "intent": "the arrow flies from the string to the target — flight legible"
       },
       {
         "id": "impacto_no_alvo",
-        "startSec": 3.95,
-        "endSec": 5.0,
+        "startSec": 4.75,
+        "endSec": 5.8,
         "intent": "the arrow lands in the target — sway, flash, visible impact"
       },
       {
         "id": "arqueiro_respira",
-        "startSec": 4.9,
-        "endSec": 7.0,
+        "startSec": 5.6,
+        "endSec": 7.6,
         "intent": "archer relaxes the bow — string slack, embedded arrow still in target"
       },
       {
         "id": "estado_final_acertado",
-        "startSec": 6.6,
+        "startSec": 6.8,
         "endSec": 11.95,
         "intent": "archer at rest with embedded arrow — warm light, steady state"
       }
@@ -311,8 +311,8 @@
     "timing_markers": {
       "arrivalSec": 2.0,
       "launchSec": 3.45,
-      "flightSec": 0.55,
-      "hitSec": 4.0,
+      "flightSec": 1.45,
+      "hitSec": 4.9,
       "totalPhases": 3
     }
   }
