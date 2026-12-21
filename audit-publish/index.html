@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Auditoria Visual — Eventos 5, 7 e 8 · boot_cartoon</title>
+<meta name="description" content="Página de auditoria visual temporária — GIFs e mosaicos dos Eventos 5 (forje), 7 (arco) e 8 (besta), extraídos dos MP4s originais." />
+<style>
+  :root {
+    --bg: #12141c;
+    --panel: #1b1e2b;
+    --panel-2: #232737;
+    --border: #2e3348;
+    --text: #eef0f7;
+    --muted: #a9aec4;
+    --accent: #ffb347;
+    --accent-2: #ff7b54;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(255, 179, 71, 0.10), transparent 60%),
+      radial-gradient(1000px 500px at 110% 10%, rgba(127, 167, 255, 0.08), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+  }
+  a { color: #8ec5ff; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+  .banner {
+    display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;
+    background: linear-gradient(135deg, rgba(255, 179, 71, 0.12), rgba(255, 123, 84, 0.10));
+    border: 1px solid rgba(255, 179, 71, 0.35);
+    border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1.75rem;
+  }
+  .banner h1 { font-size: 1.15rem; margin: 0; letter-spacing: 0.02em; }
+  .banner .tag {
+    font-family: var(--mono); font-size: 0.78rem; color: #ffd9a3;
+    border: 1px solid rgba(255, 179, 71, 0.45); border-radius: 999px; padding: 0.25rem 0.7rem;
+    text-transform: uppercase; letter-spacing: 0.12em;
+  }
+  .intro { color: var(--muted); max-width: 72ch; margin: 0 0 2rem; }
+  section.event {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .event-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 0.9rem; margin-bottom: 1.2rem; }
+  .event-head .num {
+    font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.15em;
+    color: #0f1118; background: var(--accent); border-radius: 8px; padding: 0.3rem 0.6rem;
+    font-weight: 700;
+  }
+  .event-head h2 { font-size: 1.45rem; margin: 0; font-weight: 700; letter-spacing: 0.01em; }
+  .event-head .sub { color: var(--muted); font-size: 0.9rem; width: 100%; }
+  .meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1.25rem; }
+  .meta .chip {
+    font-family: var(--mono); font-size: 0.72rem; color: #cfd4e6;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.22rem 0.55rem;
+  }
+  .media { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 1.25rem; align-items: start; }
+  @media (max-width: 820px) { .media { grid-template-columns: 1fr; justify-items: center; } }
+  .gif-wrap { background: #0d0f16; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .gif-wrap img { display: block; width: 100%; height: auto; }
+  .caption { font-size: 0.82rem; color: var(--muted); margin: 0.55rem 0 0; }
+  .mosaic-wrap { min-width: 0; }
+  .mosaic-wrap h3 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 0.55rem; font-weight: 600; }
+  .mosaic-wrap img { display: block; max-width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+  table.integrity { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 1.1rem; }
+  table.integrity th, table.integrity td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.integrity thead th { color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; }
+  code { font-family: var(--mono); font-size: 0.74rem; color: #ffd9a3; background: #0d0f16; border-radius: 6px; padding: 0.1rem 0.3rem; word-break: break-all; }
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 1rem; }
+  .footer { color: var(--muted); font-size: 0.82rem; text-align: center; border-top: 1px solid var(--border); padding-top: 1.5rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="banner">
+    <div>
+      <h1>Auditoria Visual · Eventos 5, 7 e 8</h1>
+      <span class="tag">Página temporária — sem acesso restrito</span>
+    </div>
+  </div>
+
+  <p class="intro">
+    Página de pré-auditoria <strong>temporária</strong> destinada à revisão visual externa.
+    Os GIFs e mosaicos foram extraídos dos MP4s originais do repositório, sem alterações.
+    Resolução e animação originais preservadas (540 × 960, 10 FPS, 12,0 s, 120 frames).
+  </p>
+
+  <!-- ═══════════════ EVENTO 5 ═══════════════ -->
+  <section class="event" id="evento-5">
+    <div class="event-head">
+      <span class="num">EVENTO 5</span>
+      <h2>Ferreiro trabalhando metal</h2>
+      <span class="sub">Blacksmith — forging · origem: <code>event_blacksmith_forging.mp4</code></span>
+    </div>
+    <div class="meta">
+      <span class="chip">540 × 960</span>
+      <span class="chip">10 FPS</span>
+      <span class="chip">12,0 s</span>
+      <span class="chip">120 frames</span>
+      <span class="chip">9,528,418 B</span>
+    </div>
+    <div class="media">
+      <div>
+        <div class="gif-wrap"><img src="blacksmith_forging.gif" alt="Animação do Ferreiro trabalhando metal (Evento 5)" /></div>
+        <p class="caption">GIF — sequence completa do evento (start/ação/imacto/final), reproduzido inline.</p>
+      </div>
+      <div class="mosaic-wrap">
+        <h3>Mosaicos — 12 frames cronológicos (tempo exato)</h3>
+        <img src="blacksmith_forging_mosaic.png" alt="Mosaicos cronológicos — Ferreiro trabalhando metal" />
+      </div>
+    </div>
+    <table class="integrity" aria-label="Verificação de integridade — Evento 5">
+      <thead><tr><th>Arquivo</th><th>SHA-256</th></tr></thead>
+      <tbody>
+        <tr><td><code>blacksmith_forging.gif</code></td><td><code>24911e939aebe8f4d6d29f9957107802f2065453910f1640a83efc333c6547e0</code></td></tr>
+        <tr><td><code>blacksmith_forging_mosaic.png</code></td><td><code>bd999f2f6e46e47efbe428d0e9bc838d3e695555ce12b3bf770cbc1eefdf6675</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ═══════════════ EVENTO 7 ═══════════════ -->
+  <section class="event" id="evento-7">
+    <div class="event-head">
+      <span class="num">EVENTO 7</span>
+      <h2>Flecha atingindo alvo</h2>
+      <span class="sub">Training — arrow → target · origem: <code>event_training_arrow_target.mp4</code></span>
+    </div>
+    <div class="meta">
+      <span class="chip">540 × 960</span>
+      <span class="chip">10 FPS</span>
+      <span class="chip">12,0 s</span>
+      <span class="chip">120 frames</span>
+      <span class="chip">8,770,406 B</span>
+    </div>
+    <div class="media">
+      <div>
+        <div class="gif-wrap"><img src="training_arrow_target.gif" alt="Animação da Flecha atingindo alvo (Evento 7)" /></div>
+        <p class="caption">GIF — sequência completa do evento (start/ação/impacto/final), reproduzido inline.</p>
+      </div>
+      <div class="mosaic-wrap">
+        <h3>Mosaico — 12 frames cronológicos (tempo exato)</h3>
+        <img src="training_arrow_target_mosaic.png" alt="Mosaico cronológico — Flecha atingindo alvo" />
+      </div>
+    </div>
+    <table class="integrity" aria-label="Verificação de integridade — Evento 7">
+      <thead><tr><th>Arquivo</th><th>SHA-256</th></tr></thead>
+      <tbody>
+        <tr><td><code>training_arrow_target.gif</code></td><td><code>2780f94df3406a707b4d0aee7d4f54a7547c3d93e138462d3585f226d335b965</code></td></tr>
+        <tr><td><code>training_arrow_target_mosaic.png</code></td><td><code>4fd6558eae0aa91c25bd87af621ac3476e6b0e4e918ec820f4f2d308266c27f2</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ═══════════════ EVENTO 8 ═══════════════ -->
+  <section class="event" id="evento-8">
+    <div class="event-head">
+      <span class="num">EVENTO 8</span>
+      <h2>Criatura atacando viajante</h2>
+      <span class="sub">Beast — attack · origem: <code>event_beast_attack.mp4</code></span>
+    </div>
+    <div class="meta">
+      <span class="chip">540 × 960</span>
+      <span class="chip">10 FPS</span>
+      <span class="chip">12,0 s</span>
+      <span class="chip">120 frames</span>
+      <span class="chip">9,368,992 B</span>
+    </div>
+    <div class="media">
+      <div>
+        <div class="gif-wrap"><img src="beast_attack.gif" alt="Animação da Criatura atacando viajante (Evento 8)" /></div>
+        <p class="caption">GIF — sequência completa do evento (start/ação/impacto/final), reproduzido inline.</p>
+      </div>
+      <div class="mosaic-wrap">
+        <h3>Mosaico — 12 frames cronológicos (tempo exato)</h3>
+        <img src="beast_attack_mosaic.png" alt="Mosaico cronológico — Criatura atacando viajante" />
+      </div>
+    </div>
+    <table class="integrity" aria-label="Verificação de integridade — Evento 8">
+      <thead><tr><th>Arquivo</th><th>SHA-256</th></tr></thead>
+      <tbody>
+        <tr><td><code>beast_attack.gif</code></td><td><code>8e5a2522b5b6474b13449f35b88bdf6295f1dffe0163a1acd42f607d16c829e4</code></td></tr>
+        <tr><td><code>beast_attack_mosaic.png</code></td><td><code>edc418d15105b9118370882103a4f298f89f334cab597ad9354a7a40a19ab678</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <p class="note">
+    Nota: este é um documento de auditoria visual temporário. Os links servem exclusivamente para revisão
+    externa dos Eventos 5, 7 e 8 e não são uma publicação oficial do produto.
+  </p>
+
+  <footer class="footer">
+    boot_cartoon · auditoria visual temporária · Eventos 5 / 7 / 8 · sem login · Sem alterações de código, vídeos ou eventos 1–8
+  </footer>
+
+</div>
+</body>
+</html>
