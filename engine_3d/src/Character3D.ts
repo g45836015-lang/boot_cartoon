@@ -1356,31 +1356,31 @@ export function applyCharacterPose(
       break;
     }
         case 'knockdown_victim': {
-      // Vítima de ataque: pé firme → choque → queda → final rente ao chão (tempo LOCAL).
+      // Vítima de ataque: antecipação → choque → queda → repouso final (tempo LOCAL).
       const t = shotTimeSec;
-      const IMPACT_T = 1.0, FALL_START = 1.12, FALL_END = 2.55;
-      // choque inicial (braços abrem)
+      const IMPACT_T = 1.02, FALL_START = 1.10, FALL_END = 2.40;
+      // choque inicial — braços abrem, pescoço recua, tronco arqueia
       let shock = 0;
-      if (t >= IMPACT_T && t < IMPACT_T + 0.16) shock = 1;
-      if (t >= IMPACT_T + 0.16 && t < FALL_START) shock = Math.max(0, 1 - ((t - IMPACT_T - 0.16) / 0.04));
-      // queda: root gira (o corpo cai para trás) — e permanece deitado (final persistente)
+      if (t >= IMPACT_T && t < IMPACT_T + 0.34) shock = Math.max(0, 1 - (t - IMPACT_T) / 0.34);
+      // queda — root gira para trás e pernas retraídas
       let fallP = 0;
       if (t >= FALL_START) {
         const u = Math.min(1, (t - FALL_START) / (FALL_END - FALL_START));
-        fallP = u * u * (3 - 2 * u); // smoothstep (acelera e desacelera)... não — acelera até o fim
-        fallP = Math.min(1, u * (0.35 + 0.65 * u)); // aceleração progressiva
+        fallP = Math.min(1, u * (0.35 + 0.65 * u));
       }
-      // Postura do pé/joelhos: retraídos
+      // recuo espacial — o viajante se desloca para longe da criatura (+x)
+      char.root.position.x += 0.30 * shock + 0.44 * fallP;
+      // pernas retraídas quando o impacto chega
       char.leftLeg.rotation.x = 0.0;
       char.rightLeg.rotation.x = 0.0;
       char.leftKnee.rotation.x = 0.28 * Math.min(1, fallP * 2);
       char.rightKnee.rotation.x = 0.28 * Math.min(1, fallP * 2);
-      // braços: flare no choque, depois estendidos lateralmente quando caído
+      // braços: flare no choque; depois estendidos lateralmente; depois deitados
       if (shock > 0) {
-        char.leftArm.rotation.set(-1.28 * shock, 0.30 * shock, -0.34 * shock);
-        char.rightArm.rotation.set(-1.28 * shock, -0.30 * shock, 0.34 * shock);
-        char.leftElbow.rotation.set(-0.95 * shock, 0, 0);
-        char.rightElbow.rotation.set(-0.95 * shock, 0, 0);
+        char.leftArm.rotation.set(-1.34 * shock, 0.36 * shock, -0.38 * shock);
+        char.rightArm.rotation.set(-1.34 * shock, -0.36 * shock, 0.38 * shock);
+        char.leftElbow.rotation.set(-1.00 * shock, 0, 0);
+        char.rightElbow.rotation.set(-1.00 * shock, 0, 0);
       } else if (fallP > 0 && fallP < 0.9) {
         char.leftArm.rotation.set(-0.75 * fallP, 0.18 * fallP, -0.30 * fallP);
         char.rightArm.rotation.set(-0.75 * fallP, -0.18 * fallP, 0.30 * fallP);
@@ -1393,21 +1393,22 @@ export function applyCharacterPose(
         char.leftElbow.rotation.set(-0.12, 0, 0);
         char.rightElbow.rotation.set(-0.12, 0, 0);
       } else {
-        char.leftArm.rotation.set(-0.10 - 0.16 * Math.sin(t * 2.6), 0, -0.22);
-        char.rightArm.rotation.set(-0.10 + 0.16 * Math.sin(t * 2.6 + 1.2), 0, 0.22);
-        char.leftElbow.rotation.set(-0.34, 0, 0);
-        char.rightElbow.rotation.set(-0.34, 0, 0);
+        // antecipação — braços tensos perto do corpo, respiração contida
+        char.leftArm.rotation.set(-0.40 + Math.sin(t * 3.5) * 0.05, 0.14, -0.12);
+        char.rightArm.rotation.set(-0.40 - Math.sin(t * 3.5 + 1.2) * 0.05, -0.14, 0.12);
+        char.leftElbow.rotation.set(-0.55, 0, 0);
+        char.rightElbow.rotation.set(-0.55, 0, 0);
       }
-      // torso: leve arqueamento antes da queda, depois deitado
-      char.torsoGroup.rotation.x = 0.06 + 0.32 * fallP; // arqueia para trás no choque
+      // torso: arqueia para trás no choque e inclinado durante a queda
+      char.torsoGroup.rotation.x = 0.06 + 0.32 * fallP + 0.20 * shock;
       char.torsoGroup.rotation.y = 0.0;
       char.torsoGroup.rotation.z = 0.0;
-      // head: cai para o lado durante a queda
-      char.headGroup.rotation.x = 0.10 - 0.12 * fallP;
+      // head: arremessa para trás no choque; cai para o lado na queda
+      char.headGroup.rotation.x = 0.10 - 0.12 * fallP - 0.30 * shock;
       char.headGroup.rotation.z = fallP * 0.22;
-      // root: gira para trás (corpo fica deitado) — o que NÃO travar a rotação Y
+      // root: gira para trás (corpo fica deitado) — não trava a rotação Y
       char.root.rotation.z = 1.50 * fallP;
-      // breathe no repouso final
+      // respiração no repouso final
       if (fallP >= 1) char.root.rotation.z = 1.50 + Math.sin(t * 2.9) * 0.012;
       break;
     }

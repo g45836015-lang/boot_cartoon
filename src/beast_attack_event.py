@@ -59,7 +59,7 @@ SHOT2_START = 2.55                 # shot 2 começa — o viajante já parou
 APPROACH_END = 2.00                # besta chega a âncora (shot 1)
 PREP_LOCAL = 0.35                  # crouch começa (local shot 2)
 LUNGE_LOCAL = 1.05                 # lunge (local shot 2)
-LUNGE_EXT = 0.55                   # extensão do lunge (world offsets)
+LUNGE_EXT = 0.70                   # extensão do lunge (world offsets)
 RECOVER_END_LOCAL = 1.95           # besta recupera e repousa
 LUNGE_ABS = SHOT2_START + LUNGE_LOCAL
 FALL_ABS = SHOT2_START + 1.12      # viajante cai (knockdown fall)
@@ -184,7 +184,7 @@ def build_beast_attack_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
                     "gesture": "knockdown_victim",
                     "expression": "determined",
                     "expressionAlt": "shocked",
-                    "expressionAltSec": 3.55,
+                    "expressionAltSec": 3.60,
                 },
             ],
             "crowds": [],

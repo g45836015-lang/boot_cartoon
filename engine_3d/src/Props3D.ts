@@ -2391,6 +2391,7 @@ function buildTrainingArrow(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
 }
 
 // --- Criatura (investidor) ----------------------------------------------------// --- Criatura (investidor) ----------------------------------------------------// --- Criatura (investidor) ----------------------------------------------------
+// --- Criatura (investidor) ----------------------------------------------------// --- Criatura (investidor) ----------------------------------------------------// --- Criatura (investidor) ----------------------------------------------------
 function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: number): void {
   const t = shotTimeSec;
   const approachEnd = typeof spec.approachEndSec === 'number' ? spec.approachEndSec : 4.2;
@@ -2400,203 +2401,247 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   const lungeExt = typeof spec.lungeExt === 'number' ? spec.lungeExt : 0.30;
 
   const bodyG = new THREE.Group();
-  const furMat = new THREE.MeshStandardMaterial({ color: '#3d2b1f', roughness: 0.85 });
-  const furDark = new THREE.MeshStandardMaterial({ color: '#241a12', roughness: 0.92 });
-  const bellyMat = new THREE.MeshStandardMaterial({ color: '#63503a', roughness: 0.88 });
+  // materiais — pele escura e opaca, olhar nítido
+  const furMat = new THREE.MeshStandardMaterial({ color: '#452719', roughness: 0.72 });
+  const furDark = new THREE.MeshStandardMaterial({ color: '#1f1107', roughness: 0.86 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: '#57412c', roughness: 0.80 });
+  const hornMat = new THREE.MeshStandardMaterial({ color: '#e8e0cc', roughness: 0.32 });
 
-  // aproximação (da posição partida para a ancorada) — etapa de caminhada
+  // aproximação (da posição inicial para a âncora) — etapa de caminhada
   const approachP = THREE.MathUtils.clamp(t / approachEnd, 0, 1);
   const approachEase = approachP * approachP * (3 - 2 * approachP); // smoothstep
   const startDist = startOffset * (1 - approachEase);
 
-  // instantes dos quadros-chave
+  // janelas de pose
+  const prepDur = Math.max(0.05, lungeSec - prepSec);
   const isPreparing = t >= prepSec && t < lungeSec;
-  const isLunging = t >= lungeSec && t < lungeSec + 0.20;
-  const isRecovering = t >= lungeSec + 0.20 && t < lungeSec + 0.9;
+  const isLunging = t >= lungeSec && t < lungeSec + 0.24;
+  const isRecovering = t >= lungeSec + 0.24 && t < lungeSec + 1.00;
 
-  // corpo — alongado, baixo, com dorso de espinhos (silhueta leitura)
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.60, 18, 14), furMat);
-  body.scale.set(1.50, 0.74, 0.54);
+  // ============ CORPO ============
+  // corpo — longo e baixo, com dorso muscular (silhueta perigosa)
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.60, 22, 16), furMat);
+  body.scale.set(1.58, 0.80, 0.60);
   body.castShadow = true;
   bodyG.add(body);
 
-  // abdômen/placa inferior (topo levemente claro)
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 10), bellyMat);
-  belly.scale.set(1.30, 0.46, 0.58);
-  belly.position.set(-0.04, -0.30, 0);
+  // musculoso do pescoço/ombro
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), furMat);
+  hump.scale.set(1.30, 0.94, 0.95);
+  hump.position.set(0.36, 0.36, 0);
+  hump.castShadow = true;
+  bodyG.add(hump);
+
+  // abdômen/placa inferior (topo levemente claríssimo)
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.50, 18, 12), bellyMat);
+  belly.scale.set(1.36, 0.50, 0.60);
+  belly.position.set(-0.02, -0.29, 0);
   bodyG.add(belly);
 
-  // pernas (4) — comprimento e largura que chegam ao chão
-  const legMat = furDark;
-  const legR = 0.095;
-  const legLen = 0.58;
-  const legPositions: Array<[number, number]> = [[0.50, 0.38], [0.50, -0.38], [-0.42, 0.38], [-0.42, -0.38]];
-  const legs: THREE.Mesh[] = [];
-  for (let i = 0; i < 4; i++) {
-    const [lx, lz] = legPositions[i];
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR, legR * 0.78, legLen, 10), legMat);
-    leg.position.set(lx, -0.34, lz);
-    leg.castShadow = true;
-    legs.push(leg);
-    bodyG.add(leg);
-  }
-
-  // pescoço — grosso e inclinado (leitura clara da cabeça na direção da ameaça)
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.52, 12), furMat);
-  neck.position.set(0.62, 0.30, 0); neck.rotation.z = -0.52;
-  neck.castShadow = true;
-  bodyG.add(neck);
-
-  // cabeça — skull alongado com focinho, olhos emitindo brilho, presas afiadas
-  const head = new THREE.Group();
-  head.position.set(0.90, 0.46, 0);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), furMat);
-  skull.scale.set(1.12, 0.95, 0.92);
-  skull.castShadow = true;
-  head.add(skull);
-  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.20, 0.24), furDark);
-  muzzle.position.set(0.33, -0.10, 0);
-  muzzle.castShadow = true;
-  head.add(muzzle);
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.20), bellyMat);
-  jaw.position.set(0.31, -0.27, 0);
-  jaw.castShadow = true;
-  head.add(jaw);
-  // olhos — brilho ameaçador (visíveis nos dois lados do crânio)
-  const eyeMat = new THREE.MeshStandardMaterial({ color: '#1f0b0b', emissive: '#ff2b0a', emissiveIntensity: 2.6, roughness: 0.4 });
-  const eyeGeo = new THREE.SphereGeometry(0.080, 12, 10);
-  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(0.12, 0.21, 0.19);
-  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.12, 0.21, -0.19);
-  head.add(eyeL, eyeR);
-  // presas — apontando para a frente, mais grossas e afiadas
-  const tuskMat = new THREE.MeshStandardMaterial({ color: '#e5e0d0', roughness: 0.45 });
-  for (const side of [-1, 1]) {
-    const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 8), tuskMat);
-    tusk.position.set(0.46, -0.24, 0.13 * side);
-    tusk.rotation.z = -Math.PI / 2 - 0.32;
-    tusk.castShadow = true;
-    head.add(tusk);
-  }
-  // chifres — cornos curvos apontando para trás do crânio
-  for (const side of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 8), tuskMat);
-    horn.position.set(-0.02, 0.28, 0.16 * side);
-    horn.rotation.x = side * 0.42;
-    horn.rotation.z = 0.68;
-    horn.castShadow = true;
-    head.add(horn);
-  }
-  bodyG.add(head);
-
-  // espinha dorsal — rastro de espinhos do pescoço até o lombo
-  for (let i = 0; i < 4; i++) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.30 - i * 0.045, 8), furDark);
-    spike.position.set(0.48 - i * 0.25, 0.52, 0);
-    spike.rotation.z = -0.34;
+  // dorso — espinhos alongados, mais altos perto do pescoço (silhueta ameaçadora)
+  for (let i = 0; i < 6; i++) {
+    const h = 0.50 - i * 0.052;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.105 - i * 0.011, h, 8), furDark);
+    spike.position.set(0.42 - i * 0.27, 0.55, 0);
+    spike.rotation.z = 0.34;
     spike.castShadow = true;
     bodyG.add(spike);
   }
 
+  // pernas (4) — coxa e bota, compridas
+  const legR = 0.105;
+  const legLen = 0.62;
+  const legPositions: Array<[number, number]> = [[0.52, 0.38], [0.52, -0.38], [-0.44, 0.38], [-0.44, -0.38]];
+  const legs: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [lx, lz] = legPositions[i];
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR, legR * 0.80, legLen, 12), furDark);
+    leg.position.set(lx, -0.33, lz);
+    leg.castShadow = true;
+    // unhas — cones afiados na extremidade inferior de cada perna
+    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.22, 8), hornMat);
+    claw.position.set(0, -legLen / 2 - 0.07, 0);
+    claw.rotation.x = Math.PI; // cone aponta para baixo
+    leg.add(claw);
+    legs.push(leg);
+    bodyG.add(leg);
+  }
+
+  // pescoço — grosso, longo e deliberadamente inclinado (leitura da cabeça)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.31, 0.68, 14), furMat);
+  neck.position.set(0.70, 0.42, 0);
+  neck.rotation.z = -0.60;
+  neck.castShadow = true;
+  bodyG.add(neck);
+
+  // cabeça — skullalongado, focinho esguio, 3 dentes de crista, 2 chifres grandes,
+  // dentes de mandíbula, olhos brilhantes
+  const head = new THREE.Group();
+  head.position.set(1.02, 0.58, 0);
+
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), furMat);
+  skull.scale.set(1.28, 1.02, 0.96);
+  skull.castShadow = true;
+  head.add(skull);
+
+  // crista frontal — 3 dentes perfilados na coroa
+  for (let i = 0; i < 3; i++) {
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.072 - i * 0.012, 0.40 - i * 0.07, 8), furDark);
+    crest.position.set(0.16 - i * 0.20, 0.27 - i * 0.012, 0);
+    crest.rotation.z = 0.44 + i * 0.10;
+    crest.castShadow = true;
+    head.add(crest);
+  }
+
+  // chifres — dois grandes, curvos para trás
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.48, 10), hornMat);
+    horn.position.set(-0.12, 0.29, 0.18 * side);
+    horn.rotation.x = side * 0.55;
+    horn.rotation.z = 0.72;
+    horn.castShadow = true;
+    head.add(horn);
+  }
+
+  // focinho alongado
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.27), furDark);
+  muzzle.position.set(0.40, -0.08, 0);
+  muzzle.castShadow = true;
+  head.add(muzzle);
+
+  // mandíbula — placa inferior estendida
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.24), bellyMat);
+  jaw.position.set(0.38, -0.27, 0);
+  jaw.rotation.z = 0.06;
+  jaw.castShadow = true;
+  head.add(jaw);
+
+  // olhos — brilho ameaçador (visíveis dos dois lados do crânio)
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#180a06', emissive: '#ff5a1f', emissiveIntensity: 3.4, roughness: 0.35 });
+  const eyeGeo = new THREE.SphereGeometry(0.095, 14, 10);
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(0.17, 0.18, 0.22);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.17, 0.18, -0.22);
+  head.add(eyeL, eyeR);
+
+  // presas — 2 grandes, afiadas e anguladas
+  const toothMat = new THREE.MeshStandardMaterial({ color: '#f0ead8', roughness: 0.30 });
+  for (const side of [-1, 1]) {
+    const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.30, 8), toothMat);
+    tusk.position.set(0.54, -0.20, 0.14 * side);
+    tusk.rotation.z = -Math.PI / 2 - 0.30;
+    tusk.castShadow = true;
+    head.add(tusk);
+    // dente inferior de mandíbula
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.040, 0.13, 6), toothMat);
+    fang.position.set(0.50, -0.35, 0.10 * side);
+    fang.castShadow = true;
+    head.add(fang);
+  }
+
+  bodyG.add(head);
+
   // cauda — escavada atrás do corpo, ponta visível na silhueta
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.62, 8), furMat);
-  tail.position.set(-0.98, 0.40, 0);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.135, 0.78, 8), furMat);
+  tail.position.set(-1.02, 0.46, 0);
   tail.rotation.z = 1.58;
   tail.castShadow = true;
   bodyG.add(tail);
+  // ponta da cauda — linha escura de afiamento
+  const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.30, 8), furDark);
+  tailTip.position.set(0, 0.50, 0);
+  tail.add(tailTip);
+  tailTip.rotation.x = 0;
+  tailTip.rotation.z = 0;
 
   // ---- Postura e animação ------------------------------------------------------
-  const walkPhase = t * 7.2;
-  const breathe = Math.sin(t * 2.6) * 0.03;
+  const walkPhase = t * 7.4;
+  const breathe = Math.sin(t * 2.6) * 0.035;
   let crouch = 0;
   let lunge = 0;
   let bodyPitch = 0;
-  let headDrop = 0;
-  let headX = 0;
   let tailCurl = 0;
 
   if (t < prepSec) {
     // caminhando (etapa de aproximação): pernas trotando, corpo balança
-    crouch = 0;
     for (let i = 0; i < 4; i++) {
       legs[i].rotation.x = Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI) + (i < 2 ? 0.4 : 0)) * 0.55;
-      legs[i].position.y = -0.34 + Math.max(0, Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI))) * 0.09;
+      legs[i].position.y = -0.33 + Math.max(0, Math.sin(walkPhase + (i % 2 === 0 ? 0 : Math.PI))) * 0.09;
+      legs[i].scale.y = 1;
     }
     bodyPitch = Math.sin(walkPhase) * 0.05;
     bodyG.position.y = 0.62 + Math.abs(Math.sin(walkPhase)) * 0.06;
-    head.position.y = 0.46;
+    head.position.y = 0.58;
     head.rotation.z = 0;
-    head.position.x = 0.90;
+    head.position.x = 1.02;
     tail.rotation.z = 1.58 + Math.sin(t * 5.0) * 0.12;
   } else if (isPreparing) {
-    // preparação: corpo abaixa, cabeça cai e avança leve, cauda se enrosca
-    const u = THREE.MathUtils.clamp((t - prepSec) / Math.max(0.01, lungeSec - prepSec), 0, 1);
+    // preparação: corpo abaixa, cabeça desce, cauda se enrosca, patas ficam travadas
+    const u = THREE.MathUtils.clamp((t - prepSec) / prepDur, 0, 1);
     crouch = u;
-    bodyG.position.y = 0.62 - 0.26 * crouch;
-    bodyPitch = 0.26 * crouch;
-    headDrop = 0.38 * crouch;
-    tailCurl = 0.55 * crouch;
-    head.position.y = 0.46 - 0.18 * crouch;
-    head.position.x = 0.90 + 0.16 * crouch;
-    head.rotation.z = -0.46 * crouch;
-    tail.rotation.z = 1.58 + tailCurl;
-    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.34 + 0.06 * crouch; legs[i].scale.y = 1 - 0.12 * crouch; }
+    bodyG.position.y = 0.62 - 0.31 * crouch;
+    bodyPitch = 0.30 * crouch;
+    head.position.y = 0.58 - 0.26 * crouch;
+    head.position.x = 1.02 + 0.22 * crouch;
+    head.rotation.z = -0.50 * crouch;
+    tail.rotation.z = 1.58 + 0.62 * crouch;
+    tailCurl = 0.62 * crouch;
+    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.33 + 0.07 * crouch; legs[i].scale.y = 1 - 0.14 * crouch; }
   } else if (isLunging) {
-    // investida em 0.20s: corpo avança, cabeça estende, perna da frente estende
-    const u = THREE.MathUtils.clamp((t - lungeSec) / 0.20, 0, 1);
+    // investida (0.24s): corpo avança, cabeça estende, patas da frente assentam
+    const u = THREE.MathUtils.clamp((t - lungeSec) / 0.24, 0, 1);
     lunge = u;
     crouch = 1 - u * 0.30;
-    bodyG.position.y = 0.62 - 0.26 * crouch;
-    bodyPitch = 0.34;
-    head.position.y = 0.46 - 0.30 * u;
-    head.position.x = 0.90 + 0.30 * u;
-    head.rotation.z = -0.60 * u;
-    tail.rotation.z = 1.58 - 0.50 * u; // cauda sobe para trás (fulcro)
-    tailCurl = -0.50 * u;
-    // investida: perna da frente estende para frente
-    legs[0].rotation.x = -0.68 * u; legs[0].position.y = -0.34 + 0.08 * u;
-    legs[1].rotation.x = -0.50 * u; legs[1].position.y = -0.34 + 0.05 * u;
-    legs[2].rotation.x = 0.38 * u;
-    legs[3].rotation.x = 0.38 * u;
+    bodyG.position.y = 0.62 - 0.31 * crouch + lunge * 0.07;
+    bodyPitch = 0.40;
+    head.position.y = 0.58 - 0.36 * u;
+    head.position.x = 1.02 + 0.32 * u;
+    head.rotation.z = -0.66 * u;
+    tail.rotation.z = 1.58 - 0.62 * u;
+    tailCurl = -0.62 * u;
+    legs[0].rotation.x = -0.78 * u; legs[0].position.y = -0.33 + 0.08 * u;
+    legs[1].rotation.x = -0.62 * u; legs[1].position.y = -0.33 + 0.06 * u;
+    legs[2].rotation.x = 0.40 * u;
+    legs[3].rotation.x = 0.40 * u;
   } else if (isRecovering) {
-    // recuperação: corpo volta suavemente à postura de descanso
-    const u = THREE.MathUtils.clamp((t - lungeSec - 0.20) / 0.7, 0, 1);
+    // recuperação: corpo volta à postura de descanso
+    const u = THREE.MathUtils.clamp((t - lungeSec - 0.24) / 0.76, 0, 1);
     const e = 1 - (1 - u) * (1 - u);
-    bodyG.position.y = 0.62 - 0.26 * (1 - e) + breathe;
-    bodyPitch = 0.34 - 0.32 * e;
-    head.position.y = 0.46 - 0.30 * (1 - e);
-    head.position.x = 0.90 + 0.30 * (1 - e);
-    head.rotation.z = -0.60 * (1 - e);
-    tail.rotation.z = 1.58 - 0.50 * (1 - e);
-    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.34; legs[i].scale.y = 1.0; }
+    bodyG.position.y = 0.62 - 0.31 * (1 - e) + breathe;
+    bodyPitch = 0.40 - 0.38 * e;
+    head.position.y = 0.58 - 0.30 * (1 - e);
+    head.position.x = 1.02 + 0.30 * (1 - e);
+    head.rotation.z = -0.66 * (1 - e);
+    tail.rotation.z = 1.58 - 0.62 * (1 - e);
+    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.33; legs[i].scale.y = 1.0; }
   } else {
     // repouso próximo ao herói (final)
     bodyG.position.y = 0.62 + breathe;
     bodyPitch = 0.02 + Math.sin(t * 1.9) * 0.012;
-    head.position.y = 0.46;
-    head.position.x = 0.90;
+    head.position.y = 0.58;
+    head.position.x = 1.02;
     head.rotation.z = 0;
     tail.rotation.z = 1.58 + Math.sin(t * 4.4) * 0.10;
-    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.34; legs[i].scale.y = 1.0; }
+    for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.33; legs[i].scale.y = 1.0; }
   }
 
-  // posição do corpo: avança para trás (-x) durante a aproximação; no instante da investida, ganha lungeExt
+  // posição do corpo: avança (-x) durante a aproximação; na investida ganha o impulso
   let xOffset = -startDist;
-  if (isLunging) xOffset = -startDist + lungeExt * (lunge + 0.18);
-  if (isRecovering) xOffset = -startDist + lungeExt * (1 - THREE.MathUtils.clamp((t - lungeSec - 0.20) / 0.7, 0, 1)) * 0.55;
-  if (t >= lungeSec + 0.9) xOffset = 0;
+  if (isLunging) xOffset = -startDist + lungeExt * lunge;
+  if (isRecovering) xOffset = -startDist + lungeExt * (1 - THREE.MathUtils.clamp((t - lungeSec - 0.24) / 0.76, 0, 1)) * 0.45;
+  if (t >= lungeSec + 1.0) xOffset = 0;
 
   bodyG.position.set(xOffset, bodyG.position.y, 0);
   bodyG.rotation.z = bodyPitch;
   bodyG.rotation.x = 0.0;
 
-  // sombra de contato sutil (achatada sob a criatura)
+  // sombra de contato (achatada sob a criatura)
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.85, 20),
-    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.24, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(xOffset, 0.02, 0);
-  shadow.scale.set(1.55, 1.0, 1);
+  shadow.scale.set(1.70, 1.05, 1);
   g.add(shadow);
   g.add(bodyG);
 }
