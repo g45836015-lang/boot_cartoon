@@ -59,17 +59,17 @@ SHOT2_START = 2.55                 # shot 2 começa — o viajante já parou
 APPROACH_END = 2.00                # besta chega a âncora (shot 1)
 PREP_LOCAL = 0.35                  # crouch começa (local shot 2)
 LUNGE_LOCAL = 1.05                 # lunge (local shot 2)
-LUNGE_EXT = 0.70                   # extensão do lunge (world offsets)
-RECOVER_END_LOCAL = 1.95           # besta recupera e repousa
+LUNGE_EXT = 0.18                   # extensão do lunge (world offsets)
+RECOVER_END_LOCAL = 1.05 + 0.24 + 0.30 + 0.72  # lunge + hold + recover (local shot 2)
 LUNGE_ABS = SHOT2_START + LUNGE_LOCAL
-FALL_ABS = SHOT2_START + 1.12      # viajante cai (knockdown fall)
+FALL_ABS = SHOT2_START + 1.32      # viajante cai (knockdown fall)
 
 # Geometria da cena (world coordinates)
 CREATURE_POS = [-0.75, 0.0, 0.10]
 TRAVELER_START = [1.50, 0.0, 0.55]
 TRAVELER_ARRIVAL = [1.15, 0.0, 0.40]
 TRAVELER_ROT_Y = -1.5708           # frente para a besta (world −x)
-CAM_TARGET = [0.0, 0.85, 0.10]
+CAM_TARGET = [-0.15, 0.85, 0.10]
 
 # Mundo — campo noturno (céu de lua, chão frio, pinheiros ao fundo)
 FIELD_WORLD = {
@@ -145,8 +145,8 @@ def build_beast_attack_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
             "lightingMood": "cool_night",
             "cameraMove": "wide_establishing",
             "cameraTarget": list(CAM_TARGET),
-            "cameraStartPos": [0.55, 1.95, 7.30],
-            "cameraEndPos": [0.45, 1.78, 6.65],
+            "cameraStartPos": [-0.15, 2.15, 8.70],
+            "cameraEndPos": [-0.15, 2.05, 8.42],
             "worldSpec": copy.deepcopy(FIELD_WORLD),
             "props": [_creature_spec(0.0, with_approach=True)],
             "characters": [
@@ -172,8 +172,8 @@ def build_beast_attack_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
             "lightingMood": "cool_night",
             "cameraMove": "wide_establishing",
             "cameraTarget": list(CAM_TARGET),
-            "cameraStartPos": [0.45, 1.78, 6.65],
-            "cameraEndPos": [0.40, 1.62, 6.15],
+            "cameraStartPos": [-0.15, 2.05, 8.42],
+            "cameraEndPos": [-0.15, 1.92, 7.98],
             "worldSpec": copy.deepcopy(FIELD_WORLD),
             "props": [_creature_spec(SHOT2_START, with_approach=False)],
             "characters": [
@@ -184,7 +184,7 @@ def build_beast_attack_plan(total_duration_sec: float = 12.0) -> Dict[str, Any]:
                     "gesture": "knockdown_victim",
                     "expression": "determined",
                     "expressionAlt": "shocked",
-                    "expressionAltSec": 3.60,
+                    "expressionAltSec": 3.79,
                 },
             ],
             "crowds": [],

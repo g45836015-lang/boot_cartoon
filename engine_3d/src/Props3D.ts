@@ -2412,11 +2412,18 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   const approachEase = approachP * approachP * (3 - 2 * approachP); // smoothstep
   const startDist = startOffset * (1 - approachEase);
 
-  // janelas de pose
+  // janelas de pose — walk → prepare → lunge → HOLD (contato) → recover → rest
   const prepDur = Math.max(0.05, lungeSec - prepSec);
+  const LUNGE_DUR = 0.24;
+  const HOLD_DUR = 0.30;
+  const RECOVER_DUR = 0.72;
+  const lungeEnd = lungeSec + LUNGE_DUR;
+  const holdEnd = lungeEnd + HOLD_DUR;
+  const recoverEnd = holdEnd + RECOVER_DUR;
   const isPreparing = t >= prepSec && t < lungeSec;
-  const isLunging = t >= lungeSec && t < lungeSec + 0.24;
-  const isRecovering = t >= lungeSec + 0.24 && t < lungeSec + 1.00;
+  const isLunging = t >= lungeSec && t < lungeEnd;
+  const isHolding = t >= lungeEnd && t < holdEnd;
+  const isRecovering = t >= holdEnd && t < recoverEnd;
 
   // ============ CORPO ============
   // corpo — longo e baixo, com dorso muscular (silhueta perigosa)
@@ -2544,6 +2551,7 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.135, 0.78, 8), furMat);
   tail.position.set(-1.02, 0.46, 0);
   tail.rotation.z = 1.58;
+  tail.rotation.y = 1.25;
   tail.castShadow = true;
   bodyG.add(tail);
   // ponta da cauda — linha escura de afiamento
@@ -2587,14 +2595,14 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
     tailCurl = 0.62 * crouch;
     for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.33 + 0.07 * crouch; legs[i].scale.y = 1 - 0.14 * crouch; }
   } else if (isLunging) {
-    // investida (0.24s): corpo avança, cabeça estende, patas da frente assentam
-    const u = THREE.MathUtils.clamp((t - lungeSec) / 0.24, 0, 1);
+    // investida (0.24s): corpo avança, cabeça estende até o tronco do viajante
+    const u = THREE.MathUtils.clamp((t - lungeSec) / LUNGE_DUR, 0, 1);
     lunge = u;
     crouch = 1 - u * 0.30;
     bodyG.position.y = 0.62 - 0.31 * crouch + lunge * 0.07;
     bodyPitch = 0.40;
     head.position.y = 0.58 - 0.36 * u;
-    head.position.x = 1.02 + 0.32 * u;
+    head.position.x = 1.02 + 0.24 * u;
     head.rotation.z = -0.66 * u;
     tail.rotation.z = 1.58 - 0.62 * u;
     tailCurl = -0.62 * u;
@@ -2602,16 +2610,32 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
     legs[1].rotation.x = -0.62 * u; legs[1].position.y = -0.33 + 0.06 * u;
     legs[2].rotation.x = 0.40 * u;
     legs[3].rotation.x = 0.40 * u;
+  } else if (isHolding) {
+    // contato: cabeça/muzal apoia-se no tronco do viajante — extensão plena e travada
+    lunge = 1;
+    crouch = 0.70;
+    bodyG.position.y = 0.62 - 0.31 * crouch + 0.07;
+    bodyPitch = 0.40;
+    head.position.y = 0.58 - 0.36;
+    head.position.x = 1.02 + 0.24;
+    head.rotation.z = -0.66;
+    tail.rotation.z = 1.58 - 0.62;
+    tailCurl = -0.62;
+    legs[0].rotation.x = -0.78; legs[0].position.y = -0.33 + 0.08;
+    legs[1].rotation.x = -0.62; legs[1].position.y = -0.33 + 0.06;
+    legs[2].rotation.x = 0.40;
+    legs[3].rotation.x = 0.40;
   } else if (isRecovering) {
-    // recuperação: corpo volta à postura de descanso
-    const u = THREE.MathUtils.clamp((t - lungeSec - 0.24) / 0.76, 0, 1);
+    // recuperação: corpo e cabeça voltam à postura de descanso (contato solto)
+    const u = THREE.MathUtils.clamp((t - holdEnd) / RECOVER_DUR, 0, 1);
     const e = 1 - (1 - u) * (1 - u);
-    bodyG.position.y = 0.62 - 0.31 * (1 - e) + breathe;
+    bodyG.position.y = 0.62 - 0.15 * (1 - e) + breathe;
     bodyPitch = 0.40 - 0.38 * e;
-    head.position.y = 0.58 - 0.30 * (1 - e);
-    head.position.x = 1.02 + 0.30 * (1 - e);
+    head.position.y = 0.58 - 0.36 * (1 - e);
+    head.position.x = 1.02 + 0.24 * (1 - e);
     head.rotation.z = -0.66 * (1 - e);
-    tail.rotation.z = 1.58 - 0.62 * (1 - e);
+    tail.rotation.z = (1.58 - 0.62) + 0.62 * e;
+    tailCurl = -0.62 * (1 - e);
     for (let i = 0; i < 4; i++) { legs[i].rotation.x = 0; legs[i].position.y = -0.33; legs[i].scale.y = 1.0; }
   } else {
     // repouso próximo ao herói (final)
@@ -2625,10 +2649,12 @@ function buildCreatureBeast(g: THREE.Group, spec: ScenePropSpec, shotTimeSec: nu
   }
 
   // posição do corpo: avança (-x) durante a aproximação; na investida ganha o impulso
+  // e SEGURA o contato (hold) antes de recuar suavemente na recuperação
   let xOffset = -startDist;
   if (isLunging) xOffset = -startDist + lungeExt * lunge;
-  if (isRecovering) xOffset = -startDist + lungeExt * (1 - THREE.MathUtils.clamp((t - lungeSec - 0.24) / 0.76, 0, 1)) * 0.45;
-  if (t >= lungeSec + 1.0) xOffset = 0;
+  if (isHolding) xOffset = -startDist + lungeExt;
+  if (isRecovering) xOffset = -startDist + lungeExt * (1 - THREE.MathUtils.clamp((t - holdEnd) / RECOVER_DUR, 0, 1));
+  if (t >= recoverEnd) xOffset = 0;
 
   bodyG.position.set(xOffset, bodyG.position.y, 0);
   bodyG.rotation.z = bodyPitch;
